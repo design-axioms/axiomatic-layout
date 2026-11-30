@@ -44,10 +44,18 @@
  * Geometry dependencies reach other decisions through browser reports in a
  * later round, to the boxes the obligations above place deeper. Explicit
  * invalidation may add a not-yet-concluded decision to the current pass;
- * conclusions never nest, and repeating an already-concluded decision is
- * refused (see {@link Decision.invalidate}). Joining the pass does not
+ * conclusions within that pass do not nest, and repeating an already-concluded
+ * decision is refused (see {@link Decision.invalidate}). Joining the pass does not
  * refresh cached layout sizes or solve geometry dependencies through
  * callback order.
+ *
+ * Publishing a Switcher's arrangement is a native call boundary: custom-element
+ * reactions can synchronously change membership and call public `refresh()`.
+ * The current pass is suspended around that write, so those application calls
+ * can finish a fresh pass before returning. The original pass then resumes,
+ * including any pending participants also visited by the nested pass. This
+ * preserves synchronous refresh and trace behavior; once-per-pass is not a
+ * once-per-browser-delivery or application-recursion limit.
  *
  * @internal Scheduling mechanism shared by the package and guide adapters;
  * not exported from the package entry. Behavior-specific policy belongs to
@@ -111,9 +119,9 @@ export interface DerivedSwitcherRegistration {
 
 export interface DerivedSwitcher {
   /**
-   * Says the requirement may have changed. Inside a delivery the Switcher is
-   * decided with the rest of that delivery; otherwise it is decided now. The
-   * contract is {@link Decision.invalidate}'s.
+   * Says the requirement may have changed. While a pass is active the Switcher
+   * joins it; otherwise it is decided now, including from application reactions
+   * during native publication. The contract is {@link Decision.invalidate}'s.
    */
   invalidate(): void;
   /** Stops deciding. A decision already due in a delivery is not made. */
@@ -130,16 +138,21 @@ export interface Decision {
    *
    * - While a delivery is being received, the decision concludes with the
    *   rest of that delivery, once, however often it is invalidated.
-   * - Outside a delivery it concludes now, before this call returns.
+   * - When no pass is active it concludes now, before this call returns.
+   *   This includes application reactions during a Switcher's native attribute
+   *   write: they run a fresh pass while the original pass is suspended.
    * - While decisions are concluding, a decision that has not yet concluded
-   *   in that pass joins it and concludes once. Conclusions never nest.
+   *   in that pass joins it and concludes once. These conclusions do not nest
+   *   within the pass; native publication is the boundary described above.
    * - A decision that has already concluded in that pass, including the one
    *   concluding now, cannot be invalidated again: this throws. Concluding
    *   it again would make one conclusion depend on another through script,
    *   and nothing would bound the repetition. Such a dependency belongs in
-   *   layout, where the browser reports it in the next round. The error
-   *   ends the pass, as an error thrown by any conclusion does: decisions
-   *   still due in it are not concluded, and later passes are unaffected.
+   *   layout, where the browser reports it in the next round. The error is
+   *   thrown to the caller of `invalidate`. If it propagates out of the
+   *   conclusion it ends the pass: decisions still due are not concluded,
+   *   and later passes are unaffected. A browser event or custom-element
+   *   reaction can report the error without propagating it to the conclusion.
    *
    * After {@link Decision.stop} this does nothing.
    */
@@ -189,8 +202,8 @@ export class SwitcherCoordinator {
   readonly #receivers = new WeakMap<Element, Receive>();
   #size = 0;
   /**
-   * What the pass in progress has still to conclude, in the order it was
-   * invalidated. A pass is one delivery, or one invalidation outside any.
+   * What the active pass has still to conclude, in invalidation order. Native
+   * publication suspends it while an application's explicit calls can run.
    */
   #due: Set<Participant> | undefined;
   /** What the pass has concluded so far, once it starts concluding. */
@@ -307,6 +320,10 @@ export class SwitcherCoordinator {
     slot: Element,
     required: () => number | undefined,
   ) {
+    const publish = (arrangement: Arrangement) =>
+      this.#publish(() =>
+        switcher.setAttribute(arrangementAttribute, arrangement),
+      );
     const state: Deciding = {
       active: true,
       slot: 0,
@@ -321,7 +338,7 @@ export class SwitcherCoordinator {
         const written =
           arrangement !== undefined &&
           switcher.getAttribute(arrangementAttribute) !== arrangement;
-        if (written) switcher.setAttribute(arrangementAttribute, arrangement);
+        if (written) publish(arrangement);
         return {
           switcher,
           slot: state.slot,
@@ -347,6 +364,24 @@ export class SwitcherCoordinator {
         this.#size--;
       },
     };
+  }
+
+  /**
+   * A native write can run application reactions synchronously. Their explicit
+   * refreshes must finish before returning, as they do between deliveries.
+   * Suspend this pass while they run, then restore its pending work and guard.
+   * This is neither deferred work nor a loop that tries to settle geometry.
+   */
+  #publish(write: () => void) {
+    const due = this.#due;
+    const concluded = this.#concluded;
+    this.#due = this.#concluded = undefined;
+    try {
+      write();
+    } finally {
+      this.#due = due;
+      this.#concluded = concluded;
+    }
   }
 
   /** The one way a participant becomes due. {@link Decision.invalidate}. */
@@ -380,7 +415,8 @@ export class SwitcherCoordinator {
     try {
       // A Set is visited in insertion order and includes what is added while
       // it is visited, so a decision invalidated by a conclusion is reached
-      // later in this same loop, and never from inside that conclusion.
+      // later in this same loop. Native publication can suspend this pass for
+      // a fresh synchronous application pass, without consuming our due set.
       for (const participant of due) {
         // Stopped since it became due, by a receiver or by a conclusion.
         if (!participant.active) continue;

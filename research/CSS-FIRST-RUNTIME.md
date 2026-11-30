@@ -27,13 +27,27 @@ delivery concludes synchronously. Switchers use this same flow; they retain the
 same comparison, tolerance, hidden-state handling and write-only-on-change rule.
 
 A conclusion can invalidate a participant that has not yet concluded; that
-participant joins the pass without nesting callbacks. Invalidating an already
-concluded participant, including itself, throws. This bounds the pass; callback
+participant joins the pass without nesting its callbacks. Invalidating an already
+concluded participant, including itself, throws. This bounds that pass; callback
 order does not refresh geometry or establish layout dependencies. The existing
 ResizeObserver depth and independent-input obligations remain in force. A
-receiver or conclusion exception ends the pass without retrying outstanding work
-or emitting its completed trace. Later deliveries and invalidations can run again.
+receiver or conclusion exception that escapes the callback ends the pass without
+retrying outstanding work or emitting its completed trace. A browser event or
+custom-element reaction can report an invalidation error without propagating it
+to the conclusion. Earlier writes are not rolled back. Later deliveries and
+invalidations can run again.
 This mechanism does not provide an application-effects queue or error isolation.
+
+Writing a Switcher's arrangement can synchronously invoke custom-element
+reactions. The coordinator suspends the active pass around this native write so
+an application's explicit `refresh()` runs a fresh pass and finishes before
+returning. It then restores the original pass and its pending work, even after
+an exception. A participant pending in the original pass may also conclude in
+the nested pass; each pass retains its own trace, with nested traces completing
+first. This preserves existing synchronous refresh behavior. It does not impose
+a new limit on finite application reactions or promise to terminate cyclic user
+scripts. Ordinary decisions still cannot re-invalidate themselves in their pass;
+geometry dependencies still wait for native reports.
 
 Stopping a decision suppresses even an already-queued conclusion. A registrant
 releases measured boxes separately, using the handles returned by `measure()`.

@@ -30,6 +30,15 @@ class Box {
   }
 }
 
+/** A native attribute write can synchronously invoke application code. */
+class ReactiveBox extends Box {
+  react: ((value: string) => void) | undefined;
+  override setAttribute(name: string, value: string) {
+    super.setAttribute(name, value);
+    this.react?.(value);
+  }
+}
+
 /** A ResizeObserver whose deliveries the test controls. */
 class Deliveries {
   static created: Deliveries[] = [];
@@ -362,6 +371,186 @@ test("invalidating between deliveries decides at once from the sizes held", () =
   held.parts.clear();
   held.registration.invalidate();
   assert.deepEqual(switcher.writes, ["column", "row"]);
+});
+
+test("an arrangement reaction can refresh a derived requirement synchronously", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  let required = 310;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => required,
+  });
+  observer.deliver([slot, 400, 0]);
+  let seenAfterRefresh: string | null | undefined;
+  switcher.react = (value) => {
+    if (value !== "column") return;
+    switcher.react = undefined;
+    // Removing a member changes the held requirement without a size report.
+    // A custom element's arrangement reaction can call public refresh here.
+    required = 210;
+    registration.invalidate();
+    seenAfterRefresh = switcher.arrangement;
+  };
+
+  observer.deliver([slot, 250, 0]);
+  assert.equal(seenAfterRefresh, "row", "settled before refresh returned");
+  assert.deepEqual(switcher.writes, ["row", "column", "row"]);
+  registration.unregister();
+});
+
+test("a reaction refreshes a pending or earlier Switcher before returning", () => {
+  for (const secondFirst of [false, true]) {
+    const { coordinator, observer } = setup();
+    const first = new ReactiveBox();
+    const second = new Box();
+    const firstSlot = new Box();
+    const secondSlot = new Box();
+    let secondRequirement = 310;
+    const a = coordinator.registerDerived({
+      switcher: first as unknown as Element,
+      slot: firstSlot as unknown as Element,
+      requirement: () => 310,
+    });
+    const b = coordinator.registerDerived({
+      switcher: second as unknown as Element,
+      slot: secondSlot as unknown as Element,
+      requirement: () => secondRequirement,
+    });
+    observer.deliver([firstSlot, 400, 0], [secondSlot, 250, 0]);
+    const traces: SwitcherDecision[][] = [];
+    coordinator.trace = (decisions) => traces.push([...decisions]);
+    let seenAfterRefresh: string | null | undefined;
+    first.react = (value) => {
+      if (value !== "column") return;
+      first.react = undefined;
+      secondRequirement = 210;
+      b.invalidate();
+      seenAfterRefresh = second.arrangement;
+    };
+    let tailConclusions = 0;
+    const tail = coordinator.decide(() => tailConclusions++);
+    const input = new Box();
+    const stop = coordinator.measure(input as unknown as Element, () =>
+      tail.invalidate(),
+    );
+
+    const reports = [
+      [firstSlot, 250, 0],
+      [secondSlot, 260, 0],
+    ] as const;
+    observer.deliver(...(secondFirst ? [...reports].reverse() : reports), [
+      input,
+      1,
+      1,
+    ]);
+    assert.equal(seenAfterRefresh, "row", "pending work is synchronous too");
+    assert.deepEqual(second.writes, ["column", "row"]);
+    assert.equal(tailConclusions, 1, "unrelated outer work still concludes");
+    assert.deepEqual(
+      traces.map((round) => round.map((decision) => decision.switcher)),
+      [[second], secondFirst ? [second, first] : [first, second]],
+      "the nested pass completes first without consuming the outer trace",
+    );
+    a.unregister();
+    b.unregister();
+    tail.stop();
+    stop();
+  }
+});
+
+test("a caught reaction error preserves pending work and its reentrancy guard", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => 310,
+  });
+  const failure = new Error("application callback failed");
+  const broken = coordinator.decide(() => {
+    throw failure;
+  });
+  let caught = 0;
+  switcher.react = () => {
+    assert.throws(
+      () => broken.invalidate(),
+      (error) => error === failure,
+    );
+    caught++;
+  };
+  let conclusions = 0;
+  const tail = coordinator.decide(() => {
+    conclusions++;
+    assert.throws(() => tail.invalidate(), /after it concluded/);
+  });
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () =>
+    tail.invalidate(),
+  );
+
+  observer.deliver([slot, 250, 0], [input, 1, 1]);
+  assert.equal(caught, 1);
+  assert.equal(conclusions, 1);
+  assert.equal(switcher.arrangement, "column");
+  registration.unregister();
+  broken.stop();
+  tail.stop();
+  stop();
+});
+
+test("a propagating publication error aborts its pass and leaves later passes usable", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => 310,
+  });
+  const failure = new Error("native write failed");
+  switcher.react = () => {
+    throw failure;
+  };
+  const traces: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => traces.push([...decisions]);
+  assert.throws(
+    () => observer.deliver([slot, 250, 0]),
+    (e) => e === failure,
+  );
+  assert.deepEqual(traces, [], "the aborted outer pass is not traced");
+  assert.equal(switcher.arrangement, "column", "earlier writes are not undone");
+
+  switcher.react = undefined;
+  registration.invalidate();
+  observer.deliver([slot, 400, 0]);
+  assert.equal(switcher.arrangement, "row");
+  assert.equal(traces.length, 2, "both new passes complete normally");
+  registration.unregister();
+});
+
+test("computing a requirement is not a native publication boundary", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  let reenter = true;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement() {
+      if (reenter) registration.invalidate();
+      return 100;
+    },
+  });
+  assert.throws(() => observer.deliver([slot, 120, 0]), /after it concluded/);
+  assert.equal(switcher.arrangement, null);
+  reenter = false;
+  registration.invalidate();
+  assert.equal(switcher.arrangement, "row");
+  registration.unregister();
 });
 
 test("a derived Switcher and its measured boxes are released separately", () => {
