@@ -162,3 +162,24 @@ The natural-action increment is implemented and qualified locally. Fable deliver
 Yehuda authorized a guide experiment to decide how the investigation summary contributes to row fit beside its session link. Readers change one shared width and one wording across two examples. One policy asks for the full unbroken sentence in a row. The other gives the summary a preferred measure capped at 30ch. The cap is a candidate chosen for this comparison. A shorter sentence contributes only its own width.
 
 Both examples have exactly two members, so ordinary flex line wrapping can show the alternatives. A general Switcher with three or more members still needs an atomic decision. Choosing a public prose contract, including whether the author supplies a measure, is a separate decision for Yehuda after trying the comparison.
+
+## Narrow coordinator extraction — authorized 30 November 2026
+
+Yehuda authorized implementing and validating the narrow coordinator PR with
+Fable and Neon, preserving existing behavior and keeping More's policy out of the
+core. The scope is package-owned internal scheduling, compatibility for existing
+guide imports and unchanged public registration/CSS entries. Return for any
+required change to behavior or the authoring model.
+
+The preceding architecture reviews support one flow for observer reports and
+bounded decisions. More's membership selection, interaction protection,
+reparenting lifecycle and ownership integration remain separate work. So do
+general prose sizing, growth ceilings and nested disclosure precedence. This
+increment adds no public plugin API or new teaching example.
+
+Codex owns implementation, independent qualification and PR acceptance. Fable
+and Neon contributed the architectural review and Neon the extraction review
+criteria; their final implementation review is a distinct checkpoint. The
+[runtime contract](CSS-FIRST-RUNTIME.md#internal-decisions-share-the-observation-pass)
+states the internal invalidation, stopping, error and dependency rules. Merge and
+deployment remain separate from this implementation authorization.

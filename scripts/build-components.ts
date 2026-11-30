@@ -37,19 +37,27 @@ export async function buildComponents(watch = false) {
             namespace: "axiomatic",
           }));
           builder.onLoad({ filter: /.*/, namespace: "axiomatic" }, async () => {
-            const dir = "documentation/components/source";
-            const names = (await readdir(dir)).sort();
+            // Package-owned runtime changes must also refresh the live guide.
+            const dirs = [
+              "documentation/components/source",
+              "packages/layout/internal",
+            ];
+            const files: string[] = [];
             const hash = createHash("sha256");
-            for (const name of names) {
-              hash.update(name);
-              hash.update(await readFile(`${dir}/${name}`));
+            for (const dir of dirs) {
+              for (const name of (await readdir(dir)).sort()) {
+                const path = `${dir}/${name}`;
+                files.push(path);
+                hash.update(path);
+                hash.update(await readFile(path));
+              }
             }
             const marker = `axiomatic-revision:${hash.digest("hex").slice(0, 16)}`;
             return {
               contents: `export const revision=${JSON.stringify(marker)};`,
               loader: "js",
-              watchFiles: names.map((name) => `${dir}/${name}`),
-              watchDirs: [dir],
+              watchFiles: files,
+              watchDirs: dirs,
             };
           });
         },

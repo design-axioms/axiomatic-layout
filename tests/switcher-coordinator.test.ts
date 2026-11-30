@@ -8,6 +8,10 @@ import {
   switcherCoordinator,
   type SwitcherDecision,
 } from "../documentation/components/source/switcher-coordinator.ts";
+import {
+  SwitcherCoordinator as PackageCoordinator,
+  switcherCoordinator as packageCoordinator,
+} from "../packages/layout/internal/switcher-coordinator.ts";
 
 /** Stands in for a box: records attribute writes so tests can count them. */
 class Box {
@@ -23,6 +27,15 @@ class Box {
   }
   get arrangement() {
     return this.#arrangement;
+  }
+}
+
+/** A native attribute write can synchronously invoke application code. */
+class ReactiveBox extends Box {
+  react: ((value: string) => void) | undefined;
+  override setAttribute(name: string, value: string) {
+    super.setAttribute(name, value);
+    this.react?.(value);
   }
 }
 
@@ -57,6 +70,18 @@ class Deliveries {
   }
 }
 const Observer = Deliveries as unknown as typeof ResizeObserver;
+
+test("the guide path and package internals share their observer and coordinator", () => {
+  const document = {
+    defaultView: { ResizeObserver: Observer },
+  } as unknown as Document;
+  const before = Deliveries.created.length;
+  assert.equal(SwitcherCoordinator, PackageCoordinator);
+  const guide = switcherCoordinator(document);
+  const internal = packageCoordinator(document);
+  assert.equal(guide, internal);
+  assert.equal(Deliveries.created.length, before + 1);
+});
 
 function setup() {
   const coordinator = new SwitcherCoordinator(Observer);
@@ -348,6 +373,286 @@ test("invalidating between deliveries decides at once from the sizes held", () =
   assert.deepEqual(switcher.writes, ["column", "row"]);
 });
 
+test("an arrangement reaction can refresh a derived requirement synchronously", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  let required = 310;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => required,
+  });
+  observer.deliver([slot, 400, 0]);
+  let seenAfterRefresh: string | null | undefined;
+  switcher.react = (value) => {
+    if (value !== "column") return;
+    switcher.react = undefined;
+    // Removing a member changes the held requirement without a size report.
+    // A custom element's arrangement reaction can call public refresh here.
+    required = 210;
+    registration.invalidate();
+    seenAfterRefresh = switcher.arrangement;
+  };
+
+  observer.deliver([slot, 250, 0]);
+  assert.equal(seenAfterRefresh, "row", "settled before refresh returned");
+  assert.deepEqual(switcher.writes, ["row", "column", "row"]);
+  registration.unregister();
+});
+
+test("a reaction refreshes a pending or earlier Switcher before returning", () => {
+  for (const secondFirst of [false, true]) {
+    const { coordinator, observer } = setup();
+    const first = new ReactiveBox();
+    const second = new Box();
+    const firstSlot = new Box();
+    const secondSlot = new Box();
+    let secondRequirement = 310;
+    const a = coordinator.registerDerived({
+      switcher: first as unknown as Element,
+      slot: firstSlot as unknown as Element,
+      requirement: () => 310,
+    });
+    const b = coordinator.registerDerived({
+      switcher: second as unknown as Element,
+      slot: secondSlot as unknown as Element,
+      requirement: () => secondRequirement,
+    });
+    observer.deliver([firstSlot, 400, 0], [secondSlot, 250, 0]);
+    const traces: SwitcherDecision[][] = [];
+    coordinator.trace = (decisions) => traces.push([...decisions]);
+    let seenAfterRefresh: string | null | undefined;
+    first.react = (value) => {
+      if (value !== "column") return;
+      first.react = undefined;
+      secondRequirement = 210;
+      b.invalidate();
+      seenAfterRefresh = second.arrangement;
+    };
+    let tailConclusions = 0;
+    const tail = coordinator.decide(() => tailConclusions++);
+    const input = new Box();
+    const stop = coordinator.measure(input as unknown as Element, () =>
+      tail.invalidate(),
+    );
+
+    const reports = [
+      [firstSlot, 250, 0],
+      [secondSlot, 260, 0],
+    ] as const;
+    observer.deliver(...(secondFirst ? [...reports].reverse() : reports), [
+      input,
+      1,
+      1,
+    ]);
+    assert.equal(seenAfterRefresh, "row", "pending work is synchronous too");
+    assert.deepEqual(second.writes, ["column", "row"]);
+    assert.equal(tailConclusions, 1, "unrelated outer work still concludes");
+    assert.deepEqual(
+      traces.map((round) => round.map((decision) => decision.switcher)),
+      [[second], secondFirst ? [second, first] : [first, second]],
+      "the nested pass completes first without consuming the outer trace",
+    );
+    a.unregister();
+    b.unregister();
+    tail.stop();
+    stop();
+  }
+});
+
+test("a caught reaction error preserves pending work and its reentrancy guard", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => 310,
+  });
+  const failure = new Error("application callback failed");
+  const broken = coordinator.decide(() => {
+    throw failure;
+  });
+  let caught = 0;
+  switcher.react = () => {
+    assert.throws(
+      () => broken.invalidate(),
+      (error) => error === failure,
+    );
+    caught++;
+  };
+  let conclusions = 0;
+  const tail = coordinator.decide(() => {
+    conclusions++;
+    assert.throws(() => tail.invalidate(), /after it concluded/);
+  });
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () =>
+    tail.invalidate(),
+  );
+
+  observer.deliver([slot, 250, 0], [input, 1, 1]);
+  assert.equal(caught, 1);
+  assert.equal(conclusions, 1);
+  assert.equal(switcher.arrangement, "column");
+  registration.unregister();
+  broken.stop();
+  tail.stop();
+  stop();
+});
+
+test("a propagating publication error aborts its pass and leaves later passes usable", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => 310,
+  });
+  const failure = new Error("native write failed");
+  switcher.react = () => {
+    throw failure;
+  };
+  const traces: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => traces.push([...decisions]);
+  assert.throws(
+    () => observer.deliver([slot, 250, 0]),
+    (e) => e === failure,
+  );
+  assert.deepEqual(traces, [], "the aborted outer pass is not traced");
+  assert.equal(switcher.arrangement, "column", "earlier writes are not undone");
+
+  switcher.react = undefined;
+  registration.invalidate();
+  observer.deliver([slot, 400, 0]);
+  assert.equal(switcher.arrangement, "row");
+  assert.equal(traces.length, 2, "both new passes complete normally");
+  registration.unregister();
+});
+
+test("computing a requirement is not a native publication boundary", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  let reenter = true;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement() {
+      if (reenter) registration.invalidate();
+      return 100;
+    },
+  });
+  assert.throws(() => observer.deliver([slot, 120, 0]), /after it concluded/);
+  assert.equal(switcher.arrangement, null);
+  reenter = false;
+  registration.invalidate();
+  assert.equal(switcher.arrangement, "row");
+  registration.unregister();
+});
+
+test("native reactions can run another decision in a separate pass", () => {
+  for (const decisionFirst of [false, true]) {
+    const { coordinator, observer } = setup();
+    const switcher = new ReactiveBox();
+    const slot = new Box();
+    const registration = coordinator.registerDerived({
+      switcher: switcher as unknown as Element,
+      slot: slot as unknown as Element,
+      requirement: () => 100,
+    });
+    let conclusions = 0;
+    const decision = coordinator.decide(() => conclusions++);
+    const input = new Box();
+    const stop = coordinator.measure(input as unknown as Element, () =>
+      decision.invalidate(),
+    );
+    let seenInsideReaction = 0;
+    switcher.react = () => {
+      decision.invalidate();
+      seenInsideReaction = conclusions;
+    };
+    const reports = [
+      [slot, 120, 0],
+      [input, 1, 1],
+    ] as const;
+    observer.deliver(...(decisionFirst ? [...reports].reverse() : reports));
+
+    assert.equal(seenInsideReaction, decisionFirst ? 2 : 1);
+    assert.equal(
+      conclusions,
+      2,
+      "once in each pass, including pending outer work",
+    );
+    registration.unregister();
+    decision.stop();
+    stop();
+  }
+});
+
+test("a generic conclusion cannot refresh an already-concluded Switcher in its pass", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  let requirement = 100;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => requirement,
+  });
+  observer.deliver([slot, 120, 0]);
+  const handler = coordinator.decide(() => {
+    requirement = 200;
+    registration.invalidate();
+  });
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () => {
+    registration.invalidate();
+    handler.invalidate();
+  });
+
+  assert.throws(() => observer.deliver([input, 1, 1]), /after it concluded/);
+  assert.equal(switcher.arrangement, "row");
+  // This is a future behavior-integration boundary, not a deferred queue.
+  // Once that pass has ended, an explicit new invalidation can run normally.
+  registration.invalidate();
+  assert.equal(switcher.arrangement, "column");
+  registration.unregister();
+  handler.stop();
+  stop();
+});
+
+test("a finite application reaction chain can revisit decisions across native writes", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  let requirement = 100;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => requirement,
+  });
+  observer.deliver([slot, 120, 0]);
+  let conclusions = 0;
+  const decision = coordinator.decide(() => {
+    conclusions++;
+    // The application's finite chain ends itself. The coordinator neither
+    // schedules iterations nor imposes a cap across these native reactions.
+    if (conclusions === 4) return;
+    requirement = requirement === 100 ? 200 : 100;
+    registration.invalidate();
+  });
+  switcher.react = () => decision.invalidate();
+
+  decision.invalidate();
+  assert.equal(conclusions, 4);
+  assert.deepEqual(switcher.writes, ["row", "column", "row", "column"]);
+  registration.unregister();
+  decision.stop();
+});
+
 test("a derived Switcher and its measured boxes are released separately", () => {
   const { coordinator, observer, switcher, slot, first, second, ...held } =
     derived();
@@ -380,4 +685,374 @@ test("a derived Switcher and its measured boxes are released separately", () => 
   assert.equal(observer.targets.size, 0);
   observer.deliver([first, 120, 20]);
   assert.equal(held.parts.get(first), 100, "no longer received");
+});
+
+// ---- Decisions of another kind, in the same flow --------------------------
+
+/** A decision of another kind: what it had received each time it concluded. */
+function another(coordinator: SwitcherCoordinator, inputs: readonly Box[]) {
+  const received = new Map<Box, number>();
+  const concluded: number[][] = [];
+  const decision = coordinator.decide(() => {
+    concluded.push([...received.values()]);
+  });
+  const stops = inputs.map((input) =>
+    coordinator.measure(input as unknown as Element, (entry) => {
+      received.set(input, entry.contentBoxSize[0]!.inlineSize);
+      decision.invalidate();
+    }),
+  );
+  return { decision, stops, received, concluded };
+}
+
+test("a decision of another kind concludes once per delivery, after every report in it", () => {
+  const { coordinator, observer } = setup();
+  const [a, b, unrelated] = [new Box(), new Box(), new Box()];
+  const { concluded } = another(coordinator, [a, b]);
+  coordinator.measure(unrelated as unknown as Element, () => {});
+
+  observer.deliver([a, 10, 1], [b, 20, 1]);
+  assert.deepEqual(concluded, [[10, 20]], "once, with both reports");
+  observer.deliver([unrelated, 5, 1]);
+  assert.equal(concluded.length, 1, "none of its inputs was reported");
+  observer.deliver([b, 30, 1]);
+  assert.deepEqual(concluded.at(-1), [10, 30]);
+});
+
+test("invalidating a decision between deliveries concludes it at once, and once", () => {
+  const { coordinator } = setup();
+  let conclusions = 0;
+  const decision = coordinator.decide(() => conclusions++);
+  decision.invalidate();
+  assert.equal(conclusions, 1);
+  decision.invalidate();
+  assert.equal(conclusions, 2);
+});
+
+test("what another decision's callback returns never enters the Switcher trace", () => {
+  const { coordinator, observer } = setup();
+  const input = new Box();
+  const seen: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => seen.push([...decisions]);
+  // A callback typed `() => void` may still return a value.
+  const decision = coordinator.decide(() => 42);
+  coordinator.measure(input as unknown as Element, () => decision.invalidate());
+  decision.invalidate();
+  observer.deliver([input, 1, 1]);
+  assert.deepEqual(seen, [[], []]);
+});
+
+test("Switchers and other decisions share one delivery: every report is received before either concludes", () => {
+  const { coordinator, observer, switcher, slot, first, second, ...held } =
+    derived();
+  const input = new Box();
+  const order: string[] = [];
+  const traced: number[] = [];
+  coordinator.trace = (decisions) => {
+    order.push("trace");
+    traced.push(decisions.length);
+  };
+  let seen: { parts: number; asked: number; written: string | null }[] = [];
+  const decision = coordinator.decide(() => {
+    order.push("other");
+    seen.push({
+      parts: held.parts.size,
+      asked: held.asked(),
+      written: switcher.arrangement,
+    });
+  });
+  coordinator.measure(input as unknown as Element, () => decision.invalidate());
+  assert.equal(coordinator.size, 1, "only Switchers are counted");
+
+  // The other decision is invalidated first, so it concludes first. Every
+  // report was received by then, and the Switcher had not been decided.
+  observer.deliver(
+    [input, 5, 1],
+    [first, 150, 20],
+    [slot, 300, 0],
+    [second, 100, 20],
+  );
+  assert.deepEqual(seen, [{ parts: 2, asked: 0, written: null }]);
+  assert.deepEqual(switcher.writes, ["row"]);
+  assert.equal(held.asked(), 1);
+  assert.deepEqual(order, ["other", "trace"]);
+  assert.deepEqual(traced, [1], "the trace lists Switchers only");
+
+  // Invalidated last, it concludes last: kinds are not phased.
+  seen = [];
+  observer.deliver([second, 200, 20], [input, 6, 1]);
+  assert.deepEqual(seen, [{ parts: 2, asked: 2, written: "column" }]);
+});
+
+test("a decision stopped during a delivery does not conclude, whoever stopped it", () => {
+  const { coordinator, observer } = setup();
+  const [mine, later, earlier] = [new Box(), new Box(), new Box()];
+  const { decision, concluded } = another(coordinator, [mine]);
+
+  // Stopped by a receiver that runs after the decision became due.
+  const stopLater = coordinator.measure(later as unknown as Element, () =>
+    decision.stop(),
+  );
+  observer.deliver([mine, 1, 1], [later, 1, 1]);
+  assert.deepEqual(concluded, []);
+  stopLater();
+
+  // Stopped by another decision's conclusion, earlier in the same pass.
+  let victimConcluded = 0;
+  const victim = coordinator.decide(() => victimConcluded++);
+  const killer = coordinator.decide(() => victim.stop());
+  coordinator.measure(earlier as unknown as Element, () => {
+    killer.invalidate();
+    victim.invalidate();
+  });
+  observer.deliver([earlier, 1, 1]);
+  assert.equal(victimConcluded, 0, "due, then stopped, never concluded");
+
+  // Stopping again, and invalidating afterwards, do nothing.
+  decision.stop();
+  decision.invalidate();
+  victim.invalidate();
+  assert.deepEqual(concluded, []);
+  assert.equal(victimConcluded, 0);
+});
+
+test("a Switcher unregistered during a delivery is not written or traced", () => {
+  const { coordinator, observer, add } = setup();
+  const plain = add();
+  const trigger = new Box();
+  const seen: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => seen.push([...decisions]);
+
+  // By a receiver, after both of the Switcher's sizes arrived.
+  const stop = coordinator.measure(trigger as unknown as Element, () =>
+    plain.unregister(),
+  );
+  observer.deliver(
+    [plain.slot, 500, 0],
+    [plain.requirement, 400, 21],
+    [trigger, 1, 1],
+  );
+  assert.equal(plain.switcher.arrangement, null);
+  assert.deepEqual(seen, [[]]);
+  assert.equal(coordinator.size, 0);
+  stop();
+
+  // By another decision's conclusion, for a derived Switcher.
+  const { switcher, slot, first, ...held } = derived();
+  const other = held.coordinator.decide(() => held.registration.unregister());
+  const input = new Box();
+  held.coordinator.measure(input as unknown as Element, () =>
+    other.invalidate(),
+  );
+  held.observer.deliver([input, 1, 1], [slot, 300, 0], [first, 100, 20]);
+  assert.equal(switcher.arrangement, null);
+  assert.equal(held.asked(), 0, "its requirement was never asked for");
+  assert.equal(held.coordinator.size, 0);
+});
+
+test("stopping a decision releases none of its measured boxes, and each is released once", () => {
+  const { coordinator, observer } = setup();
+  const [a, b] = [new Box(), new Box()];
+  const { decision, stops, received } = another(coordinator, [a, b]);
+  decision.stop();
+  decision.stop();
+  assert.deepEqual([...observer.targets], [a, b], "still observed");
+  observer.deliver([a, 7, 1]);
+  assert.equal(received.get(a), 7, "still received");
+
+  stops[0]!();
+  stops[0]!();
+  assert.deepEqual([...observer.targets], [b]);
+  stops[1]!();
+  assert.equal(observer.targets.size, 0);
+  assert.equal(coordinator.size, 0, "a decision was never a Switcher");
+});
+
+test("a decision invalidated by a conclusion joins the pass, and conclusions never nest", () => {
+  const { coordinator, observer } = setup();
+  const input = new Box();
+  const order: string[] = [];
+  let depth = 0;
+  let deepest = 0;
+  const conclude = (name: string, then?: () => void) => () => {
+    deepest = Math.max(deepest, ++depth);
+    order.push(name);
+    then?.();
+    order.push(`${name} done`);
+    depth--;
+  };
+  const second = coordinator.decide(conclude("second"));
+  const first = coordinator.decide(
+    conclude("first", () => {
+      second.invalidate();
+      second.invalidate();
+    }),
+  );
+  coordinator.measure(input as unknown as Element, () => first.invalidate());
+
+  observer.deliver([input, 1, 1]);
+  assert.deepEqual(order, ["first", "first done", "second", "second done"]);
+  assert.equal(deepest, 1);
+
+  // The same holds for a pass that an invalidation outside a delivery starts.
+  order.length = 0;
+  first.invalidate();
+  assert.deepEqual(order, ["first", "first done", "second", "second done"]);
+  assert.equal(deepest, 1);
+});
+
+test("a decision cannot be invalidated again once it has concluded in a pass", () => {
+  const { coordinator, observer } = setup();
+  const input = new Box();
+  let again = true;
+  let conclusions = 0;
+  const repeating = coordinator.decide(() => {
+    conclusions++;
+    if (again) repeating.invalidate();
+  });
+  let bystander = 0;
+  const due = coordinator.decide(() => bystander++);
+  coordinator.measure(input as unknown as Element, () => {
+    repeating.invalidate();
+    due.invalidate();
+  });
+
+  // Invalidating itself would conclude it again with no bound: refused.
+  assert.throws(() => observer.deliver([input, 1, 1]), /after it concluded/);
+  assert.equal(conclusions, 1, "it did not conclude a second time");
+  assert.equal(bystander, 0, "the error ended that pass");
+  assert.throws(() => repeating.invalidate(), /after it concluded/);
+  assert.equal(conclusions, 2);
+
+  // The coordinator is unharmed: later passes run in full.
+  again = false;
+  observer.deliver([input, 2, 1]);
+  assert.equal(conclusions, 3);
+  assert.equal(bystander, 1);
+
+  // One conclusion invalidating another that has already concluded is the
+  // same prohibited dependency.
+  const earlier = coordinator.decide(() => {});
+  const later = coordinator.decide(() => earlier.invalidate());
+  const both = new Box();
+  coordinator.measure(both as unknown as Element, () => {
+    earlier.invalidate();
+    later.invalidate();
+  });
+  assert.throws(() => observer.deliver([both, 1, 1]), /after it concluded/);
+});
+
+test("a throwing receiver aborts its delivery without trapping later invalidations", () => {
+  const { coordinator, observer } = setup();
+  const input = new Box();
+  const broken = new Box();
+  const failure = new Error("receiver failed");
+  let fail = true;
+  let conclusions = 0;
+  const traced: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => traced.push([...decisions]);
+  const decision = coordinator.decide(() => conclusions++);
+  const stopInput = coordinator.measure(input as unknown as Element, () =>
+    decision.invalidate(),
+  );
+  const stopBroken = coordinator.measure(broken as unknown as Element, () => {
+    if (fail) throw failure;
+    decision.invalidate();
+  });
+
+  assert.throws(
+    () => observer.deliver([input, 10, 1], [broken, 20, 1]),
+    (error) => error === failure,
+  );
+  assert.equal(conclusions, 0, "no conclusion from the aborted delivery");
+  assert.deepEqual(traced, [], "no trace of a completed pass");
+  decision.invalidate();
+  assert.equal(conclusions, 1, "outside invalidation starts a fresh pass");
+  fail = false;
+  observer.deliver([input, 11, 1], [broken, 21, 1]);
+  assert.equal(conclusions, 2, "a later full delivery also works");
+  assert.deepEqual(traced, [[], []]);
+  decision.stop();
+  stopInput();
+  stopBroken();
+  assert.equal(observer.targets.size, 0);
+});
+
+test("a throwing conclusion ends its pass and later passes run in full", () => {
+  const { coordinator, observer } = setup();
+  const input = new Box();
+  const failure = new Error("conclusion failed");
+  let fail = true;
+  let attempts = 0;
+  let bystanders = 0;
+  const traced: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => traced.push([...decisions]);
+  const first = coordinator.decide(() => {
+    attempts++;
+    if (fail) throw failure;
+  });
+  const second = coordinator.decide(() => bystanders++);
+  const stop = coordinator.measure(input as unknown as Element, () => {
+    first.invalidate();
+    second.invalidate();
+  });
+
+  assert.throws(
+    () => observer.deliver([input, 10, 1]),
+    (error) => error === failure,
+  );
+  assert.equal(attempts, 1);
+  assert.equal(bystanders, 0, "the aborted pass does not continue or retry");
+  assert.deepEqual(traced, []);
+  fail = false;
+  first.invalidate();
+  observer.deliver([input, 11, 1]);
+  assert.equal(attempts, 3);
+  assert.equal(bystanders, 1);
+  assert.deepEqual(traced, [[], []]);
+  first.stop();
+  second.stop();
+  stop();
+  assert.equal(observer.targets.size, 0);
+});
+
+test("a throwing derived requirement preserves the last mode and recovers", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  const failure = new Error("requirement failed");
+  let fail = false;
+  const traced: SwitcherDecision[][] = [];
+  coordinator.trace = (decisions) => traced.push([...decisions]);
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement() {
+      if (fail) throw failure;
+      return 100;
+    },
+  });
+
+  observer.deliver([slot, 120, 0]);
+  assert.equal(switcher.arrangement, "row");
+  fail = true;
+  assert.throws(
+    () => observer.deliver([slot, 80, 0]),
+    (error) => error === failure,
+  );
+  assert.equal(
+    switcher.arrangement,
+    "row",
+    "no mode from a failed requirement",
+  );
+  assert.equal(traced.length, 1, "failed pass is not traced");
+  fail = false;
+  registration.invalidate();
+  assert.equal(switcher.arrangement, "column", "uses the reported slot");
+  observer.deliver([slot, 120, 0]);
+  assert.equal(switcher.arrangement, "row");
+  assert.equal(traced.length, 3);
+  registration.unregister();
+  assert.equal(coordinator.size, 0);
+  assert.equal(observer.targets.size, 0);
 });
