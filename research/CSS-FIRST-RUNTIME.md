@@ -1,6 +1,6 @@
 # The current CSS-first runtime
 
-21 November 2026. The guide uses separable primitives and a shared Switcher coordinator. The new “Bring your own content” experiment adds an adapter for application-owned actions. These are two bounded sizing contracts, with the public library API still open. The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
+Updated 30 November 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The coordinator now lives in the Layout package's internal modules; the public registration and CSS entries are unchanged. The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
 
 ## What an author describes
 
@@ -13,10 +13,42 @@ The structural spacing policy is still provisional. The renderer emits levels an
 - `primitives.ts` renders native elements, structural metadata, and a distinct authored-node identity. `mountComposition` registers the resulting Switchers, replaces them on a tree edit, and unregisters them on disposal.
 - `primitives.css` owns sizing, flow, gaps, overflow and the arrangement that follows a decision. It runs on a bare page or in the guide's shadow roots.
 - `authored-elements.ts` registers existing marked elements. It preserves the application’s nodes and behavior, computes structural metadata on registration/refresh, and derives action requirements from observed boxes.
-- `switcher-coordinator.ts` compares native observer-delivered or adapter-derived requirements with slots and publishes changed decisions. One coordinator and one ResizeObserver serve each document. It reads no rectangles and schedules no animation-frame solver.
+- [`packages/layout/internal/switcher-coordinator.ts`](../packages/layout/internal/switcher-coordinator.ts) compares native observer-delivered or adapter-derived requirements with slots and publishes changed decisions. The old guide module re-exports this implementation, including the same per-document singleton. One coordinator and one ResizeObserver serve both adapters and any internal decisions using that module. It reads no rectangles and schedules no animation-frame solver.
 - The example controller owns width interaction, linked widths, editing and persistence. Formatting follows composition, code-panel width and font metrics. Inspection decorates the real boxes with CSS fills, outlines and anchors.
 
 Plain Stack and Shelf compositions register no Switchers and create no requirement specimens. Their geometry remains native layout.
+
+## Internal decisions share the observation pass
+
+An internal behavior can use `measure()` to receive sizes and `decide()` to
+conclude from the values it holds. Every report in a delivery is received before
+any affected decision concludes, once for that pass. An invalidation outside a
+delivery concludes synchronously. Switchers use this same flow; they retain the
+same comparison, tolerance, hidden-state handling and write-only-on-change rule.
+
+A conclusion can invalidate a participant that has not yet concluded; that
+participant joins the pass without nesting callbacks. Invalidating an already
+concluded participant, including itself, throws. This bounds the pass; callback
+order does not refresh geometry or establish layout dependencies. The existing
+ResizeObserver depth and independent-input obligations remain in force. A
+receiver or conclusion exception ends the pass without retrying outstanding work
+or emitting its completed trace. Later deliveries and invalidations can run again.
+This mechanism does not provide an application-effects queue or error isolation.
+
+Stopping a decision suppresses even an already-queued conclusion. A registrant
+releases measured boxes separately, using the handles returned by `measure()`.
+Switcher `size` and `trace` still describe Switchers only; other decisions require
+their own observation-cleanup checks. These handles remain internal and are not
+exported from the package's public entry.
+
+This is the scheduling part of the Core/More boundary. More's selection,
+prefer-inline ordering, popover, focused-member retention and pending-press
+protection belong to that optional behavior. None is implemented here. Before
+More is exported, its parent changes, lifecycle, empty/hidden-member distinction
+and synchronous application callbacks need their own integration contract.
+The core arrangements continue to preserve authored parentage, identity and
+native control state. Grouping, arrangement, content role, prominence and inline
+preference remain distinct; no universal sizing or priority rule is added.
 
 ## Controlled teaching content
 
