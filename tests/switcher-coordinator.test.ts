@@ -553,6 +553,106 @@ test("computing a requirement is not a native publication boundary", () => {
   registration.unregister();
 });
 
+test("native reactions can run another decision in a separate pass", () => {
+  for (const decisionFirst of [false, true]) {
+    const { coordinator, observer } = setup();
+    const switcher = new ReactiveBox();
+    const slot = new Box();
+    const registration = coordinator.registerDerived({
+      switcher: switcher as unknown as Element,
+      slot: slot as unknown as Element,
+      requirement: () => 100,
+    });
+    let conclusions = 0;
+    const decision = coordinator.decide(() => conclusions++);
+    const input = new Box();
+    const stop = coordinator.measure(input as unknown as Element, () =>
+      decision.invalidate(),
+    );
+    let seenInsideReaction = 0;
+    switcher.react = () => {
+      decision.invalidate();
+      seenInsideReaction = conclusions;
+    };
+    const reports = [
+      [slot, 120, 0],
+      [input, 1, 1],
+    ] as const;
+    observer.deliver(...(decisionFirst ? [...reports].reverse() : reports));
+
+    assert.equal(seenInsideReaction, decisionFirst ? 2 : 1);
+    assert.equal(
+      conclusions,
+      2,
+      "once in each pass, including pending outer work",
+    );
+    registration.unregister();
+    decision.stop();
+    stop();
+  }
+});
+
+test("a generic conclusion cannot refresh an already-concluded Switcher in its pass", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  let requirement = 100;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => requirement,
+  });
+  observer.deliver([slot, 120, 0]);
+  const handler = coordinator.decide(() => {
+    requirement = 200;
+    registration.invalidate();
+  });
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () => {
+    registration.invalidate();
+    handler.invalidate();
+  });
+
+  assert.throws(() => observer.deliver([input, 1, 1]), /after it concluded/);
+  assert.equal(switcher.arrangement, "row");
+  // This is a future behavior-integration boundary, not a deferred queue.
+  // Once that pass has ended, an explicit new invalidation can run normally.
+  registration.invalidate();
+  assert.equal(switcher.arrangement, "column");
+  registration.unregister();
+  handler.stop();
+  stop();
+});
+
+test("a finite application reaction chain can revisit decisions across native writes", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new ReactiveBox();
+  const slot = new Box();
+  let requirement = 100;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => requirement,
+  });
+  observer.deliver([slot, 120, 0]);
+  let conclusions = 0;
+  const decision = coordinator.decide(() => {
+    conclusions++;
+    // The application's finite chain ends itself. The coordinator neither
+    // schedules iterations nor imposes a cap across these native reactions.
+    if (conclusions === 4) return;
+    requirement = requirement === 100 ? 200 : 100;
+    registration.invalidate();
+  });
+  switcher.react = () => decision.invalidate();
+
+  decision.invalidate();
+  assert.equal(conclusions, 4);
+  assert.deepEqual(switcher.writes, ["row", "column", "row", "column"]);
+  registration.unregister();
+  decision.stop();
+});
+
 test("a derived Switcher and its measured boxes are released separately", () => {
   const { coordinator, observer, switcher, slot, first, second, ...held } =
     derived();

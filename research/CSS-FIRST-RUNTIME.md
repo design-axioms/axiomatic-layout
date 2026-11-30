@@ -60,6 +60,12 @@ prefer-inline ordering, popover, focused-member retention and pending-press
 protection belong to that optional behavior. None is implemented here. Before
 More is exported, its parent changes, lifecycle, empty/hidden-member distinction
 and synchronous application callbacks need their own integration contract.
+In particular, a generic decision handler calling `refresh()` on a Switcher
+already concluded in that same pass still hits the guard; the native-publication
+boundary does not turn every application callback into a fresh pass. Conversely,
+a native Switcher reaction can run another internal decision in a fresh pass,
+without consuming its pending place in the suspended pass. These mixed cases
+are covered explicitly; they do not establish More's handler policy.
 The core arrangements continue to preserve authored parentage, identity and
 native control state. Grouping, arrangement, content role, prominence and inline
 preference remain distinct; no universal sizing or priority rule is added.
