@@ -10,10 +10,10 @@
  * observer callback, before the frame paints.
  *
  * The module knows nothing about how a Switcher is rendered. A registration
- * names the two boxes that carry its numbers; `primitives.ts` builds them for
- * the controlled Composition tree. Where no one box can carry the
- * requirement, a registrant derives it from several reported sizes instead:
- * the authored adapter does so for elements an application owns.
+ * names the two boxes that carry its numbers; the guide's `primitives.ts`
+ * builds them for the controlled Composition tree. Where no one box can
+ * carry the requirement, a registrant derives it from several reported sizes
+ * instead: the authored adapter does so for elements an application owns.
  *
  * A Switcher's comparison is one kind of decision. A registrant with another
  * kind supplies its own conclusion through {@link SwitcherCoordinator.decide}

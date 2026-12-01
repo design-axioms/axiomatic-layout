@@ -1,6 +1,7 @@
 import { readdir, access } from "node:fs/promises";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { cssText } from "./css-text.ts";
 
 const root = "documentation/review";
 const entries: string[] = [];
@@ -23,6 +24,6 @@ await build({
   format: "esm",
   platform: "browser",
   target: "es2024",
-  loader: { ".css": "text" },
+  plugins: [cssText],
 });
 console.log(`Built ${entries.length} browser fixtures.`);

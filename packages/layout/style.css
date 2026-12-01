@@ -1,2 +1,2 @@
-@import "../../documentation/components/source/primitives.css";
-@import "../../documentation/components/source/authored-elements.css";
+@import "./internal/primitives.css";
+@import "./internal/authored-elements.css";

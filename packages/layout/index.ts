@@ -1,4 +1,4 @@
-import { registerAuthoredComposition as register } from "../../documentation/components/source/authored-elements.ts";
+import { registerAuthoredComposition as register } from "./internal/authored-elements.ts";
 
 /** Observe an application-owned group and its native actions. */
 export function registerAuthoredComposition(root: HTMLElement): {
