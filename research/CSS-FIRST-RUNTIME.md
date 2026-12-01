@@ -1,6 +1,6 @@
 # The current CSS-first runtime
 
-Updated 30 November 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The coordinator now lives in the Layout package's internal modules; the public registration and CSS entries are unchanged. The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
+Updated 30 November 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The coordinator now lives in the Layout package's internal modules, beside an optional [More behavior](#more-an-optional-behavior-beside-the-primitives) that uses it; the public registration and CSS entries are unchanged. The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
 
 ## What an author describes
 
@@ -14,6 +14,8 @@ The structural spacing policy is still provisional. The renderer emits levels an
 - `primitives.css` owns sizing, flow, gaps, overflow and the arrangement that follows a decision. It runs on a bare page or in the guide's shadow roots.
 - `authored-elements.ts` registers existing marked elements. It preserves the application’s nodes and behavior, computes structural metadata on registration/refresh, and derives action requirements from observed boxes.
 - [`packages/layout/internal/switcher-coordinator.ts`](../packages/layout/internal/switcher-coordinator.ts) compares native observer-delivered or adapter-derived requirements with slots and publishes changed decisions. The old guide module re-exports this implementation, including the same per-document singleton. One coordinator and one ResizeObserver serve both adapters and any internal decisions using that module. It reads no rectangles and schedules no animation-frame solver.
+- [`packages/layout/internal/claims.ts`](../packages/layout/internal/claims.ts) records what each registration relies on about an element, so the authored adapter and More refuse each other's elements. It is a ledger of exact elements, not a membership registry.
+- [`packages/layout/internal/more.ts`](../packages/layout/internal/more.ts), with its selection, interaction and stylesheet modules, is the optional More behavior. It changes which of two parents a member has. No primitive does that, and no primitive depends on it.
 - The example controller owns width interaction, linked widths, editing and persistence. Formatting follows composition, code-panel width and font metrics. Inspection decorates the real boxes with CSS fills, outlines and anchors.
 
 Plain Stack and Shelf compositions register no Switchers and create no requirement specimens. Their geometry remains native layout.
@@ -57,18 +59,85 @@ exported from the package's public entry.
 
 This is the scheduling part of the Core/More boundary. More's selection,
 prefer-inline ordering, popover, focused-member retention and pending-press
-protection belong to that optional behavior. None is implemented here. Before
-More is exported, its parent changes, lifecycle, empty/hidden-member distinction
-and synchronous application callbacks need their own integration contract.
-In particular, a generic decision handler calling `refresh()` on a Switcher
-already concluded in that same pass still hits the guard; the native-publication
-boundary does not turn every application callback into a fresh pass. Conversely,
-a native Switcher reaction can run another internal decision in a fresh pass,
-without consuming its pending place in the suspended pass. These mixed cases
-are covered explicitly; they do not establish More's handler policy.
+protection belong to that optional behavior, described
+[below](#more-an-optional-behavior-beside-the-primitives). None of it is in
+the coordinator.
+
+A generic decision handler calling `refresh()` on a Switcher already concluded
+in that same pass still hits the guard; the native-publication boundary does
+not turn every application callback into a fresh pass. A decision whose own
+native call can run application code makes that call through the coordinator's
+`publish()`, which is the boundary a Switcher's attribute write already uses:
+the pass is suspended around the call and restored after it, even after an
+exception. Conversely, a native Switcher reaction can run another internal
+decision in a fresh pass, without consuming its pending place in the suspended
+pass. `publish()` is for a native call and what it runs. It queues nothing,
+defers nothing and isolates no error, and a decision that used it to invalidate
+itself without the application asking would be unbounded.
 The core arrangements continue to preserve authored parentage, identity and
 native control state. Grouping, arrangement, content role, prominence and inline
 preference remain distinct; no universal sizing or priority rule is added.
+
+## More: an optional behavior beside the primitives
+
+More arranges one row of application-owned native actions and puts the ones that do not fit behind one native popover. It is internal to the package: [`more.ts`](../packages/layout/internal/more.ts) is not exported, [`more.css`](../packages/layout/internal/more.css) is not part of `style.css`, and the public entries are unchanged. Its names and the shape of its input are the experimental source contract carried over from the accepted specimens, not a selected public API.
+
+The [bare native consumer](../tests/browser/more/README.md) runs without the guide and exercises the real More and authored-adapter modules together. `pnpm more:build` builds it with the existing toolchain and records its actual source inputs; the page exposes repeatable native browser checks.
+
+The application supplies six parts and keeps every element, listener and value: the row; its members in authored order; a trigger button; a popover panel; an empty slot; and a gap measure holding two empty boxes. The trigger, panel, slot and gap measure are children of the row. A member is a native link or button, or a natural-size group of them. More decides one thing, which of two parents each immediate member has. CSS owns every width, the gap, scrolling, whether the trigger shows and where the panel opens.
+
+### What it decides
+
+The row is one decision in the shared pass. The slot, the gap measure, the trigger and each member report through the one observer, and the row concludes once per delivery from the sizes it holds. It reads no layout.
+
+- **Width.** If every member fits, all are in the row and More takes no room. Otherwise More is in the row and members are tried beside it: preferred members first, then the rest, each in authored order. A member that fits is admitted; one that does not is skipped and the next is still tried. Admitted members show in authored order. A preference is soft: with Open and Follow preferred, 60ch skips Follow and admits Other runs, and 62ch replaces Other runs with Follow.
+- **Use.** The immediate member that contains focus keeps the surface it is on, and the others are admitted around it. Kept in the row it takes its width first, even if the row must then scroll; kept in the panel it keeps More. This outranks a preference. Opening the panel retains nothing.
+- **A press.** While a pointer press, a native drag or a held Space that began in a member or on the trigger is unfinished, nothing moves. The current width and focus apply when it completes or is cancelled. Nothing is synthesized or prevented.
+- **Groups.** A group is one member and moves whole, however deep its focused descendant is and however its own members are arranged. A preference inside a group is not the group's. There is one More decision per row: focus crossing a boundary inside a retained member releases nothing.
+
+Only a member whose surface changes is moved, and each surface keeps authored order. Under retention the focused member never changes parent while More is installed, so no conclusion re-focuses a control it moved. When More goes away with focus on its trigger, focus continues to the first eligible returning control, otherwise the last eligible already-inline control, otherwise the row itself. A panel left open with nothing to show is closed. The browser judges eligibility by whether it accepts focus. If an application handler sends focus elsewhere, the search stops; More does not take it back. Outside focus is never moved.
+
+### What the measurement relies on
+
+A member and the trigger keep one border box on both axes in the row, in the open panel, in the closed panel, and as an unused trigger. `more.css` keeps them laid out when they are not seen, so a move resizes nothing the row watches and a label that changes behind the closed panel is still reported. A group that arranges its own members as a fixed row or fixed column meets this, whether the application styles it or it is the outermost group of an authored composition. An adapting Switcher, wrapping prose or anything whose size follows its container does not, and nothing diagnoses that.
+
+An empty group's 0×0 border box is indistinguishable from a hidden box. More therefore appends an inert, contained rendered signal to each group, as the authored adapter does. Its observed child has a nonzero block size without changing the group's natural dimensions or scroll extent. Native links and buttons use their own border boxes and must have at least one nonzero dimension when rendered. No author marker is required.
+
+A rendered empty group needs zero width but still takes its gap. A hidden member contributes neither width nor gap and is not moved; the others keep adapting. Until the slot, gap measure and trigger report, the row makes no decision. Initially hidden zero-size boxes need not produce an initial report; the initial row delivery also gathers active member and deeper signal observations before any decision. This is a native observation contract, not a general inference that missing data means hidden.
+
+Groups must accept the inert mechanical child, which affects `:empty` and `:last-child`. An application may replace a group's children wholesale. If this removes the signal, the controller restores it and restarts that box's observation through the shared observer. The row waits for a fresh attached report before deciding; the detached signal's zero box says nothing about whether the group is empty or hidden. A fresh zero report releases this wait too. This repair does not wait for initially hidden boxes, which may never report. A member whose parent is neither row nor panel is absent and is never brought back by admission or disposal.
+
+The slot is the row's content box at zero height. Where a decision around the row can change that space, the slot must sit deeper than every box whose report can change that decision. What an enclosing Switcher should count a More row as is not settled, and a More row inside a Switcher is not supported.
+
+### Ownership and lifecycle
+
+While installed, More arranges the children of the row and of the panel. The application owns everything inside a member and must not place members, the trigger or the panel: a framework that reconciles the row's children would undo More's moves. The member list is fixed for an installation.
+
+Claims are shared with the authored adapter. Either registration is refused, in either order, when the other arranges the same row, holds one of its members, or seals an atom around the row; an exact-element check alone would miss that last case, so More also marks the row's ancestors as needing to stay unsealed. An element cannot carry two different reserved More parts: using another More row as an immediate member is refused before mutation in either installation order. A group is not refused for carrying authored marks. A member may be the outermost group of an authored composition: the composition arranges inside it and More places it.
+
+Installation checks the parts and every claim before changing anything. If a later step is refused, for example because a box is already observed, everything acquired is released before the error is thrown. Disposal is idempotent. It stops deciding, returns each member still in the panel to the row in authored order without touching members already there, re-focuses a control it returned, closes an open panel, and then releases every claim, observation, listener, pending press and attribute. It leaves an absent member where the application put it. A row can be installed again afterwards.
+
+### Application code during a decision
+
+Moving an element, `focus()` and `hidePopover()` can run application handlers synchronously. Made directly inside the pass, a handler that called `mark()` on the row, or `refresh()` on a composition whose Switcher had already concluded in that delivery, met the already-concluded guard: the error was reported by the browser's event dispatch and the invalidation was lost. More therefore makes its native writes through `publish()`. The handler's call runs a fresh pass and finishes before it returns, work still due in the suspended pass is concluded afterwards, and if the handler made this row decide again, the interrupted decision stops because the newer one has already answered from current state.
+
+If an application reaction focuses a member still in the panel while other members return, that member and the panel remain in place. Disclosure reflects the rendered members actually left in the panel. A member removed or transferred by an earlier reaction is not brought back by a later move in the same decision.
+
+This publication boundary does not change native observer depth scheduling. Removing a still-observed element synchronously inside an observer-triggered application callback can produce one `ResizeObserver loop completed with undelivered notifications` report, followed by delivery in the next frame. An observer-only control reproduces this in Chromium, Firefox and WebKit without Axiomatic. Structural mutation during observer delivery already lies outside the authored adapter's qualification; More does not introduce a general member detach/reobserve lifecycle or a timer-based layout loop to conceal that boundary. Reobserving a repaired internal signal supplies its missing attached report; it does not suppress member-removal warnings. The normal layout, focus, mark, refresh and disposal cases are checked separately from this structural-removal diagnostic.
+
+### Focus continuation and its tradeoff
+
+The three-step fallback preserves a meaningful keyboard location when focused More disappears. Returning controls come first because they are what More represented. If none accepts focus, the nearest preceding inline control preserves progress at the end of the row: Tab leaves the row and Shift+Tab moves backward. If no control accepts focus, the row receives programmatic focus with a temporary `tabindex="-1"`, retained until focus leaves. An existing authored tabindex is preserved. The row gains no new sequential Tab stop, and no menu/toolbar role or accessible name is invented. More's CSS supplies a visible row focus outline.
+
+The application owns deliberate focus changes, including changes made inside a focus handler, an attribute reaction or a member's return during disposal. More stops trying candidates once focus leaves its trigger, even if it leaves the whole component. Disposal follows the current focus at each return: if application code redirects it to another member still in the panel, that later choice is restored after its own move. It restores focus only when a move left focus on the document, not when application code left focus on another control. A Space-pressed button that loses focus through removal or transfer also releases its hold, even in browsers that send no focusout for removal.
+
+The accessibility review considered retaining focused More and its contents when nothing returning could take focus. That would avoid putting an unrelated action under the next Enter/Space solely because the width changed. The chosen fallback instead keeps the existing width/retention selection rule and lets the browser judge eligibility after members return; predicting eligibility inside a closed panel would require another mechanism. A held native press still completes or cancels before membership changes. This is a design tradeoff, not an algorithm prescribed by WCAG or APG. Screen-reader announcements, browse-cursor effects and magnifier tracking remain unverified; native focus/navigation checks do not establish those experiences.
+
+### Remaining boundaries
+
+The member list is fixed for an installation. To add, remove or replace declared members, dispose and install again; this closes an open panel. No in-place structural update API is selected.
+
+Two independently adapting More levels, More inside a Switcher, growing text, editors, selections and custom elements as members remain outside this contract, as do touch, physical Safari and assistive-technology announcements.
 
 ## Controlled teaching content
 

@@ -17,6 +17,7 @@ pnpm install --frozen-lockfile
 pnpm check
 pnpm format:check
 pnpm test
+pnpm more:build
 pnpm docs:build
 ```
 

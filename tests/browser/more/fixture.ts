@@ -1,0 +1,438 @@
+/** Bare native consumer: no guide, inspection renderer or teaching controls. */
+import {
+  installMore,
+  type More,
+  type RowParts,
+} from "../../../packages/layout/internal/more.ts";
+import { registerAuthoredComposition } from "../../../packages/layout/index.ts";
+
+type Check = { label: string; pass: boolean; detail?: unknown };
+type Result = { checks: Check[]; errors: string[]; geometryReads: string[] };
+interface Fixture extends RowParts {
+  host: HTMLElement;
+  before: HTMLButtonElement;
+  after: HTMLButtonElement;
+  controller: More;
+  dispose(): void;
+}
+const stage = document.querySelector<HTMLElement>("#stage")!;
+const output = document.querySelector<HTMLElement>("#results")!;
+const runButton = document.querySelector<HTMLButtonElement>("#run")!;
+const NativeObserver = ResizeObserver;
+const observers: Observed[] = [];
+let active: Result | undefined;
+let delivering = false;
+class Observed extends NativeObserver {
+  readonly targets = new Set<Element>();
+  constructor(callback: ResizeObserverCallback) {
+    super((entries, observer) => {
+      delivering = true;
+      try {
+        callback(entries, observer);
+      } finally {
+        delivering = false;
+      }
+    });
+    observers.push(this);
+  }
+  override observe(target: Element, options?: ResizeObserverOptions): void {
+    super.observe(target, options);
+    this.targets.add(target);
+  }
+  override unobserve(target: Element): void {
+    super.unobserve(target);
+    this.targets.delete(target);
+  }
+}
+window.ResizeObserver = Observed;
+const nativeRect = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function (): DOMRect {
+  if (delivering) active?.geometryReads.push("getBoundingClientRect");
+  return nativeRect.call(this);
+};
+const nativeStyle = window.getComputedStyle;
+window.getComputedStyle = function (
+  element: Element,
+  pseudo?: string | null,
+): CSSStyleDeclaration {
+  if (delivering) active?.geometryReads.push("getComputedStyle");
+  return nativeStyle.call(window, element, pseudo);
+};
+window.addEventListener("error", (event) => active?.errors.push(event.message));
+const settle = async (frames = 6): Promise<void> => {
+  for (let i = 0; i < frames; i++) await new Promise(requestAnimationFrame);
+};
+const check = (label: string, pass: boolean, detail?: unknown): void => {
+  active?.checks.push({ label, pass, detail });
+};
+function button(label: string, disabled = false): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.textContent = label;
+  element.className = "action";
+  element.disabled = disabled;
+  return element;
+}
+function group(
+  label: string,
+  children: HTMLElement[],
+  arrangement = "shelf",
+): HTMLElement {
+  const element = document.createElement("div");
+  element.className = `group ${arrangement}`;
+  element.setAttribute("role", "group");
+  element.setAttribute("aria-label", label);
+  element.append(...children);
+  return element;
+}
+let sequence = 0;
+async function fixture(
+  members: HTMLElement[],
+  marks: boolean[],
+  width = 160,
+): Promise<Fixture> {
+  const host = document.createElement("section");
+  const before = button("Before"),
+    after = button("After");
+  const row = document.createElement("nav");
+  row.className = "row";
+  row.style.inlineSize = `${width}px`;
+  const trigger = button("More");
+  trigger.className = "trigger";
+  const panel = document.createElement("div");
+  panel.id = `panel-${++sequence}`;
+  panel.className = "panel";
+  panel.setAttribute("popover", "auto");
+  trigger.setAttribute("popovertarget", panel.id);
+  const slot = document.createElement("span"),
+    gapMeasure = document.createElement("span");
+  gapMeasure.append(
+    document.createElement("span"),
+    document.createElement("span"),
+  );
+  row.append(...members, trigger, panel, slot, gapMeasure);
+  host.append(before, row, after);
+  stage.append(host);
+  const parts: RowParts = { row, trigger, panel, slot, gapMeasure, members };
+  const controller = installMore(parts, marks);
+  await settle();
+  return {
+    ...parts,
+    host,
+    before,
+    after,
+    controller,
+    dispose() {
+      controller.dispose();
+      host.remove();
+    },
+  };
+}
+function authored(): {
+  root: HTMLElement;
+  members: HTMLButtonElement[];
+  refresh(): void;
+  dispose(): void;
+} {
+  const root = document.createElement("div");
+  root.dataset.axiomatic = "Switcher";
+  root.style.cssText = "inline-size:400px;gap:10px";
+  const members = [button("One"), button("Two"), button("Three")];
+  for (const member of members) member.setAttribute("data-axiomatic-atom", "");
+  root.append(...members);
+  stage.append(root);
+  const registration = registerAuthoredComposition(root);
+  return {
+    root,
+    members,
+    refresh: registration.refresh,
+    dispose() {
+      registration.dispose();
+      root.remove();
+    },
+  };
+}
+async function continuation(
+  destination: "returning" | "inline" | "row",
+  redirect: boolean,
+): Promise<void> {
+  const eligible = button("Eligible");
+  const returning = group("Returning", [
+    button("Disabled", true),
+    ...(destination === "returning" ? [eligible] : []),
+  ]);
+  const primary = button("Open", destination === "row");
+  const f = await fixture([returning, primary], [false, true], 180);
+  try {
+    check(
+      "continuation starts with only returning group behind More",
+      returning.parentNode === f.panel && primary.parentNode === f.row,
+    );
+    const target =
+      destination === "returning"
+        ? eligible
+        : destination === "inline"
+          ? primary
+          : f.row;
+    if (redirect)
+      target.addEventListener("focus", () => f.after.focus(), { once: true });
+    f.trigger.focus();
+    await settle();
+    f.row.style.inlineSize = "600px";
+    await settle();
+    check(
+      `${destination}: continuation${redirect ? " respects application redirect" : ""}`,
+      document.activeElement === (redirect ? f.after : target),
+    );
+    check(
+      `${destination}: trigger disappears`,
+      !f.row.hasAttribute("data-axiomatic-more-disclosing"),
+    );
+    if (destination === "row") {
+      check(
+        "row fallback has temporary tabindex only while focused",
+        f.row.getAttribute("tabindex") === (redirect ? null : "-1"),
+      );
+      f.after.focus();
+      check(
+        "row fallback removes its temporary tabindex on blur",
+        !f.row.hasAttribute("tabindex"),
+      );
+    }
+  } finally {
+    f.dispose();
+  }
+}
+async function nested(): Promise<void> {
+  const follow = button("Follow"),
+    alert = button("Alert"),
+    sibling = button("Other runs");
+  const inner = group("Notifications", [follow, alert]);
+  const outer = group("Investigation", [inner, sibling], "stack");
+  const f = await fixture([outer, button("Open")], [false, true]);
+  try {
+    const closed = outer.getBoundingClientRect();
+    f.panel.showPopover();
+    await settle();
+    const open = outer.getBoundingClientRect();
+    follow.focus();
+    f.row.style.inlineSize = "700px";
+    await settle();
+    alert.focus();
+    await settle();
+    sibling.focus();
+    await settle();
+    check(
+      "focus within inner group and outer sibling retains outer member",
+      outer.parentNode === f.panel && document.activeElement === sibling,
+    );
+    f.after.focus();
+    await settle();
+    const inline = outer.getBoundingClientRect();
+    check(
+      "leaving outer group returns it at the current width",
+      outer.parentNode === f.row && !f.panel.matches(":popover-open"),
+    );
+    check(
+      "fixed group keeps both dimensions on all three surfaces",
+      [closed, open].every(
+        (box) => box.width === inline.width && box.height === inline.height,
+      ),
+    );
+    check(
+      "grouping and identity survive",
+      follow.parentNode === inner &&
+        inner.parentNode === outer &&
+        sibling.parentNode === outer,
+    );
+  } finally {
+    f.dispose();
+  }
+}
+async function callback(): Promise<void> {
+  const first = authored(),
+    later = authored();
+  const returning = button("Returning");
+  const f = await fixture([returning, button("Open")], [false, true]);
+  try {
+    let immediate: string | null = null;
+    returning.addEventListener(
+      "focus",
+      () => {
+        first.members[2]!.remove();
+        first.refresh();
+        immediate = first.root.getAttribute("data-axiomatic-arrangement");
+        f.controller.mark([true, false]);
+      },
+      { once: true },
+    );
+    f.trigger.focus();
+    await settle();
+    first.root.style.inlineSize = later.root.style.inlineSize = "250px";
+    f.row.style.inlineSize = "600px";
+    await settle();
+    check("native focus callback refreshes synchronously", immediate === "row");
+    check(
+      "independent Switcher also finishes",
+      later.root.getAttribute("data-axiomatic-arrangement") === "column",
+    );
+  } finally {
+    f.dispose();
+    first.dispose();
+    later.dispose();
+  }
+}
+let onConnect: (() => void) | undefined;
+class ConnectionReaction extends HTMLElement {
+  connectedCallback(): void {
+    onConnect?.();
+  }
+}
+customElements.define("more-check-reaction", ConnectionReaction);
+async function disposal(): Promise<void> {
+  const alert = button("Alert"),
+    follow = button("Follow");
+  const earlier = group("Alert group", [alert]),
+    returning = group("Follow group", [follow]);
+  const reaction = document.createElement("more-check-reaction");
+  reaction.style.display = "none";
+  returning.append(reaction);
+  const f = await fixture(
+    [earlier, returning, button("Open")],
+    [false, false, true],
+  );
+  try {
+    f.panel.showPopover();
+    follow.focus();
+    await settle();
+    onConnect = () => {
+      if (returning.parentNode !== f.row) return;
+      onConnect = undefined;
+      alert.focus();
+    };
+    f.controller.dispose();
+    check(
+      "disposal preserves application's latest focus choice",
+      document.activeElement === alert && earlier.parentNode === f.row,
+    );
+  } finally {
+    onConnect = undefined;
+    f.dispose();
+  }
+}
+async function replaceGroup(hidden: boolean): Promise<void> {
+  const member = group("Replaceable", [button("Before replacement")]);
+  const other = button("Other"),
+    primary = button("Primary");
+  const f = await fixture([member, other, primary], [false, false, true], 210);
+  let moved = false;
+  const changes = new MutationObserver((records) => {
+    if (
+      records.some((record) =>
+        [...record.addedNodes, ...record.removedNodes].includes(member),
+      )
+    )
+      moved = true;
+  });
+  try {
+    f.panel.showPopover();
+    f.trigger.focus();
+    await settle();
+    check(
+      "replacement starts with group and Other behind More and Primary inline",
+      member.parentNode === f.panel &&
+        other.parentNode === f.panel &&
+        primary.parentNode === f.row,
+    );
+    check(
+      "replacement starts with focused trigger and open More",
+      document.activeElement === f.trigger && f.panel.matches(":popover-open"),
+    );
+    changes.observe(f.row, { childList: true });
+    changes.observe(f.panel, { childList: true });
+    member.replaceChildren();
+    if (hidden) member.style.display = "none";
+    await settle();
+    if (hidden) {
+      check(
+        "emptying and hiding a group never moves the hidden member",
+        !moved && member.parentNode === f.panel,
+      );
+      check(
+        "hidden replacement completes the ordinary focus continuation",
+        document.activeElement === other && !f.panel.matches(":popover-open"),
+      );
+    } else {
+      check(
+        "whole-child replacement preserves trigger focus and open More",
+        document.activeElement === f.trigger &&
+          f.panel.matches(":popover-open"),
+      );
+      check(
+        "empty group still contributes its gap",
+        member.parentNode === f.row &&
+          other.parentNode === f.panel &&
+          primary.parentNode === f.row,
+      );
+      moved = false;
+      member.replaceChildren();
+      await settle();
+      check(
+        "replacing an already empty group preserves its surface and focus",
+        !moved &&
+          member.parentNode === f.row &&
+          document.activeElement === f.trigger &&
+          f.panel.matches(":popover-open"),
+      );
+    }
+  } finally {
+    changes.disconnect();
+    f.dispose();
+  }
+}
+async function run(): Promise<Result> {
+  const result: Result = { checks: [], errors: [], geometryReads: [] };
+  active = result;
+  runButton.disabled = true;
+  try {
+    for (const destination of ["returning", "inline", "row"] as const) {
+      await continuation(destination, false);
+      await continuation(destination, true);
+    }
+    await nested();
+    await callback();
+    await disposal();
+    await replaceGroup(false);
+    await replaceGroup(true);
+    await settle();
+    check(
+      "one shared ResizeObserver",
+      observers.length === 1,
+      observers.length,
+    );
+    const remaining = observers.reduce(
+      (total, observer) => total + observer.targets.size,
+      0,
+    );
+    check("all observed targets released", remaining === 0, remaining);
+    check("no native errors", result.errors.length === 0, result.errors);
+    check(
+      "no geometry reads during observation",
+      result.geometryReads.length === 0,
+      result.geometryReads,
+    );
+  } finally {
+    active = undefined;
+    runButton.disabled = false;
+    output.textContent = JSON.stringify(result, null, 2);
+  }
+  return result;
+}
+runButton.addEventListener("click", () => {
+  void run();
+});
+declare global {
+  interface Window {
+    moreChecks: { run: typeof run };
+  }
+}
+window.moreChecks = { run };

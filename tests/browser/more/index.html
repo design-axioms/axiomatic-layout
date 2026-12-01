@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>More native checks</title
+  ><link rel="stylesheet" href="layout.css" /><link
+    rel="stylesheet"
+    href="more.css"
+  /><style>
+    body {
+      font: 16px system-ui;
+      line-height: 1.4;
+      margin: 32px;
+      color: #232938;
+      background: #f8fafb;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    button {
+      font: inherit;
+    }
+    .action {
+      box-sizing: border-box;
+      inline-size: 100px;
+      block-size: 32px;
+      padding: 0;
+      border: 1px solid #8090a8;
+      border-radius: 4px;
+      background: white;
+      color: inherit;
+      white-space: nowrap;
+    }
+    .trigger {
+      inline-size: max-content;
+      padding-inline: 8px;
+    }
+    .row {
+      column-gap: 10px;
+      margin-block: 24px;
+      min-block-size: 40px;
+    }
+    .group {
+      display: flex;
+      gap: 10px;
+      align-items: start;
+    }
+    .stack {
+      flex-direction: column;
+    }
+    .shelf {
+      flex-direction: row;
+    }
+    .panel {
+      background: white;
+      border: 1px solid #8090a8;
+      padding: 10px;
+      gap: 10px;
+    }
+    #results {
+      white-space: pre-wrap;
+    }
+  </style>
+  <h1>More native checks</h1>
+  <p>
+    A bare consumer of the internal More behavior and public authored layout
+    registration.
+  </p>
+  <button id="run">Run checks</button>
+  <div id="stage"></div>
+  <pre id="results" aria-live="polite">Ready.</pre>
+  <script type="module" src="fixture.js"></script>
+</html>

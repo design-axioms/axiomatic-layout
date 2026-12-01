@@ -1,0 +1,720 @@
+/**
+ * More: one row of application-owned native actions, with the ones that do
+ * not fit behind one native popover.
+ *
+ * The application supplies the row's parts ({@link RowParts}) and keeps every
+ * element, listener and value. A member is a native link or button, or a
+ * natural-size group of them, and it is the same element in the row and in
+ * the panel. More decides one thing: which of those two parents each
+ * immediate member has. CSS does the rest (`more.css`): every width, the
+ * gap, scrolling, whether the trigger shows and where the panel opens.
+ *
+ * This is a behavior beside the primitives, not one of them. A Switcher
+ * changes arrangement without changing any element's parent. More changes
+ * parents, so it owns the continuity of what it moves.
+ *
+ * ## The decision
+ *
+ * The row is one decision in the document's shared flow
+ * (`switcher-coordinator.ts`). The browser reports the space offered, the
+ * gap and the border box of each real member and of the real trigger through
+ * the coordinator's one observer. Every report in a delivery is recorded,
+ * and then the row concludes once. It reads no layout.
+ *
+ * 1. **A press pauses the row.** While a pointer press, a native drag or a
+ *    held Space that began in a member or on the trigger is unfinished,
+ *    nothing moves. The current width and focus apply when it completes or
+ *    is cancelled (`more-interaction.ts`).
+ * 2. **The width chooses** (`more-admission.ts`): every member if all fit;
+ *    otherwise More, then preferred members, then the rest, each admitted if
+ *    it fits and skipped if not.
+ * 3. **The member that contains focus keeps its surface**, the row or the
+ *    panel, and the others are admitted around it. Focus anywhere inside a
+ *    group retains that whole member. Opening the panel retains nothing.
+ * 4. **Only members whose surface changes are moved**, and each keeps
+ *    authored order among the members of its surface. A member that stays is
+ *    never re-inserted.
+ * 5. **More going away is finished natively**: focus that was on the
+ *    trigger continues to a member that returned, and a panel left open with
+ *    nothing to show is closed.
+ *
+ * Under 3, the focused member never changes parent while More is installed,
+ * so no conclusion re-focuses a control it moved. Only disposal does. The
+ * writer holds to that even when application code moves focus part-way
+ * through a decision's moves.
+ *
+ * ## What the reports rely on
+ *
+ * - A member and the trigger keep one border box wherever they are shown,
+ *   on both axes: in the row, in the open panel, in the closed panel, and as
+ *   an unused trigger. `more.css` keeps them laid out when they are not
+ *   seen. So moving a member resizes nothing this row watches, and a label
+ *   or font that changes behind a closed panel is still reported. A member
+ *   whose size depends on its surface, such as an adapting Switcher or
+ *   wrapping prose, is outside this contract, and nothing diagnoses it.
+ * - A member is **rendered** when the browser has reported a box for it.
+ *   For an action, a native link or button, that is its own border box. A
+ *   group can be rendered with nothing in it, and then its own box is 0×0,
+ *   which is also all the browser reports for `display: none`. So each
+ *   group is given one inert child, its rendered signal ({@link signalRole}),
+ *   as the authored adapter gives a group a ruler. The signal has a box
+ *   exactly while the group does, and changes no size of the group's.
+ *   A rendered group with nothing in it needs no width, takes its gap and
+ *   moves like any member.
+ * - A member with no such report is **not rendered**: it takes no width and
+ *   no gap, is never moved and is never focused, and the row keeps deciding
+ *   for the others. That covers a member hidden since before it was
+ *   observed, for which the browser never sends a report at all. Its
+ *   absence is evidence only once the row's own boxes have reported: they
+ *   are no deeper in the tree than any member or signal, and the browser
+ *   reports them no earlier, so by then every box that was rendered when
+ *   the row was installed has been reported.
+ * - Until then, with the slot, the gap measure or the trigger unreported,
+ *   the row is **unknown**: nothing is decided and nothing moves.
+ * - An action that is rendered with no size at all cannot be told from a
+ *   hidden one, and takes no gap. The authored adapter's atoms have the
+ *   same limit.
+ * - A member whose parent is neither the row nor the panel is **absent**:
+ *   the application removed it or put it elsewhere. It is treated as not
+ *   rendered, and it is never brought back.
+ * - The slot's width is the space offered, whatever the row holds.
+ * - Where a decision around this row can change that space, the slot sits
+ *   deeper in the tree than every box whose report can change that
+ *   decision, as a nested Switcher's slot does. A row with no decision
+ *   around it has no such obligation. What an enclosing decision counts this
+ *   row as is its own contract and is not settled here.
+ *
+ * ## Ownership
+ *
+ * While installed, More arranges the children of the row and of the panel.
+ * The application owns everything inside a member, and must not place
+ * members, the trigger or the panel itself: a framework that reconciles the
+ * row's children would undo More's moves. The member list is fixed for an
+ * installation. To change it, dispose and install again.
+ *
+ * The one thing More adds inside a member is a group's rendered signal: an
+ * appended, inert `div` that takes no room. Like the authored adapter's
+ * boxes it counts for `:empty` and `:last-child`, and the group must accept
+ * a `div` child. If the application replaces a group's children wholesale,
+ * the signal is put back at the row's next decision and its observation is
+ * restarted. The row waits for a fresh attached report before deciding:
+ * a detached signal's zero box cannot distinguish an empty group from a
+ * hidden one. The application need not retain the signal during replacement.
+ *
+ * Those claims are recorded with the authored adapter's (`claims.ts`), so
+ * the two refuse each other's elements in either order of registration.
+ * A member may be the outermost group of an authored composition: that
+ * composition arranges inside the member, and More places it.
+ *
+ * ## Application code that runs during a decision
+ *
+ * Moving an element, `focus()` and `hidePopover()` can run application code
+ * synchronously. Each is made at the coordinator's native publication
+ * boundary, so that code may call {@link More.mark}, {@link More.dispose},
+ * or another registration's `refresh()`, and each finishes before it
+ * returns. If it made this row decide again, the newer decision has already
+ * answered from current state, and the one that was interrupted stops.
+ *
+ * @internal Not exported from the package entry. The names and the shape of
+ * {@link RowParts} are the experimental source contract, not a public API.
+ */
+import {
+  claim,
+  conflict,
+  release,
+  type Claimant,
+  type Reliance,
+} from "./claims.ts";
+import { admit, type Requirements, type Retained } from "./more-admission.ts";
+import { watchInteraction, type Interaction } from "./more-interaction.ts";
+import {
+  switcherCoordinator,
+  type Decision,
+  type SwitcherCoordinator,
+} from "./switcher-coordinator.ts";
+
+/**
+ * Names each part for `more.css`. The controller adds it at installation
+ * and removes it at disposal; the application does not write it.
+ */
+export const partAttribute = "data-axiomatic-more";
+/**
+ * Present on the row while a rendered member is behind More, which is
+ * exactly while the trigger takes room in the row. Published by the
+ * decision, and written only when it changes.
+ */
+export const disclosingAttribute = "data-axiomatic-more-disclosing";
+/**
+ * Marks the boxes the package adds, as the authored adapter marks its own.
+ * That adapter skips a child carrying it, so a signal inside a member that
+ * is an authored group is not read as one of the group's members.
+ */
+const mechanicalAttribute = "data-axiomatic-mechanical";
+/** The role of a group's rendered signal among the mechanical boxes. */
+export const signalRole = "rendered";
+
+/** A member that is one native action. Any other member is a group. */
+const isAction = (member: Element) =>
+  member.localName === "a" || member.localName === "button";
+
+export interface RowParts {
+  /** One line of members, then the trigger, then the panel. */
+  row: HTMLElement;
+  /** The row's own popover: a child of the row with a `popover` attribute. */
+  panel: HTMLElement;
+  /** A child of the row, after its members. It opens the panel natively. */
+  trigger: HTMLButtonElement;
+  /**
+   * The row's immediate members, in authored order. Each is a child of the
+   * row or, when a previous arrangement left it there, of the panel. Their
+   * own boxes are measured.
+   */
+  members: readonly HTMLElement[];
+  /** An empty child of the row. Its inline size is the space offered. */
+  slot: HTMLElement;
+  /** A child of the row holding two empty boxes, with the row's gap
+   * between them. */
+  gapMeasure: HTMLElement;
+}
+
+export interface More {
+  /**
+   * Changes which members are preferred in the row: one answer for each
+   * member, in authored order. The row decides again before this returns.
+   * A preference names a member of this row. One set on an action inside a
+   * group is that group's affair and is not read here.
+   */
+  mark(marked: readonly boolean[]): void;
+  /**
+   * Stops deciding and gives the row back as authored: every member still
+   * in the panel returns to the row in authored order, a focused control
+   * that returns is focused again unless the application has put focus
+   * somewhere else, and an open panel is closed. Members already in the
+   * row are not touched, and a member the application removed or put
+   * elsewhere is left where it is. Then every claim, observation, listener,
+   * attribute and rendered signal is released. Calling it again does
+   * nothing.
+   */
+  dispose(): void;
+}
+
+/** One element the row was given, and what the row relies on about it. */
+interface Part {
+  /** Its {@link partAttribute}. */
+  readonly part: "row" | "panel" | "trigger" | "slot" | "gap" | "member";
+  /** How an error names it. */
+  readonly called: string;
+  readonly element: Element;
+  readonly relies: readonly Reliance[];
+}
+
+/**
+ * More arranges the children of the row and of the panel, and so places
+ * every other part. What is inside a member, the trigger's label and where
+ * the row itself sits stay the application's.
+ */
+const partsOf = ({
+  row,
+  panel,
+  trigger,
+  slot,
+  gapMeasure,
+  members,
+}: RowParts): Part[] => [
+  { part: "row", called: "row", element: row, relies: ["children"] },
+  {
+    part: "panel",
+    called: "panel",
+    element: panel,
+    relies: ["children", "place"],
+  },
+  { part: "trigger", called: "trigger", element: trigger, relies: ["place"] },
+  { part: "slot", called: "slot", element: slot, relies: ["place"] },
+  {
+    part: "gap",
+    called: "gap measure",
+    element: gapMeasure,
+    relies: ["place"],
+  },
+  ...members.map((element): Part => ({
+    part: "member",
+    called: "member",
+    element,
+    relies: ["place"],
+  })),
+];
+/** What the row asks of each element around it: not to be sealed. */
+const beneath: readonly Reliance[] = ["within"];
+
+/**
+ * Everything that can refuse a row, found before anything is changed.
+ * Returns the row's ancestors, each of which must stay unsealed.
+ */
+function admissible(
+  { row, panel }: RowParts,
+  owned: readonly Part[],
+  marked: readonly boolean[],
+  owner: Claimant,
+): Element[] {
+  const members = owned.filter(({ part }) => part === "member");
+  if (marked.length !== members.length)
+    throw new Error("A More row needs one mark for each member");
+  if (new Set(owned.map(({ element }) => element)).size !== owned.length)
+    throw new Error("Each part of a More row is a different element");
+  for (const { part, called, element } of owned) {
+    const existingPart = element.getAttribute(partAttribute);
+    if (existingPart !== null && existingPart !== part)
+      throw new Error(
+        `This ${called} already has the More part "${existingPart}". Dispose that row first`,
+      );
+    if (part === "row") continue;
+    const parent = element.parentNode;
+    if (part !== "member") {
+      if (parent !== row)
+        throw new Error(`A More row's ${called} is a child of the row`);
+    } else if (parent !== row && parent !== panel)
+      throw new Error(
+        "A member of a More row is a child of the row or of its panel",
+      );
+  }
+  if (!panel.hasAttribute("popover"))
+    throw new Error("A More row's panel is a popover");
+
+  for (const { called, element, relies } of owned) {
+    const found = conflict(owner, element, relies);
+    if (found)
+      throw new Error(
+        `This ${called} already belongs to ${found.holder.name}. ${found.holder.remedy}`,
+      );
+  }
+  // A sealed element around the row is one unit to its registration, which
+  // never looks inside it. The row would change that unit's size unseen.
+  const around: Element[] = [];
+  for (let each = row.parentElement; each; each = each.parentElement) {
+    const found = conflict(owner, each, beneath);
+    if (found)
+      throw new Error(
+        `This row is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
+      );
+    around.push(each);
+  }
+  return around;
+}
+
+/**
+ * Starts arranging one row. `marked` says which members are preferred in
+ * the row, one answer for each member.
+ *
+ * Throws, before changing anything, if the parts are not one row as
+ * {@link RowParts} describes it, or if another registration relies on one of
+ * them: another More row, an authored composition that arranges the row or
+ * holds a member, or an authored atom around the row. If a part is already
+ * observed for some other purpose, everything acquired is released before
+ * that error is thrown.
+ */
+export function installMore(
+  parts: RowParts,
+  marked: readonly boolean[],
+  coordinator: SwitcherCoordinator = switcherCoordinator(
+    parts.row.ownerDocument,
+  ),
+): More {
+  const { row, panel, trigger, slot, gapMeasure } = parts;
+  const page = row.ownerDocument;
+  const members = [...parts.members];
+  const owner: Claimant = {
+    name: "a More row",
+    remedy: "Dispose that one first",
+  };
+  const owned = partsOf(parts);
+  const around = admissible(parts, owned, marked, owner);
+
+  // ---- What the row holds ---------------------------------------------------
+
+  let marks = [...marked];
+  let offered: number | undefined;
+  let gap: number | undefined;
+  /** Border-box inline sizes. `undefined` while a box is not rendered. */
+  const natural = new Map<Element, number | undefined>();
+  /** Each group's rendered signal, and whether it has a box. */
+  const signals = new Map<
+    Element,
+    {
+      holder: Element;
+      rendered: boolean;
+      /** A repaired signal is unknown until its fresh attached report. */
+      pending: boolean;
+      again(): void;
+    }
+  >();
+  let disposed = false;
+  /** Counts the times this row has begun to write, so that a write
+   * interrupted by a newer one can tell. */
+  let writes = 0;
+  /** Removes only the temporary tabindex we supplied, on blur or disposal. */
+  let releaseRowFocus: (() => void) | undefined;
+
+  const present = (member: Element) =>
+    member.parentNode === row || member.parentNode === panel;
+  /**
+   * What a member needs, or `undefined` if nothing reports it as rendered.
+   * An absent member is not rendered to this row. A group whose own box has
+   * no size needs no width while its signal has a box.
+   */
+  const needs = (member: Element): number | undefined => {
+    if (!present(member)) return undefined;
+    const signal = signals.get(member);
+    return (
+      natural.get(member) ??
+      (signal?.rendered && signal.holder.parentNode === member ? 0 : undefined)
+    );
+  };
+  /** What is tried now, once the row's own boxes have reported. */
+  const requirements = (): Requirements | undefined => {
+    const width = natural.get(trigger);
+    return gap === undefined || width === undefined
+      ? undefined
+      : { members: members.map(needs), gap, trigger: width };
+  };
+  /** Whether focus is nowhere: on the document itself. */
+  const unfocused = () => {
+    const root = row.getRootNode() as Partial<DocumentOrShadowRoot>;
+    const active = root.activeElement ?? null;
+    // The body can itself host a shadow tree; document focus on that host
+    // does not mean there is no deliberate focus inside its tree.
+    return (
+      (active === null || active === page.body) &&
+      (page.activeElement === null || page.activeElement === page.body)
+    );
+  };
+  /** The member that contains focus, and the surface it is on. */
+  const retained = (): Retained | undefined => {
+    const active = interaction.focus;
+    const holder =
+      active &&
+      members.find((member) => present(member) && member.contains(active));
+    return holder
+      ? {
+          member: members.indexOf(holder),
+          on: holder.parentNode === panel ? "panel" : "row",
+        }
+      : undefined;
+  };
+
+  /**
+   * Puts one member on a surface, before the next later member already
+   * there. Callers work from the last member back, so that member is in its
+   * final place and authored order holds on both surfaces. In the row, the
+   * last member sits before the trigger.
+   */
+  function place(index: number, to: HTMLElement) {
+    const later = members.find(
+      (other, at) => at > index && other.parentNode === to,
+    );
+    const end = to === row && trigger.parentNode === row ? trigger : null;
+    to.insertBefore(members[index]!, later ?? end);
+  }
+
+  /**
+   * Continues from a disappearing More: first a returning control, otherwise
+   * its nearest inline predecessor, otherwise the row's location. The browser judges that:
+   * a disabled, inert or hidden control declines, focus stays on More, and
+   * the next is asked. Once focus has left More the search is over,
+   * wherever focus went: an application handler that sends it on has
+   * chosen, and is not overruled.
+   */
+  function continueFromTrigger(
+    returned: readonly HTMLElement[],
+    stale: () => boolean,
+  ) {
+    const controls = (member: HTMLElement) => [
+      member,
+      ...member.querySelectorAll<HTMLElement>("*"),
+    ];
+    const tryFocus = (candidates: readonly HTMLElement[]): boolean => {
+      for (const candidate of candidates) {
+        if (!(candidate.tabIndex >= 0)) continue;
+        candidate.focus({ preventScroll: true });
+        if (stale() || interaction.focus !== trigger) return true;
+      }
+      return false;
+    };
+    if (tryFocus(returned.flatMap(controls))) return;
+    const inline = members.filter(
+      (member) => member.parentNode === row && !returned.includes(member),
+    );
+    if (tryFocus(inline.flatMap(controls).toReversed())) return;
+
+    // No control remains. Keep a visible location without adding a Tab stop.
+    // Removing tabindex immediately would drop focus in real browsers. An
+    // authored tabindex, including -1, is left exactly as the author supplied it.
+    if (!row.hasAttribute("tabindex")) {
+      const clear = () => {
+        releaseRowFocus = undefined;
+        row.removeEventListener("focusout", onBlur);
+        if (row.getAttribute("tabindex") === "-1")
+          row.removeAttribute("tabindex");
+      };
+      const onBlur = (event: FocusEvent) => {
+        if (event.target === row) clear();
+      };
+      releaseRowFocus = clear;
+      row.addEventListener("focusout", onBlur);
+      row.setAttribute("tabindex", "-1");
+    }
+    // Attribute reactions, as well as focus handlers, may choose somewhere else.
+    if (!stale() && interaction.focus === trigger)
+      row.focus({ preventScroll: true });
+    if (interaction.focus !== row) releaseRowFocus?.();
+  }
+
+  /** Makes the page match the decision, touching only what differs. Every
+   * step can run application code, so each asks `stale()` whether it is
+   * still wanted. */
+  function write(
+    sizes: Requirements,
+    behind: ReadonlySet<number>,
+    stale: () => boolean,
+  ) {
+    const returned: HTMLElement[] = [];
+    for (let index = members.length - 1; index >= 0; index--) {
+      // A member that is not rendered stays where it is.
+      if (sizes.members[index] === undefined) continue;
+      const member = members[index]!;
+      // A reaction to an earlier move can remove or transfer this member.
+      if (!present(member)) continue;
+      const to = behind.has(index) ? panel : row;
+      if (member.parentNode === to) continue;
+      // The decision already keeps the member that held focus when it was
+      // made. Application code run by an earlier move may since have put
+      // focus in this one. It stays too, and the focus change decides again.
+      if (member.contains(interaction.focus)) continue;
+      place(index, to);
+      if (stale()) return;
+      if (to === row) returned.unshift(member);
+    }
+
+    // Application reactions can focus a member we were about to return, or
+    // remove one we meant to disclose. Publish what is actually still there;
+    // focus/observer events will reconsider admission from the updated state.
+    const disclosing = members.some(
+      (member, index) =>
+        sizes.members[index] !== undefined && member.parentNode === panel,
+    );
+    if (disclosing) {
+      if (!row.hasAttribute(disclosingAttribute))
+        row.setAttribute(disclosingAttribute, "");
+      return;
+    }
+    // More is going away, or is already gone. Focus leaves the trigger
+    // before it is hidden, and the panel closes after focus has left.
+    if (interaction.focus === trigger) {
+      continueFromTrigger(returned, stale);
+      if (stale()) return;
+    }
+    if (row.hasAttribute(disclosingAttribute)) {
+      row.removeAttribute(disclosingAttribute);
+      if (stale()) return;
+    }
+    if (interaction.open) panel.hidePopover();
+  }
+
+  function conclude() {
+    // The application may have replaced a group's children since.
+    for (const [member, signal] of signals)
+      if (present(member) && signal.holder.parentNode !== member) {
+        signal.pending = true;
+        member.append(signal.holder);
+        signal.again();
+      }
+    if (
+      [...signals].some(([member, signal]) => present(member) && signal.pending)
+    )
+      return;
+    const sizes = requirements();
+    // Unknown, or paused: the page stays as it is.
+    if (offered === undefined || !sizes || interaction.pressed) return;
+    const behind = new Set(admit(offered, sizes, marks, retained()));
+    // Application code that a write runs can make the row decide again.
+    // That newer write has then answered from current state, and this one
+    // must not finish over it.
+    const mine = ++writes;
+    coordinator.publish(() =>
+      write(sizes, behind, () => disposed || writes !== mine),
+    );
+  }
+
+  /** Returns the row as authored. Members in the panel come back; nothing
+   * else is touched. */
+  function restore() {
+    let lost: Element | null = null;
+    for (let index = members.length - 1; index >= 0; index--) {
+      const member = members[index]!;
+      if (member.parentNode !== panel) continue;
+      // An earlier return may have run an application handler that focused
+      // a different member still in the panel. Continue from that choice.
+      const active = interaction.focus;
+      if (active && member.contains(active)) lost = active;
+      place(index, row);
+    }
+    // The move took focus from a control that is still the application's.
+    // If application code has put focus somewhere since, it stays there.
+    if (lost && row.contains(lost) && unfocused())
+      (lost as HTMLElement).focus({ preventScroll: true });
+    if (interaction.open) panel.hidePopover();
+    row.removeAttribute(disclosingAttribute);
+  }
+
+  // ---- Acquire, releasing everything if any step is refused ------------------
+
+  const releases: (() => void)[] = [];
+  let decision: Decision;
+  let interaction: Interaction;
+  try {
+    for (const { element, relies } of [
+      ...owned,
+      ...around.map((element) => ({ element, relies: beneath })),
+    ]) {
+      claim(owner, element, relies);
+      releases.push(() => release(owner, element));
+    }
+    // The names `more.css` selects on. One already there is left there.
+    for (const { part, element } of owned) {
+      if (element.getAttribute(partAttribute) === part) continue;
+      element.setAttribute(partAttribute, part);
+      releases.push(() => {
+        if (element.getAttribute(partAttribute) === part)
+          element.removeAttribute(partAttribute);
+      });
+    }
+
+    decision = coordinator.decide(conclude);
+    releases.push(decision.stop);
+    interaction = watchInteraction(
+      row,
+      panel,
+      (target) =>
+        trigger.contains(target)
+          ? trigger
+          : members.find(
+              (member) => present(member) && member.contains(target),
+            ),
+      decision.invalidate,
+    );
+    releases.push(interaction.dispose);
+    releases.push(() => releaseRowFocus?.());
+
+    // The coordinator receives every report in a delivery before the row
+    // concludes. A report that changes nothing asks for no decision.
+    releases.push(
+      coordinator.measure(slot, (entry) => {
+        // Its content box is the row's. No space at all means the row is
+        // not rendered.
+        const size = entry.contentBoxSize[0]?.inlineSize || undefined;
+        if (size === offered) return;
+        offered = size;
+        decision.invalidate();
+      }),
+    );
+    /** A box that is not rendered is reported as 0×0. That does not mean
+     * it needs no room. */
+    const rendered = (entry: ResizeObserverEntry): number | undefined => {
+      const box = entry.borderBoxSize[0];
+      return box && (box.inlineSize > 0 || box.blockSize > 0)
+        ? box.inlineSize
+        : undefined;
+    };
+    releases.push(
+      coordinator.measure(
+        gapMeasure,
+        (entry) => {
+          // The ruler is 1px tall, so a gap of zero is still reported, and
+          // no report means the row is not rendered.
+          const size = rendered(entry);
+          if (size === gap) return;
+          gap = size;
+          decision.invalidate();
+        },
+        { box: "border-box" },
+      ),
+    );
+    for (const box of [...members, trigger])
+      releases.push(
+        coordinator.measure(
+          box,
+          (entry) => {
+            const size = rendered(entry);
+            if (natural.get(box) === size) return;
+            natural.set(box, size);
+            decision.invalidate();
+          },
+          { box: "border-box" },
+        ),
+      );
+    // A group's rendered signal: a holder of no size that contains a box
+    // 1px tall (`more.css`). Only that inner box is observed.
+    for (const member of members) {
+      if (isAction(member)) continue;
+      const holder = page.createElement("div");
+      holder.setAttribute(mechanicalAttribute, signalRole);
+      holder.setAttribute("aria-hidden", "true");
+      holder.setAttribute("inert", "");
+      const box = page.createElement("div");
+      holder.append(box);
+      member.append(holder);
+      releases.push(() => holder.remove());
+      const receive = (entry: ResizeObserverEntry) => {
+        // A detached signal's zero box says nothing about its group's
+        // visibility. Restore it, then ask for a fresh attached report.
+        if (holder.parentNode !== member) {
+          decision.invalidate();
+          return;
+        }
+        const pending = signal.pending;
+        signal.pending = false;
+        const now = rendered(entry) !== undefined;
+        if (signal.rendered === now && !pending) return;
+        signal.rendered = now;
+        decision.invalidate();
+      };
+      let stop = coordinator.measure(box, receive, { box: "border-box" });
+      const signal = {
+        holder,
+        rendered: false,
+        pending: false,
+        again() {
+          stop();
+          stop = coordinator.measure(box, receive, { box: "border-box" });
+        },
+      };
+      signals.set(member, signal);
+      releases.push(() => stop());
+    }
+  } catch (error) {
+    for (const undo of releases.reverse()) undo();
+    throw error;
+  }
+
+  return {
+    mark(next) {
+      if (disposed) return;
+      if (next.length !== members.length)
+        throw new Error("A More row needs one mark for each member");
+      marks = [...next];
+      decision.invalidate();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      // Stop deciding first: a conclusion already due in this delivery is
+      // not made, and nothing the restoration runs can start another.
+      decision.stop();
+      interaction.dispose();
+      try {
+        coordinator.publish(restore);
+      } finally {
+        for (const undo of releases.reverse()) undo();
+      }
+    },
+  };
+}

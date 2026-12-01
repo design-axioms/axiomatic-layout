@@ -63,6 +63,13 @@
  * vertical writing, and a composition that crosses a shadow boundary.
  */
 import {
+  claim,
+  conflict,
+  release as releaseClaim,
+  type Claimant,
+  type Reliance,
+} from "../../../packages/layout/internal/claims.ts";
+import {
   arrangementAttribute,
   switcherCoordinator,
   type DerivedSwitcher,
@@ -155,8 +162,19 @@ export interface AuthoredComposition {
  * Each group and atom belongs to one registration at a time. An element that
  * moves between two compositions is released by refreshing or disposing the
  * one it left, and only then taken up by refreshing the one it joined.
+ *
+ * The claims are shared with the package's other behaviors (`claims.ts`), so
+ * the same rule holds against them. What a composition relies on:
+ *
+ * - its outermost group's children, and not where that group sits. Another
+ *   behavior may place the whole composition;
+ * - a nested group's children and its place among its parent's members;
+ * - an atom as one sealed unit. Nothing else may arrange an atom, its
+ *   children, or anything inside it.
  */
-const owners = new WeakMap<Element, object>();
+const outermost: readonly Reliance[] = ["children"];
+const nested: readonly Reliance[] = ["children", "place"];
+const sealed: readonly Reliance[] = ["sealed"];
 
 /**
  * Starts arranging the authored composition whose outermost group is `root`.
@@ -171,29 +189,41 @@ export function registerAuthoredComposition(
   root: HTMLElement,
   coordinator: SwitcherCoordinator = switcherCoordinator(root.ownerDocument),
 ): AuthoredComposition {
-  const owner = {};
+  const owner: Claimant = {
+    name: "another authored composition",
+    remedy: "Refresh or dispose that one first",
+  };
   const document = root.ownerDocument;
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
   let disposed = false;
 
-  function claimed(element: Element): boolean {
-    const claim = owners.get(element);
-    return claim !== undefined && claim !== owner;
+  /** Throws if another registration relies on what this one needs. */
+  function refuse(
+    element: Element,
+    what: "group" | "atom",
+    wanted: readonly Reliance[],
+  ) {
+    const found = conflict(owner, element, wanted);
+    if (!found) return;
+    // Something registered beneath an atom keeps it from being sealed.
+    const relation = found.held.includes("within")
+      ? "contains"
+      : "already belongs to";
+    throw new Error(
+      `This ${what} ${relation} ${found.holder.name}. ${found.holder.remedy}`,
+    );
   }
 
   /** Everything that can refuse a composition is found here, so that a
    * refusal leaves the elements and this registration untouched. */
-  function read(element: Element): GroupOutline {
+  function read(element: Element, wanted = outermost): GroupOutline {
     const kind = kindOf(element);
     if (!kind)
       throw new Error(
         `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf" or "Switcher"`,
       );
-    if (claimed(element))
-      throw new Error(
-        "This group already belongs to another authored composition. Refresh or dispose that one first",
-      );
+    refuse(element, "group", wanted);
     const members: Outline[] = [];
     for (const node of Array.from(element.childNodes)) {
       // Text in a flex container is a member of its own, unless it is only
@@ -206,17 +236,14 @@ export function registerAuthoredComposition(
       const child = node as Element;
       if (child.hasAttribute(mechanicalAttribute)) continue;
       if (kindOf(child)) {
-        members.push(read(child));
+        members.push(read(child, nested));
         continue;
       }
       if (!child.hasAttribute(atomAttribute))
         throw new Error(
           `A member of an authored ${kind} is a group or an atom (${atomAttribute}): <${child.tagName.toLowerCase()}>`,
         );
-      if (claimed(child))
-        throw new Error(
-          "This atom already belongs to another authored composition. Refresh or dispose that one first",
-        );
+      refuse(child, "atom", sealed);
       members.push({ kind: "Atom", element: child });
     }
     return { kind, element, members };
@@ -364,7 +391,7 @@ export function registerAuthoredComposition(
     removeSlot(group);
     group.element.removeAttribute(levelAttribute);
     group.element.removeAttribute(arrangementAttribute);
-    owners.delete(group.element);
+    releaseClaim(owner, group.element);
   }
 
   function refresh() {
@@ -453,7 +480,7 @@ export function registerAuthoredComposition(
       if (!current.has(atom)) {
         measureAtom(atom, false);
         atoms.delete(element);
-        owners.delete(element);
+        releaseClaim(owner, element);
       }
     for (const [element, group] of groups)
       if (!current.has(group)) {
@@ -461,7 +488,12 @@ export function registerAuthoredComposition(
         groups.delete(element);
       }
     // After the releases: an element may have changed from atom to group.
-    for (const { element } of current) owners.set(element, owner);
+    for (const member of current)
+      claim(
+        owner,
+        member.element,
+        !("members" in member) ? sealed : member.parent ? nested : outermost,
+      );
 
     const kept: Group[] = [];
     for (const { group, own, enclosing } of switchers)
@@ -482,7 +514,7 @@ export function registerAuthoredComposition(
       disposed = true;
       for (const atom of atoms.values()) {
         measureAtom(atom, false);
-        owners.delete(atom.element);
+        releaseClaim(owner, atom.element);
       }
       for (const group of groups.values()) release(group);
       atoms.clear();
