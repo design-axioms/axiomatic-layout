@@ -58,13 +58,14 @@
  *   which is also all the browser reports for `display: none`. So each
  *   group is given one inert child, its rendered signal ({@link signalRole}),
  *   as the authored adapter gives a group a ruler. The signal has a box
- *   exactly while the group does, and changes no size of the group's.
+ *   exactly while the group does. Its own geometry adds no size; application
+ *   child selectors still see it, as described under Ownership below.
  *   A rendered group with nothing in it needs no width, takes its gap and
  *   moves like any member.
  * - A member with no such report is **not rendered**: it takes no width and
  *   no gap, is never moved and is never focused, and the row keeps deciding
  *   for the others. That covers a member hidden since before it was
- *   observed, for which the browser never sends a report at all. Its
+ *   observed, for which the browser need not send an initial report. Its
  *   absence is evidence only once the row's own boxes have reported: they
  *   are no deeper in the tree than any member or signal, and the browser
  *   reports them no earlier, so by then every box that was rendered when
@@ -96,10 +97,12 @@
  * appended, inert `div` that takes no room. Like the authored adapter's
  * boxes it counts for `:empty` and `:last-child`, and the group must accept
  * a `div` child. If the application replaces a group's children wholesale,
- * the signal is put back at the row's next decision and its observation is
- * restarted. The row waits for a fresh attached report before deciding:
- * a detached signal's zero box cannot distinguish an empty group from a
- * hidden one. The application need not retain the signal during replacement.
+ * the signal is put back at the row's next decision. A same-task `mark()`
+ * still uses the last attached reports synchronously. If a detached report
+ * has arrived, its zero box cannot distinguish an empty group from a hidden
+ * one: the signal's observation restarts and the row waits for a fresh
+ * attached report before deciding. The application need not retain the
+ * signal during replacement.
  *
  * Those claims are recorded with the authored adapter's (`claims.ts`), so
  * the two refuse each other's elements in either order of registration.
@@ -180,7 +183,8 @@ export interface RowParts {
 export interface More {
   /**
    * Changes which members are preferred in the row: one answer for each
-   * member, in authored order. The row decides again before this returns.
+   * member, in authored order. The row decides again from its held reports
+   * before this returns, unless it is unknown or an interaction pauses it.
    * A preference names a member of this row. One set on an action inside a
    * group is that group's affair and is not read here.
    */
@@ -523,9 +527,8 @@ export function installMore(
     // The application may have replaced a group's children since.
     for (const [member, signal] of signals)
       if (present(member) && signal.holder.parentNode !== member) {
-        signal.pending = true;
         member.append(signal.holder);
-        signal.again();
+        if (signal.pending) signal.again();
       }
     if (
       [...signals].some(([member, signal]) => present(member) && signal.pending)
@@ -667,6 +670,7 @@ export function installMore(
         // A detached signal's zero box says nothing about its group's
         // visibility. Restore it, then ask for a fresh attached report.
         if (holder.parentNode !== member) {
+          signal.pending = true;
           decision.invalidate();
           return;
         }

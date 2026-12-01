@@ -40,10 +40,16 @@
    What this assumes, and does not check: a member's size does not depend on
    the space around it, so nothing in it wraps, shrinks, stretches or adapts
    to its container; a member and the trigger are styled the same on every
-   surface; the row's `column-gap` is not a percentage. A group that arranges
+   surface; a rendered native action has at least one nonzero dimension;
+   the row's `column-gap` is not a percentage. A group that arranges
    its own members as a fixed row or a fixed column meets this. Application
    CSS that overrides a declaration below is outside the contract, and
-   nothing reports it. */
+   nothing reports it.
+
+   Groups must accept an appended inert `div`. Application selectors see
+   it: `:empty`, `:last-child` and child counts can change. For example,
+   `:empty { display: none }` no longer hides an otherwise empty group,
+   and `> :not(:last-child)` now includes the last real child. */
 
 /* The row: one line that scrolls when the members that must stay cannot
    fit. `center` matters as much as the direction: a stretched member would

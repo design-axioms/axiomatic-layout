@@ -389,6 +389,46 @@ async function replaceGroup(hidden: boolean): Promise<void> {
     f.dispose();
   }
 }
+async function replaceAndMark(): Promise<void> {
+  const member = group("Replaceable", [button("Before replacement")]);
+  const other = button("Other"),
+    primary = button("Primary");
+  const f = await fixture([member, other, primary], [false, false, true], 210);
+  try {
+    f.panel.showPopover();
+    f.trigger.focus();
+    await settle();
+    check(
+      "immediate mark starts with group and Other behind focused More",
+      member.parentNode === f.panel &&
+        other.parentNode === f.panel &&
+        primary.parentNode === f.row &&
+        document.activeElement === f.trigger &&
+        f.panel.matches(":popover-open"),
+    );
+    member.replaceChildren();
+    f.controller.mark([false, true, false]);
+    check(
+      "mark after whole-child replacement uses held sizes synchronously",
+      member.parentNode === f.panel &&
+        other.parentNode === f.row &&
+        primary.parentNode === f.panel &&
+        document.activeElement === f.trigger &&
+        f.panel.matches(":popover-open"),
+    );
+    await settle();
+    check(
+      "fresh size reports admit the empty group without changing focus",
+      member.parentNode === f.row &&
+        other.parentNode === f.row &&
+        primary.parentNode === f.panel &&
+        document.activeElement === f.trigger &&
+        f.panel.matches(":popover-open"),
+    );
+  } finally {
+    f.dispose();
+  }
+}
 async function run(): Promise<Result> {
   const result: Result = { checks: [], errors: [], geometryReads: [] };
   active = result;
@@ -403,6 +443,7 @@ async function run(): Promise<Result> {
     await disposal();
     await replaceGroup(false);
     await replaceGroup(true);
+    await replaceAndMark();
     await settle();
     check(
       "one shared ResizeObserver",

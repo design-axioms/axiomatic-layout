@@ -656,7 +656,7 @@ test("a rendered group with nothing in it is a member: no width, its gap, and it
   more.dispose();
 });
 
-test("a group hidden since before the row was installed is never reported, and is told from an empty one", () => {
+test("a hidden group without an initial report is told from an empty one", () => {
   // Two rows that differ only in whether the middle group is rendered.
   // Neither group's own box is ever reported: both are 0x0 from the start.
   for (const rendered of [true, false]) {
@@ -673,7 +673,7 @@ test("a group hidden since before the row was installed is never reported, and i
       [row.trigger, 8, 20],
       [open, 28, 20],
       [alert, 17, 20],
-      // The browser reports a signal only when it has a box.
+      // Exercise the permitted absence of an initially hidden box's report.
       ...(rendered ? [[signalOf(middle)!.box, 0, 1] as const] : []),
     );
     // Open and Alert need 47ch. With a rendered group between them, 49ch.
@@ -734,6 +734,30 @@ test("a group the application empties wholesale gets its signal back, and is cou
   assert.equal(holder.parentNode, null);
 });
 
+test("mark after same-task child replacement uses the last attached reports synchronously", () => {
+  const context = page();
+  const open = context.named("a", "open");
+  const tools = context.named("div", "tools");
+  const alert = context.named("a", "alert");
+  tools.append(context.named("button", "save"));
+  const row = context.row(open, tools, alert);
+  const more = row.install([true, false, false]);
+  row.report(48, [28, 13, 17]);
+  assert.deepEqual(row.inRow(), ["open"]);
+  const { holder, box } = signalOf(tools)!;
+  for (const child of [...tools.children]) child.remove();
+  tools.append(context.named("button", "new-save"));
+  more.mark([false, true, false]);
+  assert.equal(holder.parentNode, tools);
+  assert.deepEqual(row.inRow(), ["tools", "alert"]);
+  assert.equal(
+    context.observer.observations.filter((target) => target === box).length,
+    1,
+    "an attached report is still held; no detached report requires a restart",
+  );
+  more.dispose();
+});
+
 for (const hide of [false, true])
   test(`repairing a replaced signal waits for an attached report (${hide ? "hidden" : "empty"} group)`, async () => {
     const context = page();
@@ -755,6 +779,11 @@ for (const hide of [false, true])
 
     context.observer.deliver([tools, 0, 0], [box, 0, 0]);
     assert.equal(holder.parentNode, tools);
+    assert.equal(
+      context.observer.observations.filter((target) => target === box).length,
+      2,
+      "the repaired box must be reobserved to obtain a fresh attached report",
+    );
     assert.deepEqual(
       row.inRow(),
       ["open"],
@@ -787,11 +816,11 @@ for (const hide of [false, true])
     assert.equal(context.observer.targets.size, 0);
   });
 
-test("a member that has never reported is not rendered, and does not hold the row back", () => {
+test("an initially hidden member need not report and does not hold the row back", () => {
   const { install, observer, slot, gapMeasure, trigger, open, runs, alert } =
     investigation();
   const more = install(onlyOpen);
-  // Follow was `display: none` when the row was installed: no report at all.
+  // Exercise no initial report for Follow, hidden when the row was installed.
   observer.deliver(
     [slot, 52, 0],
     [gapMeasure, 2, 1],

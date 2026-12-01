@@ -293,12 +293,14 @@ export class FakeDocument extends Target {
 export class Deliveries {
   static created: Deliveries[] = [];
   readonly targets = new Set<FakeElement>();
+  readonly observations: FakeElement[] = [];
   readonly #callback: ResizeObserverCallback;
   constructor(callback: ResizeObserverCallback) {
     this.#callback = callback;
     Deliveries.created.push(this);
   }
   observe(target: FakeElement) {
+    this.observations.push(target);
     this.targets.add(target);
   }
   unobserve(target: FakeElement) {
