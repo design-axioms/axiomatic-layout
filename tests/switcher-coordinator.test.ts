@@ -624,6 +624,102 @@ test("a generic conclusion cannot refresh an already-concluded Switcher in its p
   stop();
 });
 
+test("another decision's native write is a publication boundary too", () => {
+  const { coordinator, observer } = setup();
+  const switcher = new Box();
+  const slot = new Box();
+  let requirement = 100;
+  const registration = coordinator.registerDerived({
+    switcher: switcher as unknown as Element,
+    slot: slot as unknown as Element,
+    requirement: () => requirement,
+  });
+  observer.deliver([slot, 120, 0]);
+  // The decision's native call runs an application handler, which changes
+  // membership and refreshes the Switcher that concluded before it.
+  let seenAfterRefresh: string | null | undefined;
+  const native = () => {
+    requirement = 200;
+    registration.invalidate();
+    seenAfterRefresh = switcher.arrangement;
+  };
+  let conclusions = 0;
+  const handler = coordinator.decide(() => {
+    conclusions++;
+    coordinator.publish(native);
+    // Outside the write, the pass and its guard are as they were.
+    assert.throws(() => registration.invalidate(), /after it concluded/);
+    assert.throws(() => handler.invalidate(), /after it concluded/);
+  });
+  let later = 0;
+  const tail = coordinator.decide(() => later++);
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () => {
+    registration.invalidate();
+    handler.invalidate();
+    tail.invalidate();
+  });
+
+  observer.deliver([input, 1, 1]);
+  assert.equal(seenAfterRefresh, "column", "settled before refresh returned");
+  assert.equal(conclusions, 1);
+  assert.equal(later, 1, "work still due in the pass is concluded");
+  registration.unregister();
+  handler.stop();
+  tail.stop();
+  stop();
+});
+
+test("a handler in a decision's native write can make that decision conclude again", () => {
+  const { coordinator } = setup();
+  const seen: string[] = [];
+  let reenter = true;
+  const decision = coordinator.decide(() => {
+    seen.push("begin");
+    coordinator.publish(() => {
+      if (!reenter) return;
+      reenter = false;
+      // As an application's focus handler would, through a public method.
+      decision.invalidate();
+    });
+    seen.push("end");
+  });
+  decision.invalidate();
+  // The newer conclusion runs whole, inside the write that caused it.
+  assert.deepEqual(seen, ["begin", "begin", "end", "end"]);
+  decision.stop();
+});
+
+test("a publication outside a pass only makes the write, and its error is the caller's", () => {
+  const { coordinator, observer } = setup();
+  let written = 0;
+  coordinator.publish(() => written++);
+  assert.equal(written, 1);
+
+  const failure = new Error("native write failed");
+  let concluded = 0;
+  const decision = coordinator.decide(() => {
+    concluded++;
+    assert.throws(
+      () =>
+        coordinator.publish(() => {
+          throw failure;
+        }),
+      (error) => error === failure,
+    );
+    // The pass was restored: this decision is still the one concluding.
+    assert.throws(() => decision.invalidate(), /after it concluded/);
+  });
+  const input = new Box();
+  const stop = coordinator.measure(input as unknown as Element, () =>
+    decision.invalidate(),
+  );
+  observer.deliver([input, 1, 1]);
+  assert.equal(concluded, 1);
+  decision.stop();
+  stop();
+});
+
 test("a finite application reaction chain can revisit decisions across native writes", () => {
   const { coordinator, observer } = setup();
   const switcher = new ReactiveBox();
@@ -688,6 +784,42 @@ test("a derived Switcher and its measured boxes are released separately", () => 
 });
 
 // ---- Decisions of another kind, in the same flow --------------------------
+
+test("a failed observation releases its receiver and target so the same box can be retried", () => {
+  for (const observedBeforeThrow of [false, true]) {
+    const coordinator = new SwitcherCoordinator(Observer);
+    const observer = Deliveries.created.at(-1)!;
+    const target = new Box();
+    const other = new Box();
+    const stopOther = coordinator.measure(
+      other as unknown as Element,
+      () => {},
+    );
+    const observe = observer.observe.bind(observer);
+    observer.observe = (box) => {
+      if (observedBeforeThrow) observe(box);
+      throw new Error("refused observation");
+    };
+    assert.throws(
+      () =>
+        coordinator.measure(target as unknown as Element, () =>
+          assert.fail("old receiver survived"),
+        ),
+      /refused observation/,
+    );
+    assert.deepEqual([...observer.targets], [other]);
+    observer.observe = observe;
+    let received = false;
+    const stop = coordinator.measure(target as unknown as Element, () => {
+      received = true;
+    });
+    observer.deliver([target, 100, 20]);
+    assert.equal(received, true);
+    stop();
+    stopOther();
+    assert.equal(observer.targets.size, 0);
+  }
+});
 
 /** A decision of another kind: what it had received each time it concluded. */
 function another(coordinator: SwitcherCoordinator, inputs: readonly Box[]) {

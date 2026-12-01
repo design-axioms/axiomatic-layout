@@ -31,4 +31,5 @@ jobs:
       - run: pnpm check
       - run: pnpm format:check
       - run: pnpm test
+      - run: pnpm more:build
       - run: pnpm docs:build

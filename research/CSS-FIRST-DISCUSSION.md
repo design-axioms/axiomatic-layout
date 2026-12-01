@@ -183,3 +183,37 @@ criteria; their final implementation review is a distinct checkpoint. The
 [runtime contract](CSS-FIRST-RUNTIME.md#internal-decisions-share-the-observation-pass)
 states the internal invalidation, stopping, error and dependency rules. Merge and
 deployment remain separate from this implementation authorization.
+
+## More on the shared coordinator — authorized 30 November 2026
+
+Yehuda authorized integrating More with Fable and Neon after the coordinator
+merged: preserve the settled grouping and focus behavior, keep More's policy
+out of the core, and return if behavior or the authoring model must change.
+The scope is a package-owned internal behavior with durable contract tests and
+a bare consumer. Public package entries and the authoring API stay unchanged;
+choosing an optional public More entry is a separate decision. No new
+interactive example is part of it, and merge and deployment remain separate.
+
+The settled behavior comes from the accepted specimens: ordered immediate
+members with groups moving whole, soft prefer-inline admission that continues
+after a skip, a focused member retained on its current surface, a pending
+native press pausing membership, and one More decision per row. Whole-row
+holds, hard keep and immediate focus handoff stay in the frozen comparisons.
+
+Fable contributed the implementation and its independent review; Neon supplied
+the preflight and integration reviews. Codex owns the integrated source,
+independent browser and package qualification, and PR acceptance. The
+[runtime contract](CSS-FIRST-RUNTIME.md#more-an-optional-behavior-beside-the-primitives)
+states what was implemented, including shared ownership with the authored
+adapter, reversible lifecycle, the hidden/empty/unknown distinction and native
+writes at the coordinator's publication boundary.
+
+Yehuda subsequently approved the three-step focus continuation after Fable and
+Neon's accessibility consultation: first eligible returning control, otherwise
+last eligible inline control, otherwise the row temporarily without a new Tab
+stop. Keep the accessibility tradeoffs documented and verify that deliberate
+application focus changes win. This policy belongs to More, not the core.
+
+Structural membership remains dispose-and-reinstall; an in-place update API is
+not needed for this integration. General prose/growth and nested More precedence
+remain separate design work.

@@ -55,7 +55,9 @@
  * can finish a fresh pass before returning. The original pass then resumes,
  * including any pending participants also visited by the nested pass. This
  * preserves synchronous refresh and trace behavior; once-per-pass is not a
- * once-per-browser-delivery or application-recursion limit.
+ * once-per-browser-delivery or application-recursion limit. A decision of
+ * another kind whose own native calls can run application code makes them
+ * at the same boundary ({@link SwitcherCoordinator.publish}).
  *
  * @internal Scheduling mechanism shared by the package and guide adapters;
  * not exported from the package entry. Behavior-specific policy belongs to
@@ -268,6 +270,8 @@ export class SwitcherCoordinator {
    * Later invalidations and deliveries can start a fresh pass. Callbacks that
    * invoke application handlers must also respect {@link Decision.invalidate}'s
    * reentrancy boundary; this is not an effect queue or error-isolation layer.
+   * A conclusion whose native call runs such handlers makes that call
+   * through {@link publish}.
    *
    * It is not a Switcher: it is not counted in {@link size} and does not
    * appear in the {@link trace}.
@@ -305,7 +309,13 @@ export class SwitcherCoordinator {
     if (this.#receivers.has(target))
       throw new Error("This box is already observed");
     this.#receivers.set(target, receive);
-    this.#observer.observe(target, options);
+    try {
+      this.#observer.observe(target, options);
+    } catch (error) {
+      this.#receivers.delete(target);
+      this.#observer.unobserve(target);
+      throw error;
+    }
     let measuring = true;
     return () => {
       if (!measuring) return;
@@ -321,7 +331,7 @@ export class SwitcherCoordinator {
     required: () => number | undefined,
   ) {
     const publish = (arrangement: Arrangement) =>
-      this.#publish(() =>
+      this.publish(() =>
         switcher.setAttribute(arrangementAttribute, arrangement),
       );
     const state: Deciding = {
@@ -371,8 +381,16 @@ export class SwitcherCoordinator {
    * refreshes must finish before returning, as they do between deliveries.
    * Suspend this pass while they run, then restore its pending work and guard.
    * This is neither deferred work nor a loop that tries to settle geometry.
+   *
+   * A Switcher's arrangement is written here. A decision of another kind
+   * makes its own native writes here too, when they can run application
+   * code: moving an element, moving focus, closing a popover. `write` runs
+   * now, once, and its error is the caller's. Outside a pass this only calls
+   * it. It is for a native call and what that call runs. A conclusion that
+   * invalidated its own decision here would repeat itself without the
+   * application having asked, and nothing would bound that.
    */
-  #publish(write: () => void) {
+  publish(write: () => void): void {
     const due = this.#due;
     const concluded = this.#concluded;
     this.#due = this.#concluded = undefined;
