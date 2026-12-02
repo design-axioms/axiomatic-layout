@@ -30,11 +30,13 @@ removes its temporary project; a failing run keeps it for inspection. Set
 `AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A directory supplied
 through `AXIOMATIC_CONSUMER` always remains caller-owned and is never removed.
 
-To try the same starting point yourself, run
+To try the pre-publication standalone example against a locally packed archive before npm publication, run
 `pnpm example:kit /tmp/axiomatic-native-actions` and follow the commands it
 prints. Choose an empty directory outside this repository and any other pnpm
 workspace. [Use native actions in your app](documentation/onboarding/native-actions.md)
-walks through the example and its current integration boundaries.
+leads with the normal `@design-axioms/layout@alpha` install path and includes
+the pre-publication local-archive steps and current native-action integration
+boundaries.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR
@@ -59,5 +61,9 @@ build warnings; guide and playground routes must still work.
 
 Production deployment remains an explicit action using the
 [static deployment procedure](README.md#publish-the-static-site). PR checks do
-not have deployment credentials or publish the site. Validate existing hosted
-drafts, older snapshot links, and the guide handoff after playground releases.
+not have deployment credentials or publish the site. Package release
+preparation and verification steps for maintainers live in `RELEASING.md`.
+Publish and verify the `@design-axioms/layout` alpha package and `alpha`
+dist-tag on npm before deploying registry-first documentation to the public
+site. Validate existing hosted drafts, older snapshot links, and the guide
+handoff after playground releases.

@@ -20,7 +20,9 @@
     "byoc:build": "node scripts/build-owned-content.ts",
     "more:build": "node tests/browser/more/build.ts",
     "example:kit": "node scripts/example-kit.ts",
-    "test:consumer": "node tests/consumer/run.ts"
+    "test:consumer": "node tests/consumer/run.ts",
+    "release:candidate": "node scripts/release.ts candidate",
+    "release:published": "node scripts/release.ts published"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

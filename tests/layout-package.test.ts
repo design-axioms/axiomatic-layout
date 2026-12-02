@@ -9,6 +9,11 @@ import { build } from "esbuild";
 import { registerAuthoredComposition as registerThroughGuide } from "../documentation/components/source/authored-elements.ts";
 import { registerAuthoredComposition as registerThroughEntry } from "../packages/layout/index.ts";
 import { cssText } from "../scripts/css-text.ts";
+import {
+  createCandidate,
+  rehearse,
+  type Candidate,
+} from "../scripts/release.ts";
 import { Deliveries, FakeDocument, type FakeElement } from "./more-dom.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -104,31 +109,22 @@ test("a guide stylesheet embedded as text carries the package geometry it import
 // ---- The archive, as an independent application receives it ----------------
 
 let consumer: string;
-let entries: string[];
+/** The archive a release would publish, which is the one installed here. */
+let candidate: Candidate;
 
 before(() => {
   consumer = fs.mkdtempSync(
     path.join(os.tmpdir(), "axiomatic-layout-consumer-"),
   );
-  execFileSync("pnpm", ["pack", "--pack-destination", consumer], {
-    cwd: path.join(root, "packages/layout"),
-  });
-  const archive = fs
-    .readdirSync(consumer)
-    .find((file) => file.endsWith(".tgz"));
-  assert.ok(archive);
-  entries = execFileSync("tar", ["-tzf", path.join(consumer, archive)], {
-    encoding: "utf8",
-  })
-    .trim()
-    .split("\n")
-    .sort();
+  candidate = createCandidate(path.join(consumer, "candidate"));
   fs.writeFileSync(
     path.join(consumer, "package.json"),
     JSON.stringify({
       private: true,
       type: "module",
-      dependencies: { "@design-axioms/layout": `file:${archive}` },
+      dependencies: {
+        "@design-axioms/layout": `file:${path.relative(consumer, candidate.archive)}`,
+      },
     }),
   );
   execFileSync("pnpm", ["install", "--offline", "--ignore-scripts"], {
@@ -147,15 +143,15 @@ function inConsumer(source: string) {
 }
 
 test("the archive holds the two public entries and nothing internal", () => {
-  assert.deepEqual(entries, [
-    "package/LICENSE-APACHE",
-    "package/LICENSE-MIT",
-    "package/README.md",
-    "package/dist/index.d.ts",
-    "package/dist/index.js",
-    "package/dist/style.css",
-    "package/package.json",
-    "package/style.d.css.ts",
+  assert.deepEqual(candidate.files, [
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "README.md",
+    "dist/index.d.ts",
+    "dist/index.js",
+    "dist/style.css",
+    "package.json",
+    "style.d.css.ts",
   ]);
   const manifest = JSON.parse(
     fs.readFileSync(
@@ -186,6 +182,35 @@ test("the archive holds the two public entries and nothing internal", () => {
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
       assert.doesNotMatch(read(entry), /data-axiomatic-more/);
   `);
+});
+
+test("npm reads the candidate whole, and a repeat pack in this environment matches", () => {
+  assert.match(
+    rehearse(candidate),
+    new RegExp(`with tag ${candidate.tag} and public access$`),
+  );
+  // The rehearsal is npm's own reading of the archive, compared with ours.
+  assert.throws(
+    () => rehearse({ ...candidate, integrity: "sha512-another" }),
+    /reads the archive's hash/,
+  );
+
+  // Repeatability in this environment does not establish that independent
+  // runners or platforms pack identical bytes. A release keeps its own archive.
+  const again = createCandidate(path.join(consumer, "packed again"));
+  assert.equal(again.sha256, candidate.sha256);
+
+  // The example names the archive it installs, so it follows the version.
+  const example = JSON.parse(
+    fs.readFileSync(
+      path.join(root, "examples/native-actions/package.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(
+    example.dependencies[candidate.name],
+    `file:./vendor/${path.basename(candidate.archive)}`,
+  );
 });
 
 test("an independent application resolves the packed declarations and stylesheet", () => {

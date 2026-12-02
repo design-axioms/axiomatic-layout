@@ -4,7 +4,7 @@
  *
  *     pnpm example:kit <directory>
  *
- * The package is unpublished, so the example depends on a packed archive.
+ * The example uses a packed archive to exercise this checkout's package.
  * The kit is the example's own files and two things made here:
  *
  * - `vendor/<archive>.tgz`, from the real `pnpm pack` of this checkout's
