@@ -1,244 +1,292 @@
 # Releasing `@design-axioms/layout`
 
-A release publishes one archive, called the candidate, to npm under a
-dist-tag. For the alpha that is `0.1.0-alpha.0` under `alpha`, installed with
+A release publishes the next alpha of the package, such as `0.1.0-alpha.1`,
+to npm under the dist-tag `alpha`. It is installed with
 `pnpm add @design-axioms/layout@alpha`.
 
-This alpha release path has three parts:
+There is one way to release, and it has three parts:
 
-- **The candidate is made once, from `main`, by the [Release workflow](.github/workflows/release.yml).**
-  It is identified by its hash from then on. What is staged, approved and
-  later installed is checked against that hash.
-- **A maintainer makes it public, with two-factor authentication.** The
-  workflow can stage a candidate on npm. It cannot publish one, and neither
-  can any script here.
+- **[release-plan](https://github.com/release-plan/release-plan) proposes the
+  release.** While `main` has labeled changes to the package that are not yet
+  released, the [Plan Release workflow](.github/workflows/plan-release.yml)
+  keeps one pull request open, `Prepare Release v<version>`.
+- **Merging that pull request is the decision to publish.** The
+  [Publish workflow](.github/workflows/publish.yml) repeats the repository's
+  checks on the merged commit, publishes through npm's trusted publishing,
+  and verifies what the registry then serves. The workflow uses no npm
+  token secret, and a release needs no maintainer to sign in to npm.
 - **The install-first documentation follows the registry.** The guide is
-  deployed after an install from the registry has been verified. Until then,
-  the repository and guide source identify the release as awaiting publication.
+  deployed after the publication has been verified.
 
-There is no release tool beyond this page, [`scripts/release.ts`](scripts/release.ts)
-and the workflow.
+The first alpha, `0.1.0-alpha.0`, was published by a maintainer on
+2 December 2026, before the package could have a trusted publisher. Every
+later version comes through this page.
+
+The tools are pinned: release-plan 0.20.1 from the lockfile, pnpm 10.26.2
+and the Node version in `.node-version`. The page describes what those
+versions were read and observed to do.
 
 ## Release checklist
 
-Publication and trusted-publisher setup require an authenticated npm
-maintainer with permission to publish this package. Candidate preparation
-and public registry verification do not require npm sign-in.
+### 1. Label what merged
 
-### 1. Prepare the version in a pull request
+release-plan reads the pull requests merged since the last release's tag.
 
-- [ ] `packages/layout/package.json`: an alpha `version`, such as
-      `0.1.0-alpha.1`, with `publishConfig.tag` set explicitly to `alpha`.
-      This release path rejects stable versions and other prerelease channels.
-- [ ] `examples/native-actions/package.json`: the archive's name in the
-      `@design-axioms/layout` dependency. `pnpm test` fails until it follows
-      the version.
-- [ ] The documentation that names the version:
-      `rg -n '0\.1\.0-alpha\.0' README.md packages/layout/README.md documentation`.
-      `packages/layout/README.md` is inside the archive and becomes the
-      package's page on npm, so it is final before the candidate is made.
-- [ ] The repository's checks, as in [CONTRIBUTING.md](CONTRIBUTING.md),
-      including `pnpm test:consumer`.
-- [ ] Merge through the usual review. `Validate` passes on `main`.
+- [ ] Each has one of the labels `breaking`, `enhancement`, `bug`,
+      `documentation` or `internal`. The label chooses the section of the
+      changelog. It does not choose the version: every release is the next
+      `alpha.N`.
+- [ ] Each title reads well as a changelog line.
 
-### 2. Make the candidate
+A pull request that changes nothing under `packages/layout` is not a change
+to the package, and a release is proposed only when at least one is.
+
+If a merged pull request has no label, the Plan Release run fails and lists
+it. Label it, then:
 
 ```sh
-gh workflow run release.yml --ref main
-gh run list --workflow release.yml --limit 1
+gh workflow run plan-release.yml
+```
+
+The same command applies a changed label or title to an open release pull
+request.
+
+### 2. Review the release pull request
+
+`Prepare Release v<version>`, from the branch `release-preview`, carries
+exactly four files:
+
+- `packages/layout/package.json`, with the new version;
+- `CHANGELOG.md`, with the release's entry;
+- `.release-plan.json`, which is what the publication reads;
+- `examples/native-actions/package.json`, naming the new version's archive.
+
+Before it is proposed, `pnpm release:plan` has refused any plan other than
+this package's next alpha, from `packages/layout/package.json`, for the
+dist-tag `alpha`.
+
+- [ ] The version and the changelog entry are right. To change the entry,
+      change the labels and titles and run Plan Release again: a commit
+      pushed to `release-preview` is replaced by the next plan.
+- [ ] `packages/layout/README.md` on `main` is ready. It is inside the
+      archive and becomes the package's page on npm.
+- [ ] `Validate` passed. A pull request opened by a workflow does not start
+      CI by itself, so Plan Release starts it on the branch. If the check is
+      missing: `gh workflow run ci.yml --ref release-preview`.
+- [ ] The branch is up to date with `main`. Each push to `main` plans again
+      and updates it.
+- [ ] Merge through the usual review and approval, as in
+      [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### 3. Watch the publication
+
+The merge starts Publish on the merged commit.
+
+```sh
+gh run list --workflow publish.yml --limit 1
 gh run watch <run-id> --exit-status
-gh run download <run-id> --name candidate --dir <an empty directory>
 ```
 
-The run repeats every check of `Validate`, then makes the candidate and keeps
-it as the run's `candidate` artifact. Its **Candidate** job prints the
-archive's `sha256`, `shasum` and `sha512` integrity, the files inside it, how
-npm reads it, and whether the registry already has its version.
+- **Validate** repeats every check of CI, including the three-browser
+  consumer suite.
+- **Publish to npm** then runs, on `main` only:
+  1. `pnpm release:candidate` checks the plan again, refuses a tag or a
+     registry version that is already something else, and makes the
+     candidate. It rehearses the publication with a dry run and requires
+     that archive to have the candidate's bytes. The run keeps the candidate
+     as its `candidate` artifact and prints its `sha256`, `shasum` and
+     `sha512` integrity.
+  2. `release-plan publish` creates the tag `v<version>`, publishes, and
+     creates a GitHub prerelease with the changelog entry.
+  3. `pnpm release:published --trusted` requires that the registry serves
+     the candidate's bytes under `alpha`, from a trusted publisher and with
+     provenance, and that `pnpm add @design-axioms/layout@alpha` in an empty
+     project installs them.
 
-Validate's browser suite and Candidate pack separate archives on separate
-runners. The run validates the source and rehearses the candidate; it does
-not establish browser acceptance of that exact candidate archive. Keep that
-distinction in the release record and validate the downloaded archive before
-publication. A local archive's hash may differ from the Linux candidate's.
+- [ ] The run passed. Keep its link, the commit, and the candidate's
+      `sha256` as the release's record.
 
-Once the package has a [trusted publisher](#the-trusted-publisher), add
-`-f stage=true` to the first command. The same run then stages its candidate
-on npm, which is not yet a publication.
+If it did not pass, see [when something is wrong](#when-something-is-wrong).
+A tag or a GitHub release is not evidence of a publication: release-plan
+creates the tag before it publishes.
 
-- [ ] The run passed, on the commit of `main` being released.
-- [ ] `shasum -a 256 <archive>` on the downloaded archive is the `sha256` the
-      Candidate job printed. Record the commit and that hash: they are the
-      release.
+### 4. Only then: the documentation
 
-### 3. Publish the candidate — maintainer
-
-**The first publication.** Before a trusted publisher is configured, an
-authenticated maintainer publishes the downloaded candidate:
-
-```sh
-npm whoami
-shasum -a 256 design-axioms-layout-0.1.0-alpha.0.tgz    # the candidate's sha256
-npm publish ./design-axioms-layout-0.1.0-alpha.0.tgz --tag alpha --access public --registry=https://registry.npmjs.org/
-```
-
-Name the tag, access and public registry in the command. In a dry run, npm 11.19.1 and
-npm 12.2.3 each reported `latest` for this archive when given no tag, whatever
-the archive's own `publishConfig.tag` says.
-
-**Every later one.** The run staged the candidate. Signed in to npm, the
-maintainer inspects and approves it:
-
-```sh
-npm stage list @design-axioms/layout
-npm stage download <stage-id>     # compare its sha256 with the candidate's
-npm stage approve <stage-id>      # asks for the second factor: this is the publication
-```
-
-npmjs.com's **Staged Packages** tab does the same, and shows the staged
-archive's SHASUM to compare with the candidate's `shasum`.
-
-- [ ] The archive published is the one whose hash step 2 recorded.
-
-### 4. Verify the registry
-
-From a checkout of this repository:
-
-```sh
-pnpm release:published <the downloaded archive>
-```
-
-It reads the registry and installs from it as someone with no npm account,
-and passes only when:
-
-- the registry has the candidate's version, with the candidate's bytes;
-- the candidate's dist-tag names that version, so `@alpha` installs it;
-- `pnpm add @design-axioms/layout@alpha` in an empty project installs those
-  bytes, downloaded there, and both public entries resolve.
-
-It also prints every dist-tag the registry holds and who published the
-version, with or without provenance.
-
-- [ ] It passed. Keep its output with the release's record.
-- [ ] Record what `latest` names. Nothing here relies on it: every install
-      command in the documentation names `@alpha`.
-
-If it fails, stop here. See [when something is wrong](#when-something-is-wrong).
-
-### 5. Only then: the tag and the documentation
-
-- [ ] Tag the released commit:
-      `git tag -a v0.1.0-alpha.0 <commit> -m "@design-axioms/layout 0.1.0-alpha.0"`,
-      then `git push origin v0.1.0-alpha.0`.
-- [ ] Update the documentation that describes the package as awaiting
-      publication, through a pull request.
+- [ ] Record what `latest` names. npm gave `latest` to `0.1.0-alpha.0` on
+      the first publication, and a release moves only `alpha`. Nothing here
+      relies on `latest`: every install command names `@alpha`. Moving it is
+      a maintainer's `npm dist-tag` decision.
 - [ ] Deploy the guide with the
-      [static deployment procedure](README.md#publish-the-static-site).
+      [static deployment procedure](README.md#publish-the-static-site) if it
+      describes the new version.
 
-## Before the first publication
+Plan Release runs once more when Publish finishes, so changes merged
+meanwhile are proposed as the next release.
 
-These are needed once, outside this repository. None of them has been done or
-verified by the release preparation.
+## What a publication uploads
 
-- [ ] **An npm account that can publish to the `@design-axioms` scope, with
-      two-factor authentication.** `npm whoami` names the account, and
-      `npm org ls design-axioms` shows its role.
-- [ ] **The package name.** On 2 December 2026 the registry showed no public
-      `@design-axioms/layout`. That is not proof the name is free: a package
-      with restricted access is shown only to its owners. The publication
-      itself is the test.
+release-plan is not given an archive. In the Publish job it runs
+`pnpm publish --access=public --tag=alpha` in `packages/layout`. pnpm
+requires a clean checkout of `main`, **packs the package again** into a
+temporary directory, has the runner's npm publish that archive, and deletes
+it. The bytes that are uploaded are made inside that step, and nothing keeps
+them. The candidate is not uploaded.
 
-The first version is published from the maintainer's machine, so it carries
-no provenance attestation. Later versions come through the trusted publisher.
+The candidate is packed in the same job, from the same checkout, just
+before. What connects the two:
 
-After the first publication, this section and the first-publication part of
-step 3 have done their work and can be removed.
+- **Before a publication**, `pnpm release:candidate` rehearses the same
+  `pnpm publish` command with `--dry-run`, on the runner that then
+  publishes, and requires that npm reads the candidate's hash from the
+  archive pnpm hands it. `pnpm test` makes the same rehearsal on every pull
+  request, and a real `pnpm publish` of `3a9d031` with npm intercepted gave
+  the same result. This shows that the two packs agree on that runner. It
+  does not show what a registry receives.
+- **After a publication**, the registry's own `sha512` for the version must
+  equal the candidate's. This is the check that decides. When it passes, the
+  run's `candidate` artifact is a copy of the published archive.
+
+Archive bytes are not portable. Packs of `3a9d031` on macOS and on the Linux
+runner held the same eight files with identical contents, in archives with
+different hashes. Compare a publication with its own run's candidate, not
+with a local pack.
+
+Validate's browser suite packs its own archive on its own runner. A run
+validates the commit; it does not exercise the published archive in a
+browser.
 
 ## The trusted publisher
 
-npm's trusted publishing lets this repository's Release workflow authenticate
-to npm as itself, through OpenID Connect, with no token stored anywhere. A
-package's trusted publisher is part of the package's settings, so it is
-configured after the first publication.
-
-Signed in as a maintainer with two-factor authentication, either:
-
-```sh
-npm trust github @design-axioms/layout \
-  --repository design-axioms/axiomatic-layout \
-  --file release.yml \
-  --allow-stage-publish
-npm trust list @design-axioms/layout
-```
-
-or on npmjs.com, in the package's **Settings → Trusted Publisher**:
+npm's trusted publishing lets the Publish workflow authenticate to npm as
+itself, through OpenID Connect. The package's setting was saved on
+2 December 2026:
 
 | Field                | Value              |
 | -------------------- | ------------------ |
 | Organization or user | `design-axioms`    |
 | Repository           | `axiomatic-layout` |
-| Workflow filename    | `release.yml`      |
+| Workflow filename    | `publish.yml`      |
 | Environment name     | _(blank)_          |
-| Allowed actions      | staging only       |
+| Allowed actions      | publish            |
 
-Allow `npm stage publish` and nothing more. A staged candidate still needs a
-maintainer's approval, whoever started the run.
+A maintainer signed in to npm can read it with
+`npm trust list @design-axioms/layout`.
 
-Configure it **when the next release is ready to stage**. npm's
-documentation (read 2 December 2026) says a new configuration expires unless
-a publication succeeds through it within two days.
+- **It has not published anything yet.** The first release through this page
+  is its first use, and shows whether the exchange works through pnpm and
+  the runner's npm.
+- **It expires unless a publication succeeds through it within two days** of
+  being saved, according to npm's documentation as read on 2 December 2026.
+  If the first release is later than that, the workflow fails to
+  authenticate. A maintainer then revokes the expired setting and makes it
+  again. Saving a second one does not replace the first:
 
-npm matches the repository and the workflow's file name exactly, and does
-not check them when the configuration is saved. A mistake
-shows as an authentication error when the workflow stages. `package.json`'s
-`repository.url` must also name this repository, which `pnpm test` checks.
+  ```sh
+  npm trust list @design-axioms/layout
+  npm trust revoke @design-axioms/layout --id=<the listed id>
+  npm trust github @design-axioms/layout \
+    --repository design-axioms/axiomatic-layout \
+    --file publish.yml \
+    --allow-publish
+  npm trust list @design-axioms/layout
+  ```
 
-Once a release has come through the trusted publisher, npm recommends setting
-the package's **Publishing access** to "Require two-factor authentication and
-disallow tokens".
+- npm matches the repository and the workflow's file name exactly. Renaming
+  `publish.yml` ends the trust until the setting names the new file.
+  `package.json`'s `repository.url` must also name this repository, which
+  `pnpm test` checks.
+- The setting does not restrict the branch. The workflow does: its
+  publishing job fails on any ref but `main`, and `main` accepts changes
+  only through reviewed pull requests.
+- Once a release has come through the trusted publisher, npm recommends
+  setting the package's **Publishing access** to "Require two-factor
+  authentication and disallow tokens".
 
 ## What each check shows
 
-- **`pnpm test`** — A repeat pack in the same environment has matching bytes.
-  The tested archive holds the two public entries and both licenses, and
-  installs in a project of its own. Its manifest names this repository,
-  public access and the explicit `alpha` tag. npm reads the same package,
-  files and hash from it. _Leaves open:_ browsers and other build environments.
+- **`pnpm test`** — The pinned release-plan, run for real in a disposable
+  copy of this repository's release configuration, prepares the next alpha
+  for every kind of change, and the example follows it. A plan for anything
+  else is refused. A repeat pack in the same environment has matching bytes,
+  and so has the archive `pnpm publish` hands to npm. The tested archive
+  holds the two public entries and both licenses, and installs in a project
+  of its own. _Leaves open:_ browsers, other build environments, GitHub and
+  the registry.
 - **`pnpm test:consumer`** — The archive, installed from a frozen lockfile in
   an isolated project, arranges native actions in Chromium, Firefox and
   WebKit. _Leaves open:_ the registry.
-- **`pnpm release:candidate`, and the workflow's Candidate job** — Which
-  bytes the release is, with npm's own reading of the package, version, files
-  and hash, bound for the public registry. The dist-tag and access npm
-  reports there are the ones the command names: that they are the archive's
-  own is the manifest check above. The registry showed no such public version
-  at that moment. _Leaves open:_ whether the registry accepts the
-  publication. The rehearsal uses `--dry-run` and cannot stage or publish.
-  With the tested npm 11.19.1 and 12.2.3 versions, `--offline` also prevented
-  registry reads. Common npm authentication and workflow identity variables
-  are removed for the rehearsal. The separate availability check reads the
-  public registry.
-- **`pnpm release:published`** — The registry serves the candidate's bytes
-  under its dist-tag to anyone, and pnpm installs them in an empty project.
-  _Leaves open:_ other package managers and browser behavior of that exact
-  archive. `pnpm test:consumer` separately validates an archive it packs from
-  its checkout; it does not consume this downloaded candidate.
+- **`pnpm release:candidate`** — The plan in the checkout is one this path
+  publishes. The release's tag does not yet exist, or names this commit.
+  Which bytes this checkout packs here, and that a dry run of the
+  publication packs the same. The registry does not have the version, or has
+  it with the candidate's bytes. _Leaves open:_ whether the registry accepts
+  the publication.
+- **`pnpm release:published <archive>`** — The registry serves the archive's
+  bytes under its dist-tag to anyone, and pnpm installs them in an empty
+  project. It prints every dist-tag and who published the version. With
+  `--trusted`, the version must name a trusted publisher and carry
+  provenance, as the workflow requires of its own publication. Without it,
+  the same check serves a version a maintainer published, such as
+  `0.1.0-alpha.0`. _Leaves open:_ other package managers and browser
+  behavior of that exact archive.
 
-`npm publish --dry-run` and `npm stage publish --dry-run` report success
-without an account, a permission or a free name, and did so here even when
-the registry they were pointed at answered every request with an error. A dry
-run is evidence about the archive only.
+`npm publish --dry-run` reports success without an account, a permission or
+a free name. A dry run is evidence about the archive only.
 
 ## When something is wrong
 
-- **A staged candidate is wrong.** `npm stage reject <stage-id>`. Nothing was
-  published.
-- **A published version is wrong.** A version is published once and cannot be
-  replaced. Publish the fix as the next prerelease, and mark the earlier one
-  with `npm deprecate @design-axioms/layout@<version> "<why>"`.
+- **Plan Release failed.** Its log lists merged pull requests without a
+  label. Label them and run it again.
+- **Plan Release says the release before has not finished.** The version
+  `main` declares is not yet its last tag, or the registry does not have it.
+  That is expected between a release pull request's merge and the end of its
+  Publish run. Afterwards it means that run did not finish: see below.
+- **Validate failed in Publish.** Nothing was tagged or published. For a
+  failure that is not the commit's, re-run the failed jobs:
+  `gh run rerun <run-id> --failed`. Otherwise fix `main` through a pull
+  request, then publish the version from the fixed commit with
+  `gh workflow run publish.yml --ref main`.
+- **The publishing step failed.** Read its log, then ask the registry what
+  it has: `npm view @design-axioms/layout versions dist-tags`. The tag and
+  the GitHub release can exist while the registry does not have the version,
+  and the reverse.
+  - _Whatever the registry has_, re-run the failed jobs first:
+    `gh run rerun <run-id> --failed`. A re-run publishes the same commit, and
+    release-plan skips the tag, the version or the GitHub release that
+    already exists. This finishes a release whose publication succeeded and
+    whose GitHub release did not.
+  - _The registry has the version._ It is published, and its tag stays where
+    it is. A fix is the next alpha. Never delete or move the tag of a
+    published version.
+  - _The registry does not have the version, and the commit needs a fix
+    before it can be published._ Only then, a maintainer deletes the
+    premature tag `v<version>` and its GitHub release, merges the fix, and
+    runs `gh workflow run publish.yml --ref main`. Confirm the registry
+    still does not have the version immediately before deleting. A manual
+    run is refused while the tag names another commit.
+- **The workflow cannot authenticate.** Compare the trusted publisher's
+  fields with the table above, and check whether the setting expired. An
+  expired or mistaken one cannot be edited: revoke it and make it again, as
+  under [the trusted publisher](#the-trusted-publisher). Then re-run the
+  failed jobs.
+- **Verification says the registry does not have the version.** It asked for
+  about five minutes. If the publishing step succeeded, the registry is slow:
+  re-run the failed jobs, which publishes nothing twice.
+- **Candidate or verification says the version is not this archive.** The
+  version is published and cannot be replaced. On a re-run, first compare with the
+  candidate of the attempt that published: download that attempt's
+  `candidate` artifact and run
+  `pnpm release:published <archive> --trusted`. If it passes, the
+  publication is right, and only what the re-run would have finished is
+  missing: create the GitHub release by hand. If no candidate matches, treat
+  the version as wrong.
+- **A published version is wrong.** Publish the fix as the next release, and
+  mark the earlier one with
+  `npm deprecate @design-axioms/layout@<version> "<why>"`.
 - **The version is published and `@alpha` names another.** A maintainer moves
-  the tag: `npm dist-tag add @design-axioms/layout@<version> alpha`. Run
-  `pnpm release:published` again.
-- **The workflow cannot authenticate when it stages.** Compare the trusted
-  publisher's fields with the table above, and check whether the
-  configuration expired. An expired or mistaken one is deleted and made
-  again: it cannot be edited.
+  the tag: `npm dist-tag add @design-axioms/layout@<version> alpha`. Verify
+  again.
+
+Publish runs one at a time, and a run in progress is never cancelled. GitHub
+keeps one waiting run for the workflow, so a third run started while one is
+publishing and another waits replaces the one that waits.

@@ -243,3 +243,25 @@ boundary and the evidence that the remaining rules are unchanged.
 Fable implemented the extraction and its qualification. Codex owns acceptance,
 the Files integration and PR integration; Neon reads hierarchy and spacing
 separately. Publication, merge and deployment remain separate actions.
+
+## Release automation — authorized 2 December 2026
+
+Yehuda asked for release-plan to propose each alpha release as a pull request,
+and for a merged release to be published automatically through npm's trusted
+publishing, once the first alpha was out. A maintainer published
+`0.1.0-alpha.0` that day by publishing the verified workflow archive from the
+maintainer's machine. This replaces the staged, maintainer-approved route
+that had been prepared for later publications.
+
+The scope is the release path: the plan and publish workflows, their checks in
+`scripts/release.ts`, and [RELEASING.md](../RELEASING.md). Every release is the
+next alpha of `@design-axioms/layout` under the `alpha` dist-tag. Branch
+protection, review and the full CI gate are unchanged, and the workflow uses no
+npm token secret. The runtime, CSS, public entries and sizing contract are
+untouched: More stays internal, and prose measure, general nested sizing and
+growth remain open.
+
+Fable implemented the automation and its local qualification. Codex owns
+publication, npm and GitHub settings, acceptance and PR integration; Neon
+reviewed the design read-only. A trusted publication and the release pull
+request's required check are not validated until the first release runs.

@@ -5,7 +5,7 @@ Suppose your app already renders a small group of native controls—for example,
 `@design-axioms/layout` arranges the elements your application already owns. It never clones, replaces, or reorders your DOM nodes, so your semantics, reading order, event listeners, keyboard focus, and control state survive every arrangement change.
 
 > [!NOTE]
-> **Release preparation:** `@design-axioms/layout` `0.1.0-alpha.0` (under the npm `alpha` tag) is in release preparation and has **not yet been published** to the npm registry; no registry install has been verified yet. The steps below lead with the intended normal install flow. Until the published package and `alpha` dist-tag are verified on npm, use the [pre-publication local workflow](#try-it-before-publication-from-a-local-archive) at the end of this guide.
+> **Alpha release:** `@design-axioms/layout` is published on npm as an experimental alpha, under the `alpha` dist-tag. The steps below install it with `@alpha`. To try a checkout that is not yet released, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) at the end of this guide.
 >
 > `data-axiomatic` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions. Prose measure, general nested sizing, growth ceilings, and final library API names remain open.
 
@@ -52,7 +52,7 @@ npm install @design-axioms/layout@alpha
 </div>
 </div>
 
-The command follows the package manager selected in the guide's settings. With Yarn, use `yarn add @design-axioms/layout@alpha`. Until publication is verified on npm, install from a local archive using the [pre-publication local workflow](#try-it-before-publication-from-a-local-archive) below.
+The command follows the package manager selected in the guide's settings. With Yarn, use `yarn add @design-axioms/layout@alpha`. To install from a local archive of an unreleased checkout instead, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) below.
 
 `@design-axioms/layout` is dual-licensed under MIT or Apache-2.0 (`MIT OR Apache-2.0`), at your option. Both complete license texts (`LICENSE-MIT` and `LICENSE-APACHE`) travel with the package and the copied example.
 
@@ -205,9 +205,9 @@ This native-action adapter is intentionally bounded so a Switcher can measure yo
 
 For the full attribute table, provisional spacing levels (`--axiomatic-space`), and validation rules, read [the `@design-axioms/layout` package contract](../../packages/layout/README.md). To explore how `Stack`, `Shelf`, and `Switcher` preserve hierarchy across widths, start with [Core concepts](index.md).
 
-## Try it before publication from a local archive
+## Try an unreleased checkout from a local archive
 
-Until `@design-axioms/layout@alpha` is published and verified on npm, contributors and pre-publication reviewers can run the package from a local checkout of [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout). The repository's pinned Node 24 and pnpm 10.26.2 versions apply to building and packing from this repository, not as a runtime requirement for consuming browser apps.
+Contributors and reviewers can run the package from a local checkout of [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout), for example to try changes that are not yet released. The repository's pinned Node 24 and pnpm 10.26.2 versions apply to building and packing from this repository, not as a runtime requirement for consuming browser apps.
 
 ### Option A: Run the copyable standalone example
 
@@ -236,14 +236,14 @@ pnpm start
 
 ### Option B: Pack a local archive into your own project
 
-To test the pre-publication package in an existing app, pack `@design-axioms/layout` from a checkout of this repository into a folder inside your project:
+To test an unreleased checkout's package in an existing app, pack `@design-axioms/layout` from a checkout of this repository into a folder inside your project:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /path/to/your-app/vendor
 ```
 
-Reference the packed archive (`design-axioms-layout-0.1.0-alpha.0.tgz` for the `0.1.0-alpha.0` candidate) in your project's `package.json`:
+Reference the packed archive in your project's `package.json`. Its name carries the `version` in `packages/layout/package.json`, such as `design-axioms-layout-0.1.0-alpha.0.tgz`:
 
 ```json
 {
@@ -254,7 +254,3 @@ Reference the packed archive (`design-axioms-layout-0.1.0-alpha.0.tgz` for the `
 ```
 
 Then run your package manager's install command (for example `pnpm install`) in your app to install the archive and update its lockfile.
-
-### Publication order
-
-Publish `@design-axioms/layout` to npm and verify both the alpha version and the `alpha` dist-tag **before** deploying registry-first documentation to the public site, so `pnpm add @design-axioms/layout@alpha` works before public docs lead with it.

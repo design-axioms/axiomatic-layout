@@ -10,6 +10,11 @@ Create a branch from the latest `main` (Codex branches use `wycats/`), make a
 focused change, and open a ready pull request. Explain why it matters and what
 evidence supports the resulting behavior. The PR template provides that shape.
 
+Give the pull request one of the labels `breaking`, `enhancement`, `bug`,
+`documentation` or `internal`, and a title that reads well in a changelog.
+release-plan writes the package's changelog from the labels and titles of
+merged pull requests, and cannot propose a release while one has no label.
+
 Use the Node version in `.node-version` and pnpm version in `package.json`:
 
 ```sh
@@ -30,13 +35,12 @@ removes its temporary project; a failing run keeps it for inspection. Set
 `AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A directory supplied
 through `AXIOMATIC_CONSUMER` always remains caller-owned and is never removed.
 
-To try the pre-publication standalone example against a locally packed archive before npm publication, run
-`pnpm example:kit /tmp/axiomatic-native-actions` and follow the commands it
-prints. Choose an empty directory outside this repository and any other pnpm
+To try the standalone example against a locally packed archive of your
+checkout, run `pnpm example:kit /tmp/axiomatic-native-actions` and follow the
+commands it prints. Choose an empty directory outside this repository and any other pnpm
 workspace. [Use native actions in your app](documentation/onboarding/native-actions.md)
 leads with the normal `@design-axioms/layout@alpha` install path and includes
-the pre-publication local-archive steps and current native-action integration
-boundaries.
+the local-archive steps and current native-action integration boundaries.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR
@@ -61,9 +65,11 @@ build warnings; guide and playground routes must still work.
 
 Production deployment remains an explicit action using the
 [static deployment procedure](README.md#publish-the-static-site). PR checks do
-not have deployment credentials or publish the site. Package release
-preparation and verification steps for maintainers live in `RELEASING.md`.
-Publish and verify the `@design-axioms/layout` alpha package and `alpha`
-dist-tag on npm before deploying registry-first documentation to the public
-site. Validate existing hosted drafts, older snapshot links, and the guide
+not have deployment credentials or publish the site.
+
+release-plan proposes each `@design-axioms/layout` release as a pull request,
+and merging it publishes the package from `main` through the `Publish`
+workflow. [RELEASING.md](RELEASING.md) has the maintainers' checklist. Deploy
+documentation that describes a new package version after that version's
+publication has been verified. Validate existing hosted drafts, older snapshot links, and the guide
 handoff after playground releases.

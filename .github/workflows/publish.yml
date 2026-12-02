@@ -1,0 +1,92 @@
+# Publishes the release of @design-axioms/layout that a merged release pull
+# request planned. RELEASING.md has the order this belongs to.
+#
+# npm knows this workflow as the package's trusted publisher by its
+# repository and this file's name, `publish.yml`. Renaming the file ends that
+# trust until the package's settings name the new one. This workflow uses no
+# npm token secret.
+
+name: Publish
+
+on:
+  # The release pull request is what changes the plan on `main`.
+  push:
+    branches: [main]
+    paths: [.release-plan.json]
+  # To finish a release whose own run can no longer be re-run.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publication at a time. A run in progress is never cancelled: a later
+# one waits for it.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to npm
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # release-plan creates the release's tag and GitHub release.
+      contents: write
+      # Lets npm verify that this workflow is the package's trusted publisher.
+      id-token: write
+    steps:
+      - name: Publish only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release is published from main, and this run is on $GITHUB_REF."
+          exit 1
+      # The commit that Validate checked, as the branch `main`: pnpm
+      # publishes only from a clean checkout of it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No `registry-url`: with one, setup-node writes an .npmrc that takes a
+      # token from NODE_AUTH_TOKEN. This job has no token. npm authenticates
+      # as the package's trusted publisher. No cache: the package is built
+      # from what the lockfile names.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      # Refuses a plan this path does not publish, and a tag or a registry
+      # version that is already something else. Then makes the candidate:
+      # what this checkout packs here, kept with the run as its record. A dry
+      # run of the publication, on this runner, must pack the same bytes.
+      - id: candidate
+        run: pnpm release:candidate "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate
+          path: ${{ steps.candidate.outputs.archive }}
+          if-no-files-found: error
+      # release-plan creates the tag, has pnpm pack the package again and npm
+      # publish that archive under the plan's dist-tag, then creates the
+      # GitHub release. It skips whichever of those already exists, so a
+      # re-run finishes a release that stopped part-way. It is not given the
+      # candidate: the next step compares what it published with it.
+      - name: Publish the planned release
+        run: |
+          npm --version
+          pnpm exec release-plan publish --access public --github-prerelease
+        env:
+          GITHUB_AUTH: ${{ github.token }}
+          # npm refuses to publish what it cannot attest.
+          NPM_CONFIG_PROVENANCE: true
+      # The registry serves the candidate's bytes under its dist-tag, from a
+      # trusted publisher and with provenance, and an install takes them.
+      - name: Verify the registry
+        run: pnpm release:published "$ARCHIVE" --trusted
+        env:
+          ARCHIVE: ${{ steps.candidate.outputs.archive }}
