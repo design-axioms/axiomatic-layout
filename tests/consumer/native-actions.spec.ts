@@ -49,6 +49,7 @@ test("the actions share a row exactly while they fit the slot, as the window nar
   const { slot, actions, session } = example(page);
   await painted(actions);
   const need = await rowWidth(actions);
+  const maximumAvailable = Math.floor(await available(actions));
 
   // In a narrow window the slot follows the window. What the page and the
   // slot spend around the actions is measured there.
@@ -66,7 +67,9 @@ test("the actions share a row exactly while they fit the slot, as the window nar
   expect(await at(fits - 1)).toBe("column");
   expect(await at(fits)).toBe("row");
   expect(await at(fits - 120)).toBe("column");
-  expect(await at(fits + 40)).toBe("row");
+  // The slot stops growing at 26rem, including padding, border and any
+  // classic scrollbar gutter. A wider window cannot offer more than that.
+  expect(await at(Math.min(fits + 40, maximumAvailable))).toBe("row");
 
   // Narrower than one action: the slot scrolls, and nothing is squeezed.
   const width = () =>
