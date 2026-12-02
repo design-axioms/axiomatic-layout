@@ -1,7 +1,23 @@
 {
   "name": "@design-axioms/layout",
-  "version": "0.0.0-local.0",
-  "private": true,
+  "version": "0.1.0-alpha.0",
+  "description": "Experimental: arranges application-owned groups of native actions, such as links and buttons, in one row when they fit and otherwise in one column.",
+  "keywords": [
+    "axiomatic",
+    "css",
+    "layout",
+    "responsive"
+  ],
+  "homepage": "https://github.com/design-axioms/axiomatic-layout/tree/main/packages/layout#readme",
+  "bugs": {
+    "url": "https://github.com/design-axioms/axiomatic-layout/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/design-axioms/axiomatic-layout.git",
+    "directory": "packages/layout"
+  },
+  "license": "(MIT OR Apache-2.0)",
   "type": "module",
   "exports": {
     ".": {
@@ -21,6 +37,10 @@
     "LICENSE-MIT",
     "LICENSE-APACHE"
   ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && esbuild index.ts style.css --bundle --format=esm --target=es2024 --outdir=dist",
     "prepack": "pnpm run build"
@@ -28,6 +48,5 @@
   "devDependencies": {
     "esbuild": "0.25.12",
     "typescript": "7.1.0-beta"
-  },
-  "license": "(MIT OR Apache-2.0)"
+  }
 }

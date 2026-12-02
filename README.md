@@ -6,7 +6,7 @@ Visit the [live Axiomatic guide](https://axiomatic-layout.vercel.app) and [playg
 
 Start locally with the [core concepts guide](documentation/onboarding/index.md), then [try the investigation study](experiments/01-reading-path/README.md). The guide teaches candidate primitives through executable compositions; the library API remains open.
 
-To try the experimental unpublished `@design-axioms/layout` package (`0.0.0-local.0`) on your own links and buttons from a local archive, read [Use native actions in your app](documentation/onboarding/native-actions.md) and the [package contract](packages/layout/README.md).
+To integrate the experimental `@design-axioms/layout` package (`0.1.0-alpha.0`, npm tag `alpha`—currently in release preparation and not yet published on the registry) with your own single-line native links and buttons, read [Use native actions in your app](documentation/onboarding/native-actions.md) and the [package contract](packages/layout/README.md). Until the registry package is verified, the quickstart also includes a pre-publication local archive and standalone example workflow. Prose measure, general nested sizing, growth ceilings, and final API names remain open, and `More` stays internal.
 
 ## Implementation direction
 
@@ -45,6 +45,8 @@ vercel deploy --prod --yes --scope yehuda-katzs-projects --project axiomatic-lay
 ```
 
 The staging script copies only the generated reader artifact, with static-host configuration, into `.local/vercel-static`. It replaces that generated staging directory each time; it leaves the local preview build and research workspace intact. Deployment is explicit through the CLI; GitHub checks do not deploy automatically.
+
+Publish `@design-axioms/layout` to npm and verify the alpha release and `alpha` dist-tag before deploying registry-first documentation to the public site.
 
 ## Contribute
 
