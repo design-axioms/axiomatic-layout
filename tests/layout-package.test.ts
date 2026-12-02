@@ -109,7 +109,7 @@ test("a guide stylesheet embedded as text carries the package geometry it import
 // ---- The archive, as an independent application receives it ----------------
 
 let consumer: string;
-/** The archive a release would publish, which is the one installed here. */
+/** What this checkout packs for a release, which is what is installed here. */
 let candidate: Candidate;
 
 before(() => {
@@ -184,15 +184,16 @@ test("the archive holds the two public entries and nothing internal", () => {
   `);
 });
 
-test("npm reads the candidate whole, and a repeat pack in this environment matches", () => {
+test("the archive a publication hands to npm is the candidate's, and a repeat pack in this environment matches", () => {
+  // release-plan's publication packs the package again. The rehearsal is
+  // npm's own reading of that second archive, compared with the candidate.
   assert.match(
     rehearse(candidate),
     new RegExp(`with tag ${candidate.tag} and public access$`),
   );
-  // The rehearsal is npm's own reading of the archive, compared with ours.
   assert.throws(
     () => rehearse({ ...candidate, integrity: "sha512-another" }),
-    /reads the archive's hash/,
+    /reads the published archive's hash/,
   );
 
   // Repeatability in this environment does not establish that independent

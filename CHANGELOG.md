@@ -1,0 +1,16 @@
+# Changelog
+
+## Release (2026-12-02)
+
+* @design-axioms/layout 0.1.0-alpha.0
+
+The first alpha of `@design-axioms/layout`, installed with
+`pnpm add @design-axioms/layout@alpha`. It arranges application-owned groups
+of single-line native actions, such as links and buttons, in one row when
+they fit and otherwise in one column. The [package README](packages/layout/README.md)
+has its contract and what remains open.
+
+A maintainer published this version from the archive the Release workflow
+made at `3a9d031`, so it carries no provenance attestation. Later entries are
+written by [release-plan](RELEASING.md) from the pull requests each release
+contains.

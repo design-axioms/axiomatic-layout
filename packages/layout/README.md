@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of single-line native actions—such as links and buttons—without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` (`0.1.0-alpha.0`) is an experimental alpha release. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior stays internal and is not part of this package's public surface.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior stays internal and is not part of this package's public surface.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -98,4 +98,4 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /tmp
 ```
 
-This writes `design-axioms-layout-0.1.0-alpha.0.tgz` (matching `version` in `packages/layout/package.json`). The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES module with its TypeScript declarations, and the built stylesheet with a declaration that lets TypeScript check its import. All implementation sources live inside this package: `index.ts`, `style.css`, and `internal/`.
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES module with its TypeScript declarations, and the built stylesheet with a declaration that lets TypeScript check its import. All implementation sources live inside this package: `index.ts`, `style.css`, and `internal/`.
