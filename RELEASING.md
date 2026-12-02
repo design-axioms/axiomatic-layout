@@ -272,8 +272,8 @@ a free name. A dry run is evidence about the archive only.
 - **Verification says the registry does not have the version.** It asked for
   about five minutes. If the publishing step succeeded, the registry is slow:
   re-run the failed jobs, which publishes nothing twice.
-- **Verification says the version is not this archive.** The version is
-  published and cannot be replaced. On a re-run, first compare with the
+- **Candidate or verification says the version is not this archive.** The
+  version is published and cannot be replaced. On a re-run, first compare with the
   candidate of the attempt that published: download that attempt's
   `candidate` artifact and run
   `pnpm release:published <archive> --trusted`. If it passes, the
