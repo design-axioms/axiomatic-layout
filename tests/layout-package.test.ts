@@ -148,6 +148,8 @@ function inConsumer(source: string) {
 
 test("the archive holds the two public entries and nothing internal", () => {
   assert.deepEqual(entries, [
+    "package/LICENSE-APACHE",
+    "package/LICENSE-MIT",
     "package/README.md",
     "package/dist/index.d.ts",
     "package/dist/index.js",
@@ -161,6 +163,17 @@ test("the archive holds the two public entries and nothing internal", () => {
       "utf8",
     ),
   );
+  assert.equal(manifest.license, "(MIT OR Apache-2.0)");
+  for (const name of ["LICENSE-MIT", "LICENSE-APACHE"]) {
+    assert.equal(
+      fs.readFileSync(
+        path.join(consumer, "node_modules/@design-axioms/layout", name),
+        "utf8",
+      ),
+      fs.readFileSync(path.join(root, name), "utf8"),
+      `The installed package preserves ${name}`,
+    );
+  }
   assert.deepEqual(Object.keys(manifest.exports), [".", "./style.css"]);
   inConsumer(`
     import assert from "node:assert/strict";

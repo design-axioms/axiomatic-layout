@@ -11,6 +11,8 @@ Suppose your page already renders three native actions—for example, an **Open 
 
 The repository includes a small standalone project in `examples/native-actions/` that uses only the packed `@design-axioms/layout` archive (`0.0.0-local.0`, private) and no guide code.
 
+The library and example are dual-licensed under MIT or Apache-2.0, at your option. Both license texts travel with the package and the copied example, so the terms stay available when you use them in another project.
+
 From a local checkout of [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout) (Node 24 and pnpm 10.26.2), generate a copy in an empty or nonexistent directory **outside** this repository and **outside** any other pnpm workspace:
 
 ```sh

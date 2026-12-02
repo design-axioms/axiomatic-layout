@@ -2,6 +2,8 @@
 
 This local package arranges application-owned groups of native actions. The application keeps the same elements, listeners, focus and form values as each group changes arrangement. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
+Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option. Both license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
+
 `@design-axioms/layout` (`0.0.0-local.0`, private) is experimental and unpublished; install it from a local archive built from this repository rather than from a package registry. Its attribute and function names are the current experimental integration names, and the spacing policy is provisional. In the Axiomatic repository, [Use native actions in your app](../../documentation/onboarding/native-actions.md) walks through a first working page and adapting your own controls.
 
 ```html

@@ -22,5 +22,6 @@
     "ignoredBuiltDependencies": [
       "esbuild"
     ]
-  }
+  },
+  "license": "(MIT OR Apache-2.0)"
 }
