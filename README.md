@@ -49,3 +49,9 @@ The staging script copies only the generated reader artifact, with static-host c
 ## Contribute
 
 Development lives in [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout). Changes to `main` go through pull requests and required CI. See [the contribution workflow](CONTRIBUTING.md) for checks, review, and merge approval.
+
+## License
+
+Axiomatic's original code, examples, and authored documentation are dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option. The SPDX expression is `MIT OR Apache-2.0`. The complete texts are in `LICENSE-MIT` and `LICENSE-APACHE` and are included with the package and copied example.
+
+Third-party material, including vendored dependencies and externally sourced historical material, retains its own terms and notices. The licenses here do not relicense that material.

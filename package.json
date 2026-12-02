@@ -30,5 +30,6 @@
     "shiki": "4.1.0",
     "ts-docs-fresh": "file:documentation/vendor/ts-docs-reader-542a9bc2b953d0d2.tgz",
     "typescript": "7.1.0-beta"
-  }
+  },
+  "license": "(MIT OR Apache-2.0)"
 }

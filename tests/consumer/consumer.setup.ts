@@ -68,6 +68,25 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
         .join("/"),
     );
   expect(files.sort()).toEqual(packed.sort());
+
+  // The example's licenses travel with its source, independently of the
+  // dependency's licenses. Both copies match the repository's grant.
+  for (const name of ["LICENSE-MIT", "LICENSE-APACHE"]) {
+    const original = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../..", name),
+      "utf8",
+    );
+    expect(fs.readFileSync(path.join(installed, name), "utf8")).toBe(original);
+    expect(fs.readFileSync(path.join(kit.directory, name), "utf8")).toBe(
+      original,
+    );
+  }
+  for (const directory of [installed, kit.directory]) {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(directory, "package.json"), "utf8"),
+    );
+    expect(manifest.license).toBe("(MIT OR Apache-2.0)");
+  }
   const lockfile = fs.readFileSync(
     path.join(kit.directory, "pnpm-lock.yaml"),
     "utf8",
