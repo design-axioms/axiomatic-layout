@@ -2,6 +2,17 @@
 
 ## Release (2026-12-02)
 
+* @design-axioms/layout 0.1.0-alpha.1 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#15](https://github.com/design-axioms/axiomatic-layout/pull/15) Automate alpha releases with release-plan and trusted publishing ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
+## Release (2026-12-02)
+
 * @design-axioms/layout 0.1.0-alpha.0
 
 The first alpha of `@design-axioms/layout`, installed with

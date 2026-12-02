@@ -1,0 +1,18 @@
+{
+  "solution": {
+    "@design-axioms/layout": {
+      "impact": "minor",
+      "oldVersion": "0.1.0-alpha.0",
+      "newVersion": "0.1.0-alpha.1",
+      "tagName": "alpha",
+      "constraints": [
+        {
+          "impact": "minor",
+          "reason": "Appears in changelog section :rocket: Enhancement"
+        }
+      ],
+      "pkgJSONPath": "./packages/layout/package.json"
+    }
+  },
+  "description": "## Release (2026-12-02)\n\n* @design-axioms/layout 0.1.0-alpha.1 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#15](https://github.com/design-axioms/axiomatic-layout/pull/15) Automate alpha releases with release-plan and trusted publishing ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+}
