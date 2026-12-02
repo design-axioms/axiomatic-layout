@@ -6,6 +6,8 @@ Visit the [live Axiomatic guide](https://axiomatic-layout.vercel.app) and [playg
 
 Start locally with the [core concepts guide](documentation/onboarding/index.md), then [try the investigation study](experiments/01-reading-path/README.md). The guide teaches candidate primitives through executable compositions; the library API remains open.
 
+To try the experimental unpublished `@design-axioms/layout` package (`0.0.0-local.0`) on your own links and buttons from a local archive, read [Use native actions in your app](documentation/onboarding/native-actions.md) and the [package contract](packages/layout/README.md).
+
 ## Implementation direction
 
 Read the [CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [staged improvement plan](research/CSS-FIRST-PLAN.md) before extending the implementation. CSS owns geometry; a shared Switcher coordinator handles the exceptional content-driven row/column decision. The documents connect that boundary to the original Gemini exchanges and separate established commitments from mechanisms still to validate. The guide now uses that runtime. [Its contract and qualification](research/CSS-FIRST-RUNTIME.md) describe the controlled-text adapter, native inspection, tested behavior, and remaining library boundaries.

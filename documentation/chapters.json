@@ -2,8 +2,12 @@
   "pages": [
     { "id": "index", "title": "Compose a hierarchy", "step": "01" },
     { "id": "changing-space", "title": "Keep relationships through change", "step": "02" },
-    { "id": "investigation", "title": "Try a real composition", "step": "03" }
+    { "id": "investigation", "title": "Try a real composition", "step": "03" },
+    { "id": "native-actions", "title": "Use native actions in your app", "step": "01" }
   ],
-  "journeys": [{ "id": "concepts", "title": "Core concepts", "pages": ["index", "changing-space", "investigation"] }],
+  "journeys": [
+    { "id": "concepts", "title": "Core concepts", "pages": ["index", "changing-space", "investigation"] },
+    { "id": "use-in-app", "title": "Use in your app", "pages": ["native-actions"] }
+  ],
   "returnLabel": "Axiomatic overview"
 }

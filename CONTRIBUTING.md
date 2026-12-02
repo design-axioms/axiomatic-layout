@@ -19,7 +19,22 @@ pnpm format:check
 pnpm test
 pnpm more:build
 pnpm docs:build
+pnpm exec playwright install chromium firefox webkit
+pnpm test:consumer
 ```
+
+`test:consumer` packs the library, installs it in a temporary project outside
+the repository, and exercises the public exports in Chromium, Firefox and
+WebKit. CI installs the browser system dependencies as well. A passing run
+removes its temporary project; a failing run keeps it for inspection. Set
+`AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A directory supplied
+through `AXIOMATIC_CONSUMER` always remains caller-owned and is never removed.
+
+To try the same starting point yourself, run
+`pnpm example:kit /tmp/axiomatic-native-actions` and follow the commands it
+prints. Choose an empty directory outside this repository and any other pnpm
+workspace. [Use native actions in your app](documentation/onboarding/native-actions.md)
+walks through the example and its current integration boundaries.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR

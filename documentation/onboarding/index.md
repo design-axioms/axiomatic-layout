@@ -5,7 +5,7 @@ You know that a byline belongs with its headline, and that the body follows the 
 Axiomatic's building blocks combine two things: they group their children, and they arrange them. Nesting those building blocks describes the hierarchy. The system then has information it can use to keep members of a group close and distinguish the group from its neighbors.
 
 > [!NOTE]
-> This guide develops Axiomatic's design through working examples. Stack, Shelf, and Switcher are the current teaching vocabulary. The examples run; their notation is not yet a published library API.
+> This guide develops Axiomatic's design through working examples. Stack, Shelf, and Switcher are the current teaching vocabulary. The examples run; their notation is not yet a published library API. To try the experimental local package on your own links and buttons, go to [Use native actions in your app](native-actions.md).
 
 ## Say what belongs together
 
