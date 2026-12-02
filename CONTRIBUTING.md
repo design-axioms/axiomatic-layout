@@ -19,7 +19,12 @@ pnpm format:check
 pnpm test
 pnpm more:build
 pnpm docs:build
+pnpm exec playwright install chromium firefox webkit
+pnpm test:browser
 ```
+
+`pnpm test:browser` runs the sizing study's browser tests in the three engines
+the install step downloads; the engines are needed once per Playwright version.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR
@@ -40,7 +45,10 @@ Original conversations in `history/`, private review records, and `.local/`
 evidence remain outside the repository. The pinned reader tarball under
 `documentation/vendor/` lets a clean checkout build without the original reader
 workspace. Missing source-view links to local history/review records are known
-build warnings; guide and playground routes must still work.
+build warnings; guide and playground routes must still work. `pnpm docs:build`
+adds the standalone sizing study at `.docs-site/studies/sizing/index.html` after
+the reader's pass. Open that file directly locally; the static host serves it
+at `/studies/sizing/`, outside the reader server's routes.
 
 Production deployment remains an explicit action using the
 [static deployment procedure](README.md#publish-the-static-site). PR checks do

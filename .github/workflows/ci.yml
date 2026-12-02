@@ -33,3 +33,5 @@ jobs:
       - run: pnpm test
       - run: pnpm more:build
       - run: pnpm docs:build
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm test:browser

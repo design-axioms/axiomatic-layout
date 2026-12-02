@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chapter cards: hierarchy and space · Axiomatic</title>
+  <!-- styles -->
+  <main>
+    <header class="intro">
+      <h1>Chapter cards: hierarchy and space</h1>
+      <p>
+        Keep the same relationships while comparing how two chapter links use
+        the available space. Drag the edge to offer both rows the same width.
+      </p>
+    </header>
+
+    <fieldset id="experiments" class="questions">
+      <legend>Experiment</legend>
+    </fieldset>
+    <fieldset id="relationships" class="questions" data-experiment="chapters">
+      <legend>Compare one choice at a time</legend>
+      <label
+        ><input type="radio" name="relationship" value="widths" /> Matching
+        widths</label
+      >
+      <label
+        ><input type="radio" name="relationship" value="growth" /> Limiting
+        growth</label
+      >
+      <label
+        ><input type="radio" name="relationship" value="text" checked /> Cards
+        and text</label
+      >
+    </fieldset>
+    <section class="question" aria-labelledby="experiment-title">
+      <h2 id="experiment-title"></h2>
+      <p id="experiment-frame"></p>
+      <p><b>Try it.</b> <span id="experiment-try"></span></p>
+      <p class="standing">
+        <b>Where it stands.</b> <span id="experiment-standing"></span>
+      </p>
+    </section>
+
+    <form
+      class="shared"
+      data-experiment="chapters"
+      onsubmit="return false;"
+      aria-labelledby="shared-title"
+    >
+      <h3 id="shared-title">Shared content</h3>
+      <label
+        >Previous title <input id="previous-title" type="text" maxlength="80"
+      /></label>
+      <label
+        >Next title <input id="next-title" type="text" maxlength="80"
+      /></label>
+      <p class="setting">
+        Specimen title start · illustrative
+        <code>title.start = 24ch</code>
+      </p>
+      <label class="view-choice">
+        Compare
+        <select id="comparison-view">
+          <option value="side-by-side">Side by side</option>
+          <option value="stacked">Stacked</option>
+        </select>
+        <small
+          >Stack for wider examples. Narrow windows stack automatically.</small
+        >
+      </label>
+      <p class="setting" data-text-comparison hidden>
+        Title text limit · experiment value
+        <code>30ch</code>
+      </p>
+      <p class="boundary-key" data-text-comparison hidden>
+        <span class="card-key">Solid: card</span>
+        <span class="text-key">Dashed: title text box</span>
+        <span>Outlines show boxes, not the painted letters.</span>
+      </p>
+      <details class="shared-reading">
+        <summary>The relationships every row preserves</summary>
+        <p>
+          <strong>Membership:</strong> each link contains one label and its
+          title. <strong>Arrangement:</strong> those two members stay in a Stack
+          while the parent switches the two cards between a row and a column.
+        </p>
+        <p>
+          <strong>Attachment:</strong> a small gap keeps the label close to its
+          title. <strong>Enclosure:</strong> padding and a shared surface make
+          each link a card. <strong>Separation:</strong> a larger gap
+          distinguishes the cards. These relationships stay the same in every
+          row.
+        </p>
+        <p>
+          When the two cards are also in a column, the card surface, padding and
+          larger outer gap still distinguish the two links. Each comparison
+          changes one relationship: matching card widths, limiting card growth,
+          or bounding the title boxes inside equal cards.
+        </p>
+      </details>
+    </form>
+
+    <section
+      id="comparison"
+      class="comparison"
+      data-view="side-by-side"
+      aria-label="The two options"
+    >
+      <div class="measure">
+        <label class="width-field"
+          >Width of each option
+          <span class="number"
+            ><input id="width" type="number" min="20" max="100" step="0.5" />
+            ch</span
+          >
+          <small>Or drag the edge. <span id="limit-note"></span></small
+        ></label>
+        <div class="dimension" aria-hidden="true"></div>
+      </div>
+
+      <!-- chapter-rows -->
+
+      <!-- Actions: a Shelf with one collapsible group. -->
+      <section
+        class="variant first"
+        data-experiment="actions"
+        data-shelf="collapsible"
+        aria-labelledby="collapsible-name"
+        hidden
+      >
+        <div class="authoring">
+          <h3 class="name" id="collapsible-name">One collapsible group</h3>
+          <p class="note">
+            The three secondary actions stay together: all in the row, or all
+            behind one trigger.
+          </p>
+          <pre class="sketch"><code>Shelf(
+  Open,
+  <b class="choice">Collapsible("Actions",</b>
+    OtherRuns, Alert, Follow<b class="choice">)</b>)</code></pre>
+          <p class="illustrative">Illustrative syntax, not a published API.</p>
+          <p class="resolved" data-bind="resolved"></p>
+        </div>
+        <div class="result">
+          <p class="status" data-bind="status">Measuring…</p>
+          <div class="start" aria-hidden="true" inert>
+            <div class="actions-start" data-form="expanded">
+              <span class="control" data-copy-of="open"></span>
+              <span class="action-group"
+                ><span class="members"
+                  ><span class="control" data-copy-of="runs"></span
+                  ><span class="control" data-copy-of="alert"></span
+                  ><span class="control" data-copy-of="follow"></span></span
+              ></span>
+            </div>
+            <div class="actions-start" data-form="collapsed">
+              <span class="control" data-copy-of="open"></span>
+              <span class="action-group"
+                ><span class="control trigger" data-copy-of="trigger"></span
+              ></span>
+            </div>
+          </div>
+          <p class="caption">
+            <span class="key" aria-hidden="true"></span
+            ><span data-bind="starts"></span>
+          </p>
+          <div class="slot-box">
+            <nav
+              class="actions"
+              aria-label="Investigation actions, with one collapsible group"
+            >
+              <a class="control primary" data-action="open" href="#session"
+                >Open investigation session</a
+              >
+              <div class="action-group">
+                <button
+                  class="control trigger"
+                  data-action="trigger"
+                  type="button"
+                  popovertarget="more-actions"
+                >
+                  Actions
+                </button>
+                <div
+                  class="members"
+                  id="more-actions"
+                  role="group"
+                  aria-label="More investigation actions"
+                >
+                  <a class="control" data-action="runs" href="#runs"
+                    >Other runs</a
+                  >
+                  <a class="control" data-action="alert" href="#alert"
+                    >Alert in Vercel</a
+                  >
+                  <button
+                    class="control follow"
+                    data-action="follow"
+                    type="button"
+                    aria-pressed="false"
+                  >
+                    Follow investigation
+                  </button>
+                </div>
+                <span
+                  class="extent"
+                  data-extent="group"
+                  aria-hidden="true"
+                ></span>
+              </div>
+              <span class="slot" aria-hidden="true"></span>
+            </nav>
+          </div>
+          <p class="caption" data-bind="received"></p>
+        </div>
+      </section>
+
+      <!-- Actions: the same four in a plain Shelf, for reference. -->
+      <section
+        class="variant second"
+        data-experiment="actions"
+        data-shelf="plain"
+        aria-labelledby="plain-name"
+        hidden
+      >
+        <div class="authoring">
+          <h3 class="name" id="plain-name">A plain Shelf, for reference</h3>
+          <p class="note">
+            The same secondary group stays inline. The row scrolls when it
+            cannot fit.
+          </p>
+          <pre class="sketch"><code>Shelf(
+  Open,
+  Group(
+    OtherRuns, Alert, Follow))</code></pre>
+          <p class="illustrative">Illustrative syntax, not a published API.</p>
+          <p class="resolved" data-bind="resolved"></p>
+        </div>
+        <div class="result">
+          <p class="status" data-bind="status">Measuring…</p>
+          <div class="start" aria-hidden="true" inert>
+            <div class="actions-start" data-form="expanded">
+              <span class="control" data-copy-of="open"></span>
+              <span class="action-group"
+                ><span class="members">
+                  <span class="control" data-copy-of="runs"></span>
+                  <span class="control" data-copy-of="alert"></span>
+                  <span class="control" data-copy-of="follow"></span> </span
+              ></span>
+            </div>
+          </div>
+          <p class="caption">
+            <span class="key" aria-hidden="true"></span
+            ><span data-bind="starts"></span>
+          </p>
+          <div class="slot-box">
+            <nav
+              class="actions"
+              aria-label="Investigation actions, plain Shelf"
+            >
+              <a class="control primary" data-action="open" href="#session"
+                >Open investigation session</a
+              >
+              <div class="action-group">
+                <div
+                  class="members"
+                  role="group"
+                  aria-label="Secondary investigation actions"
+                >
+                  <a class="control" data-action="runs" href="#runs"
+                    >Other runs</a
+                  >
+                  <a class="control" data-action="alert" href="#alert"
+                    >Alert in Vercel</a
+                  >
+                  <button
+                    class="control follow"
+                    data-action="follow"
+                    type="button"
+                    aria-pressed="false"
+                  >
+                    Follow investigation
+                  </button>
+                </div>
+              </div>
+              <span class="slot" aria-hidden="true"></span>
+            </nav>
+          </div>
+          <p class="caption" data-bind="received"></p>
+        </div>
+      </section>
+
+      <div class="edge-track">
+        <span id="available" class="extent" aria-hidden="true"></span>
+        <button
+          id="edge"
+          type="button"
+          role="slider"
+          aria-label="Available width of both rows"
+          aria-orientation="horizontal"
+          aria-valuemin="20"
+          aria-valuemax="100"
+          aria-valuenow="60"
+        ></button>
+      </div>
+      <span id="limit" aria-hidden="true"></span>
+      <span class="rulers" aria-hidden="true" inert
+        ><span id="unit"></span
+      ></span>
+    </section>
+    <p id="notice" class="notice"></p>
+
+    <details class="about">
+      <summary>What this page does, and what it leaves open</summary>
+      <p>
+        CSS sets every width you see. Script changes only what an author or an
+        application would: the titles, the Follow state and the offered width.
+        The shared coordinator decides whether a Switcher’s starting row fits
+        and whether the earlier collapsible-group example fits inline. A
+        separate observer supplies captions; it never sizes the cards.
+      </p>
+      <p>
+        The thin bars above each row are that row at its starting size, drawn to
+        scale. For the actions they are passive copies of the labels, never of
+        the controls. The numbers beside the rows are read from the boxes
+        themselves.
+      </p>
+      <p>
+        The page uses one monospace font, so a width in <code>ch</code> is a
+        count of characters. The sketches use illustrative syntax. Nothing here
+        is a published API. The next title's arrow counts toward its starting
+        width too.
+      </p>
+      <p>
+        The second experiment is an earlier whole-group comparison, kept with
+        its original broad hold: the group waits while its panel is open, while
+        focus is anywhere in its row, and while a control is pressed. It does
+        not represent the current selective More policy. Actions is a native
+        popover. Clicking outside it, including the width field or draggable
+        edge, closes it. Resizing the browser window keeps it open, so you can
+        see the group wait while its panel is in use.
+      </p>
+      <p>
+        Not shown: keeping some actions and moving the rest behind More, a group
+        inside another group or inside a Switcher, and a group beside text that
+        grows. The row that stops growth at one-line content size uses the
+        recipe from the earlier comparison. It holds for these two cards.
+        Counterexamples for a group containing a row and a member with no group
+        around it remain unresolved.
+      </p>
+      <p>
+        The one-line limit includes the label, title and card padding: if a
+        label is wider than its title, the label determines that size. This is a
+        measured stopping point to compare, not a claim that a larger card has
+        no value. While cards can grow, each receives an equal increment; once
+        one stops, remaining space goes to the others. When all stop, spare
+        space trails the cards in this specimen.
+      </p>
+      <p>
+        Row allocation is the shared question for Shelf and Switcher. Switcher
+        additionally asks whether that row fits; Shelf stays a row with native
+        overflow. This comparison does not add a fit observer to Shelf.
+      </p>
+      <p>
+        In “Cards and text”, both parents match their cards’ widths. Only the
+        bounded title boxes have a limit, and it applies in columns too. The
+        rows use the same starting recipe. The 30ch experiment limit is above
+        the existing 24ch title start, so it does not constrain that start. This
+        does not establish what should happen if a text limit is smaller than
+        its starting contribution. A card may become taller when its bounded
+        title wraps; the comparison holds card widths and fit equal, not their
+        heights.
+      </p>
+      <p>
+        The chapter cards leave four things open. Who would state that a card
+        stops growing: the row, the card or its title. Where a row’s spare width
+        belongs; it trails the cards here only because nothing places it. How
+        extra width is shared; here every growing card takes an equal share. And
+        equal card widths together with a hard stop on those same cards, which
+        this page does not show: with the opening titles the shorter card would
+        stop at 21ch while equal widths start at 28ch, and nothing here decides
+        which gives way.
+      </p>
+    </details>
+  </main>
+  <!-- script -->
+</html>

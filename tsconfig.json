@@ -20,6 +20,8 @@
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "documentation/review/**/*.ts",
-    "experiments/04-bring-your-own-content/**/*.ts"
+    "experiments/04-bring-your-own-content/**/*.ts",
+    "experiments/08-allocation-disclosure/**/*.ts",
+    "playwright.config.ts"
   ]
 }

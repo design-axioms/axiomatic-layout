@@ -12,6 +12,8 @@ Read the [CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [staged improvemen
 
 The [discussion plan](research/CSS-FIRST-DISCUSSION.md) records the agreed milestone and execution ownership.
 
+The [sizing model](research/SIZING-AND-COMPOSITION.md) separates matching card widths from bounding the text inside them. Its [interactive chapter-card comparison](experiments/08-allocation-disclosure/README.md) keeps the authoring intentions and both box boundaries visible as you resize. After `pnpm docs:build`, open `.docs-site/studies/sizing/index.html` directly; hosted static builds serve it at `/studies/sizing/`. Prose measure, general nested sizing and public API spelling remain open.
+
 ## Run locally
 
 Use Node 24 and pnpm 10.26.2:
