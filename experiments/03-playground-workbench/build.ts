@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { mkdir, copyFile } from "node:fs/promises";
+import { cssText } from "../../scripts/css-text.ts";
 await mkdir(".local/workbench-site", { recursive: true });
 await copyFile(
   "experiments/03-playground-workbench/index.html",
@@ -12,5 +13,5 @@ await build({
   format: "esm",
   platform: "browser",
   target: "es2024",
-  loader: { ".css": "text" },
+  plugins: [cssText],
 });

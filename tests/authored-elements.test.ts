@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerAuthoredComposition } from "../documentation/components/source/authored-elements.ts";
+import { registerAuthoredComposition } from "../packages/layout/internal/authored-elements.ts";
 import { Switcher } from "../documentation/components/source/composition.ts";
 import { mountComposition } from "../documentation/components/source/primitives.ts";
 import { SwitcherCoordinator } from "../documentation/components/source/switcher-coordinator.ts";

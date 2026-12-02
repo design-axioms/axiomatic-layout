@@ -22,10 +22,11 @@ Only non-wrapping actions at their natural inline size are supported here. Atomi
 
 ## Integrating the experimental adapter
 
-Load `primitives.css` and `authored-elements.css` together, mark the application’s groups and atomic members, then register the root. The links and buttons keep their ordinary semantics and application handlers.
+The adapter and its stylesheet now belong to the [Layout package](../../packages/layout/README.md), and this specimen imports the package's two entries from source. Load the stylesheet, mark the application’s groups and atomic members, then register the root. The links and buttons keep their ordinary semantics and application handlers.
 
 ```ts
-import { registerAuthoredComposition } from "../../documentation/components/source/authored-elements.ts";
+import "../../packages/layout/style.css";
+import { registerAuthoredComposition } from "../../packages/layout/index.ts";
 
 const composition = registerAuthoredComposition(actions);
 // After inserting, removing, moving or reclassifying a member:

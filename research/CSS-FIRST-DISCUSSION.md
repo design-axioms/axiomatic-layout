@@ -217,3 +217,29 @@ application focus changes win. This policy belongs to More, not the core.
 Structural membership remains dispose-and-reinstall; an in-place update API is
 not needed for this integration. General prose/growth and nested More precedence
 remain separate design work.
+
+## Package ownership — authorized 1 December 2026
+
+Yehuda authorized finishing the package and its Files integration with Fable
+and Neon, and returning to hierarchy and spacing through the existing
+chapter-card comparison. More stays internal for now. The prose sizing and
+growth contract returns to Yehuda before anything settles it.
+
+The package scope is ownership, with behavior preserved. The authored adapter,
+the group stylesheet and the modules they need move into package-owned source,
+and the guide consumes that implementation through its existing paths. The
+public entries keep their names and signature: `registerAuthoredComposition(root)`
+with `refresh()` and `dispose()`, and `./style.css`. The natural-size action and
+group contract, the shared coordinator and ledger, and empty, hidden, focus,
+state and lifecycle behavior are unchanged. There is no More export, no public
+plugin API, no new authoring obligation and no universal child protocol.
+
+The controlled-text teaching model stays in the guide. The public stylesheet
+therefore stops carrying the teaching-only rules it used to include by
+importing the guide's whole file. The
+[runtime account](CSS-FIRST-RUNTIME.md#what-the-package-owns) records that
+boundary and the evidence that the remaining rules are unchanged.
+
+Fable implemented the extraction and its qualification. Codex owns acceptance,
+the Files integration and PR integration; Neon reads hierarchy and spacing
+separately. Publication, merge and deployment remain separate actions.

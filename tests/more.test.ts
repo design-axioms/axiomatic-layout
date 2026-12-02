@@ -4,7 +4,7 @@
 // real input are qualified separately in browsers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerAuthoredComposition } from "../documentation/components/source/authored-elements.ts";
+import { registerAuthoredComposition } from "../packages/layout/internal/authored-elements.ts";
 import {
   disclosingAttribute,
   installMore,

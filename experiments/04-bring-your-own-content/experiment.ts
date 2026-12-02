@@ -1,6 +1,5 @@
-import { registerAuthoredComposition } from "../../documentation/components/source/authored-elements.ts";
-import "../../documentation/components/source/primitives.css";
-import "../../documentation/components/source/authored-elements.css";
+import { registerAuthoredComposition } from "../../packages/layout/index.ts";
+import "../../packages/layout/style.css";
 import {
   widthControl,
   clampWidth,
