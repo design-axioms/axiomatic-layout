@@ -1,0 +1,6 @@
+{
+  // In the consumer this folder is `qualification/`, beside the example's
+  // own configuration.
+  "extends": "../tsconfig.json",
+  "include": ["fixture.ts"]
+}

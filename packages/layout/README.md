@@ -2,12 +2,13 @@
 
 This local package arranges application-owned groups of native actions. The application keeps the same elements, listeners, focus and form values as each group changes arrangement. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
-The package is experimental and unpublished. Its attribute and function names are the current integration names, and the spacing policy is provisional.
+`@design-axioms/layout` (`0.0.0-local.0`, private) is experimental and unpublished; install it from a local archive built from this repository rather than from a package registry. Its attribute and function names are the current experimental integration names, and the spacing policy is provisional. In the Axiomatic repository, [Use native actions in your app](../../documentation/onboarding/native-actions.md) walks through a first working page and adapting your own controls.
 
 ```html
 <nav id="actions" data-axiomatic="Switcher">
   <a data-axiomatic-atom href="#session">Open session</a>
-  <button data-axiomatic-atom>Follow</button>
+  <button data-axiomatic-atom type="button">Follow</button>
+  <a data-axiomatic-atom href="#runs">Other runs</a>
 </nav>
 ```
 
@@ -44,7 +45,7 @@ Spacing follows nesting: a group's gap is one step larger than the largest gap i
 
 ## Lifecycle
 
-Register the outermost group once. Registration throws before changing anything if that element is not a group, if a group has a child that is neither a group nor an atom, or if any of the elements already belongs to another registration.
+Register the outermost group once, passing that group's `HTMLElement`. Inside a shadow root, pass the outermost group `HTMLElement` within the shadow root—not the `ShadowRoot` itself—and keep each registered composition within one DOM tree. Registration throws before changing anything if that element is not a group, if a group has a child that is neither a group nor an atom, or if any of the elements already belongs to another registration.
 
 Changes to labels, fonts, spacing, visibility and available width update automatically.
 

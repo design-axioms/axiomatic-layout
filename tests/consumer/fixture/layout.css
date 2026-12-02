@@ -1,0 +1,4 @@
+/* The package stylesheet as a stylesheet of its own, for a `link` in the
+   document and in each shadow root. The build resolves this through the
+   installed package's `exports`. */
+@import "@design-axioms/layout/style.css";

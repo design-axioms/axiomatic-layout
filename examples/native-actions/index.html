@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Native actions with Axiomatic Layout</title>
+    <!-- The package's stylesheet, collected by the build from src/main.ts. -->
+    <link rel="stylesheet" href="./dist/main.css" />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Native actions</h1>
+      <p>
+        The three actions share one row while they all fit, and otherwise one
+        column. Drag the corner of the outlined slot, or narrow the window.
+      </p>
+
+      <div class="slot">
+        <nav class="actions" data-axiomatic="Switcher" aria-label="Session">
+          <a data-axiomatic-atom href="#session">Open session</a>
+          <!-- Disabled until src/main.ts gives it something to do. -->
+          <button
+            data-axiomatic-atom
+            id="follow"
+            type="button"
+            aria-pressed="false"
+            disabled
+          >
+            Follow
+          </button>
+          <a data-axiomatic-atom href="#runs">Other runs</a>
+        </nav>
+      </div>
+
+      <!-- Where the two links lead. -->
+      <section id="session">
+        <h2>Session</h2>
+        <p><output id="follow-state" for="follow">Not following</output></p>
+      </section>
+      <section id="runs">
+        <h2>Other runs</h2>
+        <p>This session has no other runs.</p>
+      </section>
+    </main>
+    <script type="module" src="./dist/main.js"></script>
+  </body>
+</html>

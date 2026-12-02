@@ -21,5 +21,6 @@
     "tests/**/*.ts",
     "documentation/review/**/*.ts",
     "experiments/04-bring-your-own-content/**/*.ts"
-  ]
+  ],
+  "exclude": ["tests/consumer/fixture"]
 }
