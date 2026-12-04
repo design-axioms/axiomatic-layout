@@ -89,6 +89,8 @@ async function fixture(
   members: HTMLElement[],
   marks: boolean[],
   width = 160,
+  /** Runs as soon as the row is installed, before the browser reports. */
+  installed?: (controller: More) => void,
 ): Promise<Fixture> {
   const host = document.createElement("section");
   const before = button("Before"),
@@ -114,6 +116,7 @@ async function fixture(
   stage.append(host);
   const parts: RowParts = { row, trigger, panel, slot, gapMeasure, members };
   const controller = installMore(parts, marks);
+  installed?.(controller);
   await settle();
   return {
     ...parts,
@@ -429,6 +432,176 @@ async function replaceAndMark(): Promise<void> {
     f.dispose();
   }
 }
+/** The task after a press ends, in which the row decides. */
+const afterPress = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * A pointer press on a member, held. The events are made here, not by a
+ * person: they show what the row does with a press, not how a browser
+ * turns one into a click.
+ */
+function press(on: HTMLElement, pointerId: number): () => void {
+  const pointer = (type: string): void => {
+    on.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerId, button: 0 }),
+    );
+  };
+  pointer("pointerdown");
+  return () => pointer("pointerup");
+}
+async function whenDecided(): Promise<void> {
+  const returning = button("Returning"),
+    primary = button("Open");
+  const surfaces = (f: Fixture): string =>
+    [returning, primary]
+      .map((member) => (member.parentNode === f.row ? "row" : "panel"))
+      .join(" ");
+  let early = 0,
+    atInstall = -1;
+  const f = await fixture([returning, primary], [false, true], 180, (more) => {
+    more.whenDecided(() => early++);
+    atInstall = early;
+  });
+  let moved = false;
+  const changes = new MutationObserver(() => (moved = true));
+  try {
+    check(
+      "a row with nothing reported is not decided, and its first decision continues once",
+      atInstall === 0 && early === 1 && surfaces(f) === "panel row",
+      { atInstall, early, surfaces: surfaces(f) },
+    );
+    changes.observe(f.row, { childList: true });
+    changes.observe(f.panel, { childList: true });
+    let now = 0;
+    f.controller.whenDecided(() => now++);
+    f.controller.mark([false, true]);
+    f.controller.whenDecided(() => now++);
+    await settle();
+    check(
+      "a decided row continues at once, and so does a decision that moves nothing",
+      now === 2 && !moved && early === 1,
+      { now, moved, early },
+    );
+
+    // A press pauses a decided row, with nothing else asked of it.
+    let paused = 0;
+    const only = press(primary, 40);
+    f.controller.whenDecided(() => paused++);
+    const during = paused;
+    only();
+    await afterPress();
+    await settle();
+    check(
+      "a press on a decided row holds a continuation until it completes",
+      during === 0 && paused === 1,
+      { during, paused },
+    );
+
+    const release = press(primary, 41);
+    f.controller.mark([true, false]);
+    const seen: string[] = [];
+    f.controller.whenDecided(() => seen.push(surfaces(f)));
+    const held = `${seen.length} ${surfaces(f)}`;
+    release();
+    const released = seen.length;
+    await afterPress();
+    await settle();
+    check(
+      "a held press leaves the row undecided, and the decision after it continues once",
+      held === "0 panel row" && released === 0 && seen.join() === "row panel",
+      { held, released, seen },
+    );
+
+    // Latest intent: an aborted wait is dropped, and the next is kept.
+    const dropped = new AbortController();
+    let aborted = 0,
+      kept = 0;
+    const again = press(returning, 42);
+    f.controller.mark([false, true]);
+    f.controller.whenDecided(() => aborted++, dropped.signal);
+    f.controller.whenDecided(() => kept++);
+    dropped.abort();
+    again();
+    await afterPress();
+    await settle();
+    check(
+      "an aborted wait is never continued; one beside it is",
+      aborted === 0 && kept === 1 && surfaces(f) === "panel row",
+      { aborted, kept, surfaces: surfaces(f) },
+    );
+
+    // Focus is an input the row reads at its next decision.
+    let focused: Element | null = null;
+    f.controller.whenDecided(() => primary.focus());
+    const before = document.activeElement;
+    f.controller.whenDecided(() => (focused = document.activeElement));
+    const unread = focused;
+    await settle();
+    check(
+      "a continuation that moves focus leaves the next for the decision that reads it",
+      before === primary && unread === null && focused === primary,
+      { unread: unread === null, focused: focused === primary },
+    );
+
+    let disposedCalls = 0;
+    const last = press(primary, 43);
+    f.controller.mark([true, false]);
+    f.controller.whenDecided(() => disposedCalls++);
+    f.controller.dispose();
+    last();
+    await afterPress();
+    await settle();
+    f.controller.whenDecided(() => disposedCalls++);
+    check(
+      "a disposed row continues nothing, then or later",
+      disposedCalls === 0 && surfaces(f) === "row row",
+      { disposedCalls, surfaces: surfaces(f) },
+    );
+  } finally {
+    changes.disconnect();
+    f.dispose();
+  }
+}
+async function decidedReentry(): Promise<void> {
+  const first = authored();
+  const returning = button("Returning"),
+    primary = button("Open");
+  let immediate: string | null = null;
+  const order: string[] = [];
+  // The row's first decision is made before `fixture` returns the row.
+  const where = (): string =>
+    [returning, primary]
+      .map((member) => member.parentElement?.className)
+      .join(" ");
+  // Both wait for the row's first decision, which the browser's own
+  // delivery makes.
+  const f = await fixture([returning, primary], [false, true], 180, (more) => {
+    more.whenDecided(() => {
+      order.push(`first ${where()}`);
+      first.members[2]!.remove();
+      first.refresh();
+      immediate = first.root.getAttribute("data-axiomatic-arrangement");
+      more.mark([true, false]);
+    });
+    more.whenDecided(() => order.push(`second ${where()}`));
+  });
+  try {
+    await settle();
+    check(
+      "a continuation can refresh a composition and mark its row during the browser's delivery",
+      immediate === "row" && where() === "row panel",
+      { immediate, where: where() },
+    );
+    check(
+      "the next continuation is told of the newer decision, once",
+      order.join() === "first panel row,second row panel",
+      order,
+    );
+  } finally {
+    f.dispose();
+    first.dispose();
+  }
+}
 async function run(): Promise<Result> {
   const result: Result = { checks: [], errors: [], geometryReads: [] };
   active = result;
@@ -444,6 +617,8 @@ async function run(): Promise<Result> {
     await replaceGroup(false);
     await replaceGroup(true);
     await replaceAndMark();
+    await whenDecided();
+    await decidedReentry();
     await settle();
     check(
       "one shared ResizeObserver",

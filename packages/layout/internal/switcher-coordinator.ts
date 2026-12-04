@@ -386,9 +386,11 @@ export class SwitcherCoordinator {
    * makes its own native writes here too, when they can run application
    * code: moving an element, moving focus, closing a popover. `write` runs
    * now, once, and its error is the caller's. Outside a pass this only calls
-   * it. It is for a native call and what that call runs. A conclusion that
-   * invalidated its own decision here would repeat itself without the
-   * application having asked, and nothing would bound that.
+   * it. It is for a native call and what that call runs, and for a call the
+   * decision makes into application code directly, as More continues a
+   * caller once its row is decided. A conclusion that invalidated its own
+   * decision here would repeat itself without the application having asked,
+   * and nothing would bound that.
    */
   publish(write: () => void): void {
     const due = this.#due;

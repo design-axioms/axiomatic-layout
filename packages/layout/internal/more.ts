@@ -117,6 +117,38 @@
  * or another registration's `refresh()`, and each finishes before it
  * returns. If it made this row decide again, the newer decision has already
  * answered from current state, and the one that was interrupted stops.
+ * What {@link More.whenDecided} calls is application code too, and it is
+ * called at that boundary, after the decision's last write.
+ *
+ * ## When the row is decided
+ *
+ * The row is **decided** while the surface each member is on is the row's
+ * answer to everything it holds now: its marks, its reports and where focus
+ * is. That begins when a decision has been written in full, and it ends
+ * when an input next changes. It is not a statement that a member moved: a
+ * decision that moves nothing decides the row as much as one that moves
+ * every member.
+ *
+ * A row that has been asked and has not answered is not decided. That is a
+ * row that is unknown, a row whose decision is due later in the delivery it
+ * joined, and a row whose focus has moved since its last decision, until
+ * the decision that follows the move. A decision that a newer one
+ * interrupted answers nothing: the newer one does.
+ *
+ * A row that a press pauses is not decided either, whether or not anything
+ * has been asked of it since. The pause is there so that the browser's own
+ * activation finishes on a page nothing has disturbed, and what continues
+ * from a decision is application code that usually moves focus. The row
+ * decides when the press completes, and that decision is the answer.
+ *
+ * {@link More.whenDecided} continues application code from that state. The
+ * application states what it wants first, with `mark()` or by moving focus,
+ * and then asks. It does not need to know whether the row answered at once
+ * or is still waiting for a press to complete, and it has no order of
+ * tasks to rely on. This describes one row's decision and nothing wider:
+ * not that the browser has laid the result out, and not that the row will
+ * stay as it is. Nothing here reads layout, observes anything or schedules
+ * anything. The row already knows when it has written a decision.
  *
  * @internal Not exported from the package entry. The names and the shape of
  * {@link RowParts} are the experimental source contract, not a public API.
@@ -185,10 +217,36 @@ export interface More {
    * Changes which members are preferred in the row: one answer for each
    * member, in authored order. The row decides again from its held reports
    * before this returns, unless it is unknown or an interaction pauses it.
-   * A preference names a member of this row. One set on an action inside a
-   * group is that group's affair and is not read here.
+   * {@link More.whenDecided} continues after that decision, whenever it is
+   * made. A preference names a member of this row. One set on an action
+   * inside a group is that group's affair and is not read here.
    */
   mark(marked: readonly boolean[]): void;
+  /**
+   * Calls `then` once, when the row is decided: when the surface each
+   * member is on answers the marks, the reports and the focus the row has
+   * now. See "When the row is decided" above.
+   *
+   * - A decided row calls it before this returns. Nothing need have moved,
+   *   and nothing need have been decided since the last call.
+   * - Otherwise it is called at the end of the decision that answers,
+   *   after that decision's last write. A press that pauses the row is
+   *   waited for, even when nothing else has changed.
+   * - Either way it is called at the same boundary as a handler that a
+   *   move runs. So `then` may call {@link More.mark}, {@link More.dispose}
+   *   or another registration's `refresh()`, and may move focus.
+   * - Several are called oldest first. One that changes an input leaves
+   *   the rest waiting for the decision that answers the change, so none
+   *   is told about a placement that is no longer the row's answer.
+   *
+   * It is never called twice, never after `signal` aborts and never after
+   * disposal, and a wait that ends in any of those ways keeps nothing. An
+   * error `then` throws leaves through whatever called it: this call, or
+   * the decision, whose pass it ends as a conclusion that throws does. It
+   * is not called again, and waits behind it are called when the row next
+   * decides or is next asked.
+   */
+  whenDecided(then: () => void, signal?: AbortSignal): void;
   /**
    * Stops deciding and gives the row back as authored: every member still
    * in the panel returns to the row in authored order, a focused control
@@ -197,9 +255,17 @@ export interface More {
    * row are not touched, and a member the application removed or put
    * elsewhere is left where it is. Then every claim, observation, listener,
    * attribute and rendered signal is released. Calling it again does
-   * nothing.
+   * nothing. Whatever {@link More.whenDecided} is still waiting for is
+   * dropped without being called.
    */
   dispose(): void;
+}
+
+/** One continuation {@link More.whenDecided} has yet to make. */
+interface Wait {
+  then(): void;
+  /** Ends the wait and releases its abort listener. */
+  forget(): void;
 }
 
 /** One element the row was given, and what the row relies on about it. */
@@ -355,6 +421,17 @@ export function installMore(
   /** Counts the times this row has begun to write, so that a write
    * interrupted by a newer one can tell. */
   let writes = 0;
+  /** Counts the times the row has been asked to decide again. */
+  let asked = 0;
+  /**
+   * What the last decision that was written in full answered: every
+   * request up to `asked`, with focus on `focus`. The row is decided while
+   * both are still so.
+   */
+  let answered:
+    { readonly asked: number; readonly focus: Element | null } | undefined;
+  /** What {@link More.whenDecided} has yet to call, oldest first. */
+  const waiting = new Set<Wait>();
   /** Removes only the temporary tabindex we supplied, on blur or disposal. */
   let releaseRowFocus: (() => void) | undefined;
 
@@ -537,14 +614,65 @@ export function installMore(
     const sizes = requirements();
     // Unknown, or paused: the page stays as it is.
     if (offered === undefined || !sizes || interaction.pressed) return;
+    const answering = { asked, focus: interaction.focus };
     const behind = new Set(admit(offered, sizes, marks, retained()));
     // Application code that a write runs can make the row decide again.
     // That newer write has then answered from current state, and this one
     // must not finish over it.
     const mine = ++writes;
-    coordinator.publish(() =>
-      write(sizes, behind, () => disposed || writes !== mine),
-    );
+    const stale = () => disposed || writes !== mine;
+    // A reaction to a move can remove a member, or put focus in one that
+    // then stays. Either leaves a member where this decision did not put it.
+    const written = () =>
+      sizes.members.every(
+        (needs, index) =>
+          needs === undefined ||
+          members[index]!.parentNode === (behind.has(index) ? panel : row),
+      );
+    coordinator.publish(() => {
+      write(sizes, behind, stale);
+      if (stale() || !written()) return;
+      answered = answering;
+      proceed();
+    });
+  }
+
+  /**
+   * Whether the members are where the row's current inputs put them. A
+   * request made since the last decision that was written in full is not
+   * answered: the row was unknown or paused, or the request came during
+   * that write. Neither is focus that has moved since, which the next
+   * decision reads. A press begins without asking anything, and it pauses
+   * the row all the same; its end always asks.
+   */
+  const decided = () =>
+    !disposed &&
+    !interaction.pressed &&
+    answered?.asked === asked &&
+    answered.focus === interaction.focus;
+
+  /** Says an input may have changed, which leaves the row undecided until
+   * a decision answers it. Every invalidation is made here. */
+  function reconsider() {
+    asked++;
+    decision.invalidate();
+  }
+
+  /**
+   * Calls what is waiting, oldest first, for as long as the row stays
+   * decided. Each is application code and is forgotten before it is
+   * called. If it changes an input, the rest wait for the decision that
+   * answers the change; if that decision was made before it returned, it
+   * has already called them. Both callers make this call through the
+   * coordinator's `publish()`, so what is called may make a row decide.
+   */
+  function proceed() {
+    while (decided()) {
+      const [next] = waiting;
+      if (!next) return;
+      next.forget();
+      next.then();
+    }
   }
 
   /** Returns the row as authored. Members in the panel come back; nothing
@@ -602,7 +730,7 @@ export function installMore(
           : members.find(
               (member) => present(member) && member.contains(target),
             ),
-      decision.invalidate,
+      reconsider,
     );
     releases.push(interaction.dispose);
     releases.push(() => releaseRowFocus?.());
@@ -616,7 +744,7 @@ export function installMore(
         const size = entry.contentBoxSize[0]?.inlineSize || undefined;
         if (size === offered) return;
         offered = size;
-        decision.invalidate();
+        reconsider();
       }),
     );
     /** A box that is not rendered is reported as 0×0. That does not mean
@@ -636,7 +764,7 @@ export function installMore(
           const size = rendered(entry);
           if (size === gap) return;
           gap = size;
-          decision.invalidate();
+          reconsider();
         },
         { box: "border-box" },
       ),
@@ -649,7 +777,7 @@ export function installMore(
             const size = rendered(entry);
             if (natural.get(box) === size) return;
             natural.set(box, size);
-            decision.invalidate();
+            reconsider();
           },
           { box: "border-box" },
         ),
@@ -671,7 +799,7 @@ export function installMore(
         // visibility. Restore it, then ask for a fresh attached report.
         if (holder.parentNode !== member) {
           signal.pending = true;
-          decision.invalidate();
+          reconsider();
           return;
         }
         const pending = signal.pending;
@@ -679,7 +807,7 @@ export function installMore(
         const now = rendered(entry) !== undefined;
         if (signal.rendered === now && !pending) return;
         signal.rendered = now;
-        decision.invalidate();
+        reconsider();
       };
       let stop = coordinator.measure(box, receive, { box: "border-box" });
       const signal = {
@@ -705,7 +833,23 @@ export function installMore(
       if (next.length !== members.length)
         throw new Error("A More row needs one mark for each member");
       marks = [...next];
-      decision.invalidate();
+      reconsider();
+    },
+    whenDecided(then, signal) {
+      if (disposed || signal?.aborted) return;
+      const wait: Wait = {
+        then,
+        forget() {
+          waiting.delete(wait);
+          signal?.removeEventListener("abort", wait.forget);
+        },
+      };
+      waiting.add(wait);
+      signal?.addEventListener("abort", wait.forget);
+      // A decided row may be asked from inside a pass in which it has
+      // already concluded. `then` is called at the same boundary as when a
+      // decision calls it, so it can do the same things either way.
+      coordinator.publish(proceed);
     },
     dispose() {
       if (disposed) return;
@@ -714,6 +858,8 @@ export function installMore(
       // not made, and nothing the restoration runs can start another.
       decision.stop();
       interaction.dispose();
+      // The row will not be decided again, so nothing waits for it.
+      for (const wait of [...waiting]) wait.forget();
       try {
         coordinator.publish(restore);
       } finally {
