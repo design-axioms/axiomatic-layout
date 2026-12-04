@@ -26,14 +26,17 @@ pnpm more:build
 pnpm docs:build
 pnpm exec playwright install chromium firefox webkit
 pnpm test:consumer
+pnpm test:browser
 ```
 
 `test:consumer` packs the library, installs it in a temporary project outside
 the repository, and exercises the public exports in Chromium, Firefox and
-WebKit. CI installs the browser system dependencies as well. A passing run
-removes its temporary project; a failing run keeps it for inspection. Set
-`AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A directory supplied
-through `AXIOMATIC_CONSUMER` always remains caller-owned and is never removed.
+WebKit. `test:browser` runs the sizing study's browser tests in the same three
+engines. CI installs the browser system dependencies as well. A passing
+`test:consumer` run removes its temporary project; a failing run keeps it for
+inspection. Set `AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A
+directory supplied through `AXIOMATIC_CONSUMER` always remains caller-owned and
+is never removed.
 
 To try the standalone example against a locally packed archive of your
 checkout, run `pnpm example:kit /tmp/axiomatic-native-actions` and follow the
@@ -61,7 +64,10 @@ Original conversations in `history/`, private review records, and `.local/`
 evidence remain outside the repository. The pinned reader tarball under
 `documentation/vendor/` lets a clean checkout build without the original reader
 workspace. Missing source-view links to local history/review records are known
-build warnings; guide and playground routes must still work.
+build warnings; guide and playground routes must still work. `pnpm docs:build`
+adds the standalone sizing study at `.docs-site/studies/sizing/index.html` after
+the reader's pass. Open that file directly locally; the static host serves it
+at `/studies/sizing/`, outside the reader server's routes.
 
 Production deployment remains an explicit action using the
 [static deployment procedure](README.md#publish-the-static-site). PR checks do

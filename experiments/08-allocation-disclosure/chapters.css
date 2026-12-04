@@ -1,0 +1,170 @@
+/* The chapter links at the end of a ts-docs chapter: two cards in a Switcher.
+   Each card is a plain Stack of a label and a title. CSS resolves every
+   width. Script changes only the titles and, through the coordinator, whether
+   the Switcher is one row or one column.
+
+   Each Switcher comes with a starting row: the same members under the same
+   rules, laid out at the row's starting size. The Switcher's fit is measured
+   from it, so the fit never depends on how the live cards are stretched. */
+
+.chapters,
+.chapters-start {
+  display: flex;
+  gap: var(--row-gap);
+  min-inline-size: 0;
+  position: relative;
+}
+/* One column until the coordinator says a row fits. Every card takes the
+   full width. */
+.chapters {
+  flex-direction: column;
+}
+
+/* Card padding is in characters. The painted edge takes no extra space;
+   CSS can still assign fractional character widths as cards grow. */
+.chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+  padding: 0.6rem var(--card-padding);
+  position: relative;
+}
+/* The label's size is part of every card's start, so it is stated with the
+   composition. The page's paint is in study.css. */
+.chapter-label {
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.chapter[rel="next"],
+.chapter[data-rel="next"] {
+  text-align: end;
+}
+
+/* ---- Content: what a title contributes ----
+
+   This page's title contract. A title contributes no more than
+   --title-start to its card's starting size, and wraps beyond that. The
+   percentage minimum counts as zero while the starting size is worked out,
+   then stretches the title to the width its card receives. A long word
+   breaks, so no title widens the page.
+
+   Every row without a growth stop uses this one recipe, whether its cards
+   match widths or keep their own. A card's start is its max-content size. */
+.chapter-title {
+  display: block;
+  overflow-wrap: anywhere;
+  max-inline-size: var(--title-start);
+  min-inline-size: 100%;
+}
+
+/* ---- The parent: how the cards relate ----
+
+   Four rows hold the same cards. The page compares one relationship at a
+   time: matching card widths, stopping card growth, or bounding the text
+   inside equal cards.
+
+   A parent's rule is one statement. The live row shares the width it is
+   offered by that rule, and the starting row is the same rule before any
+   growth: the row at its max-content size. */
+.chapters-start {
+  inline-size: max-content;
+}
+
+/* Own widths: a flex row. Each card starts at its own size, so a row needs
+   both starts plus the gap, and the cards take equal shares of the row's
+   extra width. Equal shares are what this rule does, not a selected sharing
+   rule. It belongs to a row. In a column it is absent, and each card takes
+   the column's width. */
+.chapters[data-widths="own"][data-axiomatic-arrangement="row"],
+.chapters-start[data-widths="own"] {
+  flex-direction: row;
+
+  > .chapter {
+    flex: 1 0 auto;
+  }
+}
+
+/* Equal widths: the row is two equal tracks, which fill it. The browser
+   sizes the starting row as twice the larger card's start plus the gap. */
+.chapters[data-widths="equal"][data-axiomatic-arrangement="row"],
+.chapters-start[data-widths="equal"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---- Content: a bound on the live title box ----
+
+   This comparison bounds the title box inside an equally allocated card.
+   Its 30ch ceiling is an illustrative value above the existing 24ch title
+   start. It therefore leaves that starting contribution intact. Keep the
+   starting row's original recipe; the live title uses the available interior
+   up to this bound, in a row OR a column. This is not a ceiling on the Stack. */
+.chapters[data-text="bounded"] .chapter-title {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: var(--text-limit);
+  align-self: flex-start;
+}
+.chapters[data-text="bounded"] .chapter[rel="next"] .chapter-title {
+  align-self: flex-end;
+}
+
+/* The caption's zero-height extent follows the actual title box. */
+.chapters .chapter-title {
+  position: relative;
+}
+
+/* ---- Candidate: growth that stops at one line ----
+
+   A card on its own width grows no wider than its one-line contents plus
+   padding; the row keeps the rest. Equal widths have no such rule: a short
+   card's one-line width can be narrower than the equal tracks' start, and
+   which gives way is undecided.
+
+   A stop needs two sizes from one title: its start and its one-line width.
+   The shared recipe above spends the title's max-content size on the start,
+   so its one-line width is no longer available. This row therefore states a
+   card's start a second way. The title is left uncapped, so the card's
+   max-content size is its one-line width, where growth stops. A hidden twin
+   of the title, no wider than --title-start, gives the card its min-content
+   size, where it starts. The twin belongs to the stop: only this row's
+   cards carry one, in the live row and in its starting row.
+
+   The whole recipe applies to both. At its starting size no card has grown,
+   so the stop has nothing to act on and never changes what a row needs. The
+   two recipes must state the same start for the same title: Limiting growth
+   compares this row with the own-width row above on that footing. */
+.floor {
+  display: none;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  user-select: none;
+}
+.twin {
+  display: block;
+  inline-size: max-content;
+  max-inline-size: var(--title-start);
+}
+.chapters[data-widths="own"][data-growth="one-line"][data-axiomatic-arrangement="row"],
+.chapters-start[data-widths="own"][data-growth="one-line"] {
+  /* A specified intrinsic width with an automatic basis. Using the basis
+     alone clamps a card at its starting size in WebKit. */
+  > .chapter {
+    inline-size: min-content;
+    min-inline-size: min-content;
+    max-inline-size: max-content;
+  }
+  .chapter-title {
+    max-inline-size: none;
+    min-inline-size: 0;
+  }
+  .floor {
+    display: block;
+  }
+}
+/* Its starting row is therefore the row at its min-content size. */
+.chapters-start[data-growth="one-line"] {
+  inline-size: min-content;
+}

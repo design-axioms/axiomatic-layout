@@ -1,0 +1,96 @@
+/* The investigation's actions in a Shelf: one row that scrolls when its
+   members cannot fit. Every action keeps its natural width.
+
+   One member may be a collapsible group. It is in the row whole, or behind
+   its trigger whole. The group's own element is the panel: while it carries
+   the `popover` attribute it is a native popover, and without it an ordinary
+   part of the row. Script sets or removes that one attribute
+   (collapsible-group.ts). CSS does everything else, and no control is
+   copied or moved. */
+
+.actions,
+.actions-start {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--row-gap);
+  min-inline-size: 0;
+  position: relative;
+}
+.actions {
+  overflow-x: auto;
+  /* Keep the native horizontal scrollbar below the controls. In particular,
+     a scrollbar appearing during a press must not cover its release target. */
+  padding-block-end: 1rem;
+}
+.actions-start {
+  inline-size: max-content;
+}
+
+/* A link, a button, or a passive copy of one: the same box for all three.
+   Its padding is in characters and its edge is painted, not a border, so
+   its width is a whole number of characters. */
+.control {
+  flex: none;
+  display: block;
+  margin: 0;
+  padding: var(--control-padding-block) var(--control-padding);
+  border: 0;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.action-group {
+  display: flex;
+  flex: none;
+  position: relative;
+}
+/* In the row, the group lays its members out as the row does. */
+.members:not([popover]) {
+  display: flex;
+  align-items: center;
+  gap: var(--row-gap);
+}
+
+/* In a live row, the trigger exists only while the group is a popover. */
+.actions .action-group:not(:has(> .members[popover])) > .trigger {
+  display: none;
+}
+/* The trigger's label and its caret are flex items, so white space in the
+   markup adds nothing to its width. The caret is one character wide. */
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  anchor-name: --collapsible-trigger;
+}
+.trigger::after {
+  content: "";
+  inline-size: 1ch;
+  block-size: 0.45em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* Native anchor alignment keeps the panel by its trigger inside viewport
+   insets, even when the trigger is partly clipped by the scrolling row.
+   The browser can flip it above the trigger when there is no room below. */
+.members[popover] {
+  inset: auto;
+  margin: 0.3rem 0;
+  position-anchor: --collapsible-trigger;
+  inset-block-start: anchor(bottom);
+  inset-inline: 1rem;
+  justify-self: anchor-center;
+  inline-size: max-content;
+  max-inline-size: calc(100dvi - 2rem);
+  max-block-size: calc(100dvb - 2rem);
+  position-try-fallbacks: flip-block;
+  overflow: auto;
+}
+.members[popover]:popover-open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+}
