@@ -1,5 +1,19 @@
 # Changelog
 
+## Release (2026-12-04)
+
+* @design-axioms/layout 0.1.0-alpha.2 (patch)
+
+#### :memo: Documentation
+* [#11](https://github.com/design-axioms/axiomatic-layout/pull/11) Add sizing model and interactive chapter-card comparison ([@wycats](https://github.com/wycats))
+
+#### :house: Internal
+* `@design-axioms/layout`
+  * [#17](https://github.com/design-axioms/axiomatic-layout/pull/17) Add internal whenDecided handoff for More placement ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-02)
 
 * @design-axioms/layout 0.1.0-alpha.1 (minor)
