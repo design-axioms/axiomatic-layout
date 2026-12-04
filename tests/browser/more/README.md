@@ -25,6 +25,14 @@ observation cleanup. It also replaces all children of empty and hidden groups,
 checking focus and intermediate movement as the internal signal is repaired.
 These checks assess focus, not screen-reader output.
 
+It also covers `whenDecided`: a row with nothing reported and its first
+decision, a decided row and a decision that moves nothing, a held press with
+and without a new mark, an aborted wait, a disposed row, and continuations that mark,
+refresh or move focus inside the browser's own delivery. The press there is made from `PointerEvent`s the page dispatches, so it shows
+what the row does with a press and not how a browser turns one into a click.
+Real pointer and keyboard activation is exercised separately in the external
+qualification checks.
+
 The independent external qualification also covers keyboard and pointer input,
 Space-release activation and detachment, all four fixed Shelf/Stack nestings,
 hidden and empty groups, exact ownership conflicts and installation rollback.

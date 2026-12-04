@@ -1,6 +1,6 @@
 # The current CSS-first runtime
 
-Updated 1 December 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The Layout package now owns everything its public entries need: the authored adapter, the group stylesheet, the coordinator and the ownership ledger. An optional [More behavior](#more-an-optional-behavior-beside-the-primitives) sits beside them as an internal module. The public registration and CSS entries keep their names and signature, and [the guide consumes the package's sources](#what-the-package-owns). The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
+Updated 3 December 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The Layout package now owns everything its public entries need: the authored adapter, the group stylesheet, the coordinator and the ownership ledger. An optional [More behavior](#more-an-optional-behavior-beside-the-primitives) sits beside them as an internal module. The public registration and CSS entries keep their names and signature, and [the guide consumes the package's sources](#what-the-package-owns). The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
 
 ## What an author describes
 
@@ -83,7 +83,9 @@ native call can run application code makes that call through the coordinator's
 the pass is suspended around the call and restored after it, even after an
 exception. Conversely, a native Switcher reaction can run another internal
 decision in a fresh pass, without consuming its pending place in the suspended
-pass. `publish()` is for a native call and what it runs. It queues nothing,
+pass. `publish()` is for a native call and what it runs, and for a decision's
+direct call into application code, as [More continues a caller](#when-the-row-is-decided)
+once its row is decided. It queues nothing,
 defers nothing and isolates no error, and a decision that used it to invalidate
 itself without the application asking would be unbounded.
 The core arrangements continue to preserve authored parentage, identity and
@@ -138,6 +140,29 @@ Moving an element, `focus()` and `hidePopover()` can run application handlers sy
 If an application reaction focuses a member still in the panel while other members return, that member and the panel remain in place. Disclosure reflects the rendered members actually left in the panel. A member removed or transferred by an earlier reaction is not brought back by a later move in the same decision.
 
 This publication boundary does not change native observer depth scheduling. Removing a still-observed element synchronously inside an observer-triggered application callback can produce one `ResizeObserver loop completed with undelivered notifications` report, followed by delivery in the next frame. An observer-only control reproduces this in Chromium, Firefox and WebKit without Axiomatic. Structural mutation during observer delivery already lies outside the authored adapter's qualification; More does not introduce a general member detach/reobserve lifecycle or a timer-based layout loop to conceal that boundary. Reobserving a repaired internal signal supplies its missing attached report; it does not suppress member-removal warnings. The normal layout, focus, mark, refresh and disposal cases are checked separately from this structural-removal diagnostic.
+
+### When the row is decided
+
+An application sometimes has something to do after the row has answered a change it made—for example, when someone chooses an item behind More, the application prefers that item in the row, and focus should follow it if it was admitted. The application cannot do that by waiting a task. It would be guessing that More's press-end task runs before its own, and the guess says nothing when More is still paused or has no sizes.
+
+The row is **decided** while the surface each member is on is its answer to everything it holds now: its marks, its reports and where focus is. That begins when a decision has been written in full and ends when an input next changes. Four things follow.
+
+- **A decision that moves nothing decides the row.** A chosen tab that cannot fit stays behind More, and that is the answer. So this is not a report that a member moved, and no observation of the DOM could stand in for it.
+- **A row that was asked and has not answered is not decided.** That is a row that is unknown, a row whose decision is due later in the delivery it joined, and a row whose focus has moved since its last decision. A decision that a newer one interrupted, or that application code kept from being written in full, answers nothing.
+- **A row that a press pauses is not decided, whether or not anything was asked of it.** The pause lets the browser's own activation finish on a page nothing has disturbed, and a continuation is application code that usually moves focus. The row decides when the press completes, and that decision is the answer.
+- **It describes this row's decision only.** It does not say the browser has laid the result out, and it does not say the row will stay as it is.
+
+`whenDecided(then, signal)` calls `then` once from that state. A decided row calls it before returning. Otherwise it is called at the end of the decision that answers, after that decision's last write. Both calls are made through `publish()`, so `then` may call `mark()`, `dispose()` or another registration's `refresh()`, and may move focus, whichever way it was reached: a decided row can be asked from inside a pass in which it has already concluded. The application states what it wants first, by marking or by moving focus, and then asks; there is no order of subscription and update to get right.
+
+Several waits are called oldest first, each forgotten before it is called. One that changes an input leaves the rest for the decision that answers the change, so none is told about a placement that is no longer the row's answer. A wait is never called twice, after its signal aborts or after disposal, and it then keeps nothing: no entry and no abort listener.
+
+This adds no observer, no timer, no layout read and no pass. The row already knows when it has written a decision: the state is two values, how many times it has been asked and where focus was when it last answered, read beside the press the interaction module already tracks. The press-end task in the interaction module is unchanged. It bounds the browser's own activation, which is a different thing from an application placing itself after that task.
+
+The platform has no event for this. A `MutationObserver` sees a move and not a decision that moved nothing. `ResizeObserver` reports no change when a fixed-size member changes parent, by design. A popover's `toggle` reports the panel, not admission. A timer, an animation frame or `scheduler.postTask` chooses when code runs and says nothing about what the row has done.
+
+An error a continuation throws leaves through whatever called it: the `whenDecided` call, or the decision, whose pass it ends as a conclusion that throws does. It is not called again. Waits behind it are called when the row next decides or is next asked.
+
+Two limits are known. A change the row is never told about leaves a wait in place until some later decision, or until its signal aborts: focus that is lost by removing the focused element, in a browser that sends no `focusout` for removal, a Space press whose button is removed, which is cleared without an event; and a member that a reaction moves out of the row part-way through a decision without changing its size. And a continuation is application code inside a decision, so one that asks again each time it is called is the application's own loop.
 
 ### Focus continuation and its tradeoff
 

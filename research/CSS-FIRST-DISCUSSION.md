@@ -265,3 +265,27 @@ Fable implemented the automation and its local qualification. Codex owns
 publication, npm and GitHub settings, acceptance and PR integration; Neon
 reviewed the design read-only. A trusted publication and the release pull
 request's required check are not validated until the first release runs.
+
+## More placement handoff — authorized 3 December 2026
+
+Yehuda asked Fable, Neon and Codex to replace a consumer's reliance on More's
+press-end task ordering with a reliable completion handoff from More. Preserve
+existing grouping, admission, selection and focus-protection behavior, keep
+selection policy in the consumer, and use the supported platform through
+Baseline Newly Available in 2026 with CSS-owned geometry and the shared
+coordinator.
+
+A completed placement decision is distinct from a DOM movement: a preferred
+member that cannot fit beside More remains behind it, and that decision is
+complete rather than waiting for a later resize. Unknown inputs and a held
+press are pending decisions. Application intent and disposal supersede a
+pending continuation. These distinctions guide the internal mechanism; no
+public API or new selection policy is established here.
+
+Fable implemented the internal one-shot `whenDecided(then, signal?)` handoff
+and Neon reviewed the contract and concrete implementation. Both immediate and
+deferred continuations run at the coordinator's existing `publish()` boundary,
+with no new observer, timer, geometry read, layout pass or executable
+coordinator change. More remains internal with no public export; picker
+accessibility, prose sizing, growth and unresolved nested sizing remain
+separate.

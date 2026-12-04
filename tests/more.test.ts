@@ -1831,3 +1831,548 @@ test("a Switcher's arrangement reaction can mark a row that already concluded in
   more.dispose();
   switcher.composition.dispose();
 });
+
+// ---- When the row is decided ---------------------------------------------------------
+
+/** A press that leaves the row asked and unanswered until it is released. */
+function heldPress(row: ReturnType<typeof investigation>, pointerId = 1) {
+  row.document.dispatch(row.follow, "pointerdown", { pointerId });
+  return () => row.document.dispatch(row.outside, "pointerup", { pointerId });
+}
+/** A signal whose listeners a test can count. */
+function countedSignal() {
+  const listeners = new Set<() => void>();
+  const signal = {
+    aborted: false,
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
+  };
+  return {
+    signal: signal as unknown as AbortSignal,
+    listeners,
+    abort() {
+      signal.aborted = true;
+      for (const listener of [...listeners]) listener();
+    },
+  };
+}
+
+test("an unknown row is not decided; its first decision continues once, though it moves nothing", () => {
+  const row = investigation();
+  const { observer, members, open, runs, alert, follow } = row;
+  const more = row.install(onlyOpen);
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 0, "nothing has reported");
+  const reports = members.map((member, index) => [member, sizes[index]!, 20]);
+  observer.deliver(...(reports as [FakeElement, number, number][]));
+  assert.equal(continued, 0, "the row's own boxes have not reported");
+
+  row.report(85, sizes);
+  assert.equal(continued, 1);
+  assert.deepEqual(moves(open, runs, alert, follow), [0, 0, 0, 0]);
+  // Once: a later decision is not the one that was waited for.
+  row.offer(60);
+  assert.equal(continued, 1);
+  more.dispose();
+});
+
+test("a decided row continues before whenDecided returns, with nothing decided in between", () => {
+  const row = investigation();
+  const { open, runs, alert, follow } = row;
+  const more = row.install(onlyOpen);
+  row.report(60, sizes);
+  const before = moves(open, runs, alert, follow);
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 1);
+  // A mark that changes no member's surface is answered all the same.
+  more.mark([true, true, false, false]);
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 2);
+  assert.deepEqual(moves(open, runs, alert, follow), before);
+  more.dispose();
+});
+
+test("a press holds the answer: nothing continues until it completes, and then once", async () => {
+  const row = investigation();
+  const { follow, document } = row;
+  const more = row.install(onlyOpen);
+  row.report(62, sizes);
+  const release = heldPress(row);
+  more.mark(openAndFollow);
+  const seen: (string | null)[][] = [];
+  more.whenDecided(() => seen.push(row.inRow()));
+  assert.deepEqual(seen, [], "the row is paused");
+  release();
+  assert.deepEqual(seen, [], "the browser's own click is still to come");
+  await settle();
+  assert.deepEqual(seen, [["open", "follow"]]);
+  row.offer(85);
+  assert.equal(seen.length, 1);
+
+  // Space held on a button is the same pause.
+  follow.focus();
+  await settle();
+  document.dispatch(follow, "keydown", { key: " " });
+  more.mark(onlyOpen);
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  document.dispatch(follow, "keyup", { key: " " });
+  assert.equal(continued, 0);
+  await settle();
+  assert.equal(continued, 1);
+  more.dispose();
+});
+
+test("a press that begins on a decided row pauses it, though nothing has been asked since", async () => {
+  const row = investigation();
+  const more = row.install(onlyOpen);
+  row.report(62, sizes);
+  const release = heldPress(row);
+  let continued = 0;
+  // No mark and no report: only the press stands between the row and an
+  // answer, and a continuation must not run inside the browser's activation.
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 0);
+  release();
+  assert.equal(continued, 0);
+  await settle();
+  assert.equal(continued, 1);
+  more.dispose();
+});
+
+test("a press that completes with nothing to move still continues", async () => {
+  const row = investigation();
+  const { open, runs, alert, follow } = row;
+  const more = row.install(onlyOpen);
+  row.report(85, sizes);
+  const release = heldPress(row);
+  // Every member fits whichever is preferred.
+  more.mark(openAndFollow);
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  release();
+  await settle();
+  assert.equal(continued, 1);
+  assert.deepEqual(moves(open, runs, alert, follow), [0, 0, 0, 0]);
+  more.dispose();
+});
+
+test("focus that has moved is not answered until the decision that follows it", async () => {
+  const row = investigation();
+  const { follow } = row;
+  const more = row.install(onlyOpen);
+  row.report(86, sizes);
+  follow.focus();
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 0, "the row has not read the new focus");
+  await settle();
+  assert.equal(continued, 1);
+  more.dispose();
+});
+
+test("continuations run oldest first, and one that marks the row leaves the next to the newer decision", async () => {
+  const row = investigation();
+  const { document } = row;
+  const more = row.install(onlyOpen);
+  row.report(62, sizes);
+  const release = heldPress(row);
+  more.mark(onlyOpen);
+  const seen: [string, (string | null)[]][] = [];
+  more.whenDecided(() => {
+    seen.push(["first", row.inRow()]);
+    more.mark(openAndFollow);
+  });
+  more.whenDecided(() => seen.push(["second", row.inRow()]));
+  release();
+  await settle();
+  assert.deepEqual(seen, [
+    ["first", ["open", "runs"]],
+    ["second", ["open", "follow"]],
+  ]);
+  assert.deepEqual(document.errors, []);
+  more.dispose();
+});
+
+test("a continuation that moves focus leaves the next waiting for the decision that reads it", async () => {
+  const row = investigation();
+  const { open, document } = row;
+  const more = row.install(onlyOpen);
+  const seen: (string | null)[] = [];
+  more.whenDecided(() => open.focus());
+  more.whenDecided(() =>
+    seen.push(document.activeElement?.getAttribute("data-name") ?? null),
+  );
+  row.report(60, sizes);
+  assert.deepEqual(seen, [], "the decision that was written did not read it");
+  await settle();
+  assert.deepEqual(seen, ["open"]);
+  more.dispose();
+});
+
+test("an interrupted decision continues nothing: the newer one does, once", async () => {
+  const row = investigation();
+  const { follow, document } = row;
+  const more = row.install(onlyOpen);
+  row.report(86, sizes);
+  let reacted = 0;
+  follow.connected = () => {
+    if (reacted++ === 0) more.mark(openAndFollow);
+  };
+  const release = heldPress(row);
+  row.offer(62);
+  const seen: (string | null)[][] = [];
+  more.whenDecided(() => seen.push(row.inRow()));
+  release();
+  await settle();
+  assert.deepEqual(seen, [["open", "follow"]]);
+  assert.deepEqual(document.errors, []);
+  follow.connected = undefined;
+  more.dispose();
+});
+
+test("marks that arrive during a write and are then paused keep that write from continuing", async () => {
+  const row = investigation();
+  const { open, follow, outside, document } = row;
+  const more = row.install(onlyOpen);
+  row.report(86, sizes);
+  let reacted = 0;
+  follow.connected = () => {
+    if (reacted++ !== 0) return;
+    document.dispatch(open, "pointerdown", { pointerId: 2 });
+    more.mark(openAndFollow);
+  };
+  const release = heldPress(row);
+  row.offer(62);
+  const seen: (string | null)[][] = [];
+  more.whenDecided(() => seen.push(row.inRow()));
+  release();
+  await settle();
+  // The write finished by the marks it began with. They are not the row's
+  // marks any more, so it is not an answer.
+  assert.deepEqual(row.inRow(), ["open", "runs"]);
+  assert.deepEqual(seen, []);
+  document.dispatch(outside, "pointerup", { pointerId: 2 });
+  await settle();
+  assert.deepEqual(seen, [["open", "follow"]]);
+  follow.connected = undefined;
+  more.dispose();
+});
+
+test("a decision that a reaction kept from being written in full is not an answer", async () => {
+  const row = investigation();
+  const { alert, follow, observer } = row;
+  const more = row.install(onlyOpen);
+  row.report(60, sizes);
+  follow.connected = () => alert.remove();
+  const release = heldPress(row);
+  row.offer(100);
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  release();
+  await settle();
+  assert.equal(alert.parentNode, null);
+  assert.equal(continued, 0, "Alert is not where that decision put it");
+  // The browser reports the removed box, and the row decides without it.
+  observer.deliver([alert, 0, 0]);
+  assert.equal(continued, 1);
+  follow.connected = undefined;
+  more.dispose();
+});
+
+test("a continuation can mark the row and refresh a composition that concluded in the same delivery", () => {
+  const row = investigation();
+  const { observer, document } = row;
+  const switcher = authoredSwitcher(row);
+  const more = row.install(onlyOpen);
+  observer.deliver(
+    [switcher.slot, 100, 0],
+    [switcher.ruler, 10, 1],
+    [switcher.first, 60, 20],
+    [switcher.second, 60, 20],
+  );
+  let seen: string | null = null;
+  more.whenDecided(() => {
+    more.mark(openAndFollow);
+    switcher.second.remove();
+    switcher.composition.refresh();
+    seen = switcher.group.getAttribute(arrangementAttribute);
+  });
+
+  // One delivery: the Switcher concludes, and then the row for the first time.
+  observer.deliver(
+    [switcher.slot, 110, 0],
+    [row.slot, 62, 0],
+    [row.gapMeasure, 2, 1],
+    [row.trigger, 8, 20],
+    ...row.members.map((member, index) => [member, sizes[index]!, 20] as const),
+  );
+  assert.equal(seen, "row", "the refresh finished before it returned");
+  assert.deepEqual(row.inRow(), ["open", "follow"]);
+  assert.deepEqual(document.errors, []);
+  more.dispose();
+  switcher.composition.dispose();
+});
+
+test("a wait that is aborted, or whose row is disposed, is never continued and keeps nothing", () => {
+  const row = investigation();
+  const more = row.install(onlyOpen);
+  let continued = 0;
+  const aborted = countedSignal(),
+    answered = countedSignal(),
+    disposed = countedSignal();
+  more.whenDecided(() => continued++, aborted.signal);
+  more.whenDecided(() => continued++, answered.signal);
+  assert.deepEqual([aborted.listeners.size, answered.listeners.size], [1, 1]);
+  aborted.abort();
+  assert.equal(aborted.listeners.size, 0);
+  row.report(60, sizes);
+  assert.equal(continued, 1, "only the wait that was not aborted");
+  assert.equal(answered.listeners.size, 0, "a continued wait keeps nothing");
+  // A signal that has already aborted asks for nothing, even of a decided row.
+  more.whenDecided(() => continued++, aborted.signal);
+  assert.deepEqual([continued, aborted.listeners.size], [1, 0]);
+
+  const release = heldPress(row);
+  more.mark(openAndFollow);
+  more.whenDecided(() => continued++, disposed.signal);
+  more.dispose();
+  release();
+  assert.deepEqual([continued, disposed.listeners.size], [1, 0]);
+  more.whenDecided(() => continued++);
+  assert.equal(continued, 1, "a disposed row is never decided");
+  assert.deepEqual(footprint(row), nothing);
+});
+
+test("a continuation can dispose the row, and nothing after it is continued", async () => {
+  const row = investigation();
+  const { document } = row;
+  const more = row.install(onlyOpen);
+  let later = 0;
+  more.whenDecided(() => more.dispose());
+  more.whenDecided(() => later++);
+  row.report(60, sizes);
+  await settle();
+  assert.equal(later, 0);
+  assert.deepEqual(row.inRow(), ["open", "runs", "alert", "follow"]);
+  assert.deepEqual(document.errors, []);
+  assert.deepEqual(footprint(row), nothing);
+});
+
+test("a decided row asked from inside a delivery it has concluded in continues at the publication boundary", () => {
+  const row = investigation();
+  const { coordinator, observer, outside, document } = row;
+  const more = row.install(onlyOpen);
+  row.report(60, sizes);
+  // Another decision, later in the same delivery, asks the row and marks it.
+  let continued = 0;
+  const later = coordinator.decide(() =>
+    more.whenDecided(() => {
+      continued++;
+      more.mark(openAndFollow);
+    }),
+  );
+  const stop = coordinator.measure(outside as unknown as Element, () =>
+    later.invalidate(),
+  );
+
+  // The row concludes first. Without the boundary the mark would meet the
+  // already-concluded guard.
+  observer.deliver([row.slot, 62, 0], [outside, 1, 1]);
+  assert.equal(continued, 1);
+  assert.deepEqual(row.inRow(), ["open", "follow"]);
+  assert.deepEqual(document.errors, []);
+  stop();
+  later.stop();
+  more.dispose();
+});
+
+test("a continuation that throws is the caller's error, is not repeated, and leaves the row deciding", () => {
+  const row = investigation();
+  const more = row.install(onlyOpen);
+  const failure = new Error("the application's own");
+  let thrown = 0,
+    behind = 0;
+  const fail = () => {
+    thrown++;
+    throw failure;
+  };
+  // Asked of an unknown row, it leaves through the delivery that decides.
+  more.whenDecided(fail);
+  more.whenDecided(() => behind++);
+  assert.throws(() => row.report(62, sizes), failure);
+  assert.deepEqual([thrown, behind], [1, 0]);
+  // The decision itself was written, and the row goes on deciding. What
+  // waited behind the error is continued then, and the error is not.
+  assert.deepEqual(row.inRow(), ["open", "runs"]);
+  row.offer(85);
+  assert.deepEqual(row.inRow(), ["open", "runs", "alert", "follow"]);
+  assert.deepEqual([thrown, behind], [1, 1]);
+
+  // Asked of a decided row, it leaves through the call that asked.
+  assert.throws(() => more.whenDecided(fail), failure);
+  assert.equal(thrown, 2);
+  more.mark(openAndFollow);
+  assert.equal(thrown, 2);
+  more.dispose();
+  assert.deepEqual(footprint(row), nothing);
+});
+
+test("a group waiting on a repaired rendered signal is not decided until the attached report arrives", () => {
+  const context = page();
+  const open = context.named("a", "open"),
+    tools = context.named("div", "tools"),
+    save = context.named("button", "save"),
+    alert = context.named("a", "alert");
+  tools.append(save);
+  const row = context.row(open, tools, alert);
+  const more = row.install([true, false, false]);
+  row.report(62, [28, 13, 17]);
+  const { holder, box } = signalOf(tools)!;
+
+  // Emptying the group removes its signal; the detached zero report leaves the
+  // row waiting for a fresh attached report before deciding again.
+  for (const child of [...tools.children]) child.remove();
+  context.observer.deliver([tools, 0, 0], [box, 0, 0]);
+  assert.equal(holder.parentNode, tools);
+
+  let continued = 0;
+  more.whenDecided(() => continued++);
+  assert.equal(
+    continued,
+    0,
+    "waiting for the repaired signal's attached report",
+  );
+  more.mark([true, false, true]);
+  assert.equal(continued, 0, "marks cannot answer while the signal is pending");
+
+  context.observer.deliver([box, 0, 1]);
+  assert.equal(continued, 1);
+  more.dispose();
+  assert.equal(holder.parentNode, null);
+});
+
+test("trailing attribute and popover-close reactions supersede a write, and a wait can abort another", async () => {
+  // Trailing attribute write: removing disclosingAttribute re-enters with a
+  // narrower width that keeps disclosure open, so the interrupted write must
+  // stop before hidePopover() and must not clobber answered.
+  const attrRow = investigation();
+  const moreAttr = attrRow.install(onlyOpen);
+  attrRow.report(60, sizes);
+  attrRow.trigger.focus();
+  attrRow.panel.showPopover();
+  attrRow.outside.focus();
+  await settle();
+  let attrReacted = 0;
+  attrRow.element.attributeChanged = (name) => {
+    if (name === disclosingAttribute && attrReacted === 0) {
+      attrReacted++;
+      attrRow.offer(62);
+    }
+  };
+  const releaseAttr = heldPress(attrRow);
+  attrRow.offer(100);
+  const attrSeen: (string | null)[][] = [];
+  moreAttr.whenDecided(() => attrSeen.push(attrRow.inRow()));
+  releaseAttr();
+  await settle();
+  assert.equal(attrReacted, 1);
+  assert.deepEqual(attrSeen, [["open", "runs"]]);
+  assert.equal(
+    attrRow.panel.matches(":popover-open"),
+    true,
+    "the interrupted write stopped before hidePopover()",
+  );
+  let attrNow = 0;
+  moreAttr.whenDecided(() => attrNow++);
+  assert.equal(attrNow, 1, "outer conclude() did not clobber answered");
+  assert.deepEqual(attrRow.document.errors, []);
+  attrRow.element.attributeChanged = undefined;
+  moreAttr.dispose();
+
+  // Trailing popover close: beforetoggle on hidePopover() re-enters with mark().
+  // Run synchronously (no settle yet) so any clobbered answered is caught
+  // before hidePopover()'s toggle microtask runs another decision.
+  const popRow = investigation();
+  const morePop = popRow.install(onlyOpen);
+  popRow.report(60, sizes);
+  popRow.trigger.focus();
+  popRow.panel.showPopover();
+  popRow.outside.focus();
+  await settle();
+  let popReacted = 0;
+  const popSeen: (string | null)[][] = [];
+  popRow.panel.addEventListener("beforetoggle", () => {
+    if (popReacted === 0) {
+      popReacted++;
+      morePop.whenDecided(() => popSeen.push(popRow.inRow()));
+      morePop.mark(openAndFollow);
+    }
+  });
+  popRow.offer(100);
+  assert.equal(popReacted, 1);
+  assert.deepEqual(popSeen, [["open", "runs", "alert", "follow"]]);
+  assert.equal(popRow.panel.matches(":popover-open"), false);
+  let popNow = 0;
+  morePop.whenDecided(() => popNow++);
+  assert.equal(popNow, 1, "outer conclude() did not clobber answered");
+  assert.deepEqual(popRow.document.errors, []);
+  popRow.offer(62);
+  assert.deepEqual(popRow.inRow(), ["open", "follow"]);
+  morePop.dispose();
+
+  // Cross-wait abort inside proceed(): an earlier wait cancels a later one.
+  const abortRow = investigation();
+  const moreAbort = abortRow.install(onlyOpen);
+  const second = countedSignal();
+  let firstCalled = 0,
+    secondCalled = 0;
+  moreAbort.whenDecided(() => {
+    firstCalled++;
+    second.abort();
+  });
+  moreAbort.whenDecided(() => secondCalled++, second.signal);
+  abortRow.report(60, sizes);
+  assert.deepEqual(
+    [firstCalled, secondCalled, second.listeners.size],
+    [1, 0, 0],
+  );
+  moreAbort.dispose();
+});
+
+test("when disappearing More hands focus to a returning control, whenDecided waits for the focus confirmation pass", async () => {
+  const row = investigation();
+  const { trigger, alert, document } = row;
+  const more = row.install(onlyOpen);
+  row.report(60, sizes);
+
+  // Settle focus on More first so zero setup microtasks remain queued.
+  trigger.focus();
+  await settle();
+
+  // Queue the wait as Alert returns to the row, right before
+  // continueFromTrigger() hands focus from More to Alert inside write().
+  const seen: (string | null)[] = [];
+  alert.connected = () => {
+    alert.connected = undefined;
+    more.whenDecided(() =>
+      seen.push(document.activeElement?.getAttribute("data-name") ?? null),
+    );
+  };
+
+  // Widening to 100 returns Alert and Follow and hands focus from More to Alert
+  // inside write(). Because focus moved during that write, answered.focus still
+  // names More until continueFromTrigger()'s own focus microtask confirms it.
+  row.offer(100);
+  assert.equal(document.activeElement, alert);
+  assert.deepEqual(seen, [], "deferred until focus confirmation runs");
+
+  await settle();
+  assert.deepEqual(seen, ["alert"]);
+  assert.deepEqual(document.errors, []);
+  more.dispose();
+});
