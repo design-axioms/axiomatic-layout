@@ -5,12 +5,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # A release is validated by exactly these checks.
+  workflow_call:
 
 permissions:
   contents: read
 
+# When another workflow calls this one, `github.workflow` is the caller's
+# name, so its checks neither cancel a push's nor are cancelled by them.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,4 +38,5 @@ jobs:
       - run: pnpm more:build
       - run: pnpm docs:build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm test:consumer
       - run: pnpm test:browser

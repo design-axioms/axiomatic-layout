@@ -1,0 +1,29 @@
+/* The fixture application's own styles, linked in the document and again in
+   the shadow root. */
+body {
+  margin: 0;
+  padding: 16px;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+}
+/* Each host decides its composition's available width. */
+.host {
+  inline-size: 720px;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+/* The outermost Switcher may carry padding and a border. */
+#nested {
+  padding: 8px 12px;
+  border: 1px solid;
+}
+[data-axiomatic-atom] {
+  padding: 4px 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}

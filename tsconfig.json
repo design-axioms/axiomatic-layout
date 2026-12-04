@@ -23,5 +23,6 @@
     "experiments/04-bring-your-own-content/**/*.ts",
     "experiments/08-allocation-disclosure/**/*.ts",
     "playwright.config.ts"
-  ]
+  ],
+  "exclude": ["tests/consumer/fixture"]
 }

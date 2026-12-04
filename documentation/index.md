@@ -8,4 +8,6 @@ This is the working guide for a library in development. Its examples execute a s
 
 [Start with the primitives](onboarding/index.md), then [compose them through a change of width](onboarding/changing-space.md). The [investigation study](onboarding/investigation.md) puts those ideas beside a real interface problem.
 
+To integrate the experimental `@design-axioms/layout` alpha package (published on npm under the `alpha` tag) with your own single-line native links and buttons, follow [Use native actions in your app](onboarding/native-actions.md).
+
 [Open the playground](/_media/documentation/playground/index.html) to compose your own. Keep named drafts in your browser, compare the same composition in a wide card and a narrow rail, and share a fixed snapshot of what you made. The guide and playground use the same primitives.

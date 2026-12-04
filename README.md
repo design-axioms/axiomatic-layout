@@ -6,6 +6,8 @@ Visit the [live Axiomatic guide](https://axiomatic-layout.vercel.app) and [playg
 
 Start locally with the [core concepts guide](documentation/onboarding/index.md), then [try the investigation study](experiments/01-reading-path/README.md). The guide teaches candidate primitives through executable compositions; the library API remains open.
 
+To integrate the experimental `@design-axioms/layout` package (published on npm as an alpha, under the `alpha` tag) with your own single-line native links and buttons, read [Use native actions in your app](documentation/onboarding/native-actions.md) and the [package contract](packages/layout/README.md). The quickstart also includes a local archive and standalone example workflow for trying an unreleased checkout. Prose measure, general nested sizing, growth ceilings, and final API names remain open, and `More` stays internal.
+
 ## Implementation direction
 
 Read the [CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [staged improvement plan](research/CSS-FIRST-PLAN.md) before extending the implementation. CSS owns geometry; a shared Switcher coordinator handles the exceptional content-driven row/column decision. The documents connect that boundary to the original Gemini exchanges and separate established commitments from mechanisms still to validate. The guide now uses that runtime. [Its contract and qualification](research/CSS-FIRST-RUNTIME.md) describe the controlled-text adapter, native inspection, tested behavior, and remaining library boundaries.
@@ -46,6 +48,14 @@ vercel deploy --prod --yes --scope yehuda-katzs-projects --project axiomatic-lay
 
 The staging script copies only the generated reader artifact, with static-host configuration, into `.local/vercel-static`. It replaces that generated staging directory each time; it leaves the local preview build and research workspace intact. Deployment is explicit through the CLI; GitHub checks do not deploy automatically.
 
+Deploy documentation that describes a new `@design-axioms/layout` version after that version's publication has been verified, as in [RELEASING.md](RELEASING.md).
+
 ## Contribute
 
 Development lives in [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout). Changes to `main` go through pull requests and required CI. See [the contribution workflow](CONTRIBUTING.md) for checks, review, and merge approval.
+
+## License
+
+Axiomatic's original code, examples, and authored documentation are dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option. The SPDX expression is `MIT OR Apache-2.0`. The complete texts are in `LICENSE-MIT` and `LICENSE-APACHE` and are included with the package and copied example.
+
+Third-party material, including vendored dependencies and externally sourced historical material, retains its own terms and notices. The licenses here do not relicense that material.

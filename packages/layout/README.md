@@ -1,23 +1,101 @@
 # Axiomatic Layout
 
-This local package arranges application-owned groups of native actions. Mark the outer group and each nested group with `data-axiomatic="Stack"`, `"Shelf"` or `"Switcher"`. Mark each action with `data-axiomatic-atom`. The application keeps the same elements, listeners, focus and form values as each Switcher changes arrangement.
+`@design-axioms/layout` arranges application-owned groups of single-line native actions—such as links and buttons—without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
+
+> [!NOTE]
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior stays internal and is not part of this package's public surface.
+
+Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
+
+In the Axiomatic repository, [Use native actions in your app](../../documentation/onboarding/native-actions.md) walks through integrating existing controls step by step.
+
+## Install
+
+```sh
+pnpm add @design-axioms/layout@alpha
+```
+
+Use the `@alpha` tag (`npm install @design-axioms/layout@alpha` or `yarn add @design-axioms/layout@alpha` with npm or Yarn).
+
+Mark an existing action group inside a bounded host container and attach after mount:
 
 ```html
-<nav id="actions" data-axiomatic="Switcher">
-  <a data-axiomatic-atom href="#session">Open session</a>
-  <button data-axiomatic-atom>Follow</button>
-</nav>
+<div class="slot">
+  <nav id="actions" data-axiomatic="Switcher" aria-label="Session">
+    <a data-axiomatic-atom href="#session">Open session</a>
+    <button data-axiomatic-atom id="follow" type="button" aria-pressed="false">
+      Follow
+    </button>
+    <a data-axiomatic-atom href="#runs">Other runs</a>
+  </nav>
+</div>
 ```
 
 ```ts
 import "@design-axioms/layout/style.css";
 import { registerAuthoredComposition } from "@design-axioms/layout";
 
-const actions = registerAuthoredComposition(document.querySelector<HTMLElement>("#actions")!);
+const actions = registerAuthoredComposition(
+  document.querySelector<HTMLElement>("#actions")!,
+);
 ```
 
-Register the outer group once. Call `actions.refresh()` after adding, moving or removing members or changing a group’s kind. Changes to action labels, fonts or available width update automatically. Call `actions.dispose()` when removing the composition.
+Your host container supplies the actual available inline space—no authored collision breakpoint or fixed width constant is required. Your application keeps ownership of element semantics, listeners, state, and visual styling.
 
-The stylesheet keeps each action at its natural unwrapped width. Give groups a length-based column gap and keep inline padding, borders and margins on a wrapper outside any nested group inside a Switcher. The outer Switcher can have its own padding and border. Put text inside each action so that every direct member is a marked action or group. This version supports groups of these actions in horizontal writing within one DOM tree. Wrapping paragraphs, images and children whose width depends on the group’s arrangement are outside that contract.
+## Attributes the application writes
 
-From the repository root, run `pnpm install --frozen-lockfile`, then `pnpm --filter @design-axioms/layout pack --pack-destination /tmp` to build an installable archive.
+| Attribute | On | Meaning |
+| --- | --- | --- |
+| `data-axiomatic="Stack"` | a group | Its members stay in a column. |
+| `data-axiomatic="Shelf"` | a group | Its members stay in a row, which scrolls when it is too narrow. |
+| `data-axiomatic="Switcher"` | a group | Its members share one row when they all fit, and otherwise one column. |
+| `data-axiomatic-atom` | every other member | An action or label on one line at its natural width, such as a link or a button. |
+| `hidden` | a group or an atom | The member takes no room and no gap. The others keep adapting. |
+
+Every direct child of a group is another marked group or an atom, so wrap text inside an atom rather than placing bare text directly inside a group. Groups nest. An empty group and a group with one member are still groups.
+
+Every other attribute beginning `data-axiomatic-` belongs to the package.
+
+## The stylesheet, fallback, and spacing
+
+`@design-axioms/layout/style.css` is one self-contained stylesheet (no `@import` rules). Load it in the document or shadow root that holds the composition. If your bundler emits a separate CSS file from the import, include it with `<link rel="stylesheet">`. It owns each group's flow, gap, overflow, and arrangement, and it keeps each atom on one line at its natural width.
+
+Registration adds the structural attributes that establish each group as a flex container and select its spacing. Before registration—or without JavaScript—the stylesheet can already affect marked elements, including atom no-wrap sizing and group direction, with a bounded Switcher starting in a column until its first fit decision. The application owns its first-paint and no-JavaScript fallback (for example, a zero-specificity `:where(#actions) { display: flex; flex-direction: column; gap: 8px; }` rule and marking JavaScript-only controls `disabled` until wired).
+
+Spacing follows nesting provisionally: a group's gap is one step larger than the largest gap inside it, in three steps of `8px`, `16px`, and `32px`. Set `--axiomatic-space` to change the `8px` unit. Members of a row are at least `1em` apart.
+
+## Lifecycle
+
+Register the outermost group once after mount, passing that group's `HTMLElement`. Inside a shadow root, load `@design-axioms/layout/style.css` inside that shadow root, pass the outermost group `HTMLElement` within the shadow root—not the `ShadowRoot` itself—and keep each registered composition within one DOM tree. Registration throws before changing anything if that element is not a group, if a group has a child that is neither a group nor an atom (including bare text), or if any of the elements already belongs to another registration.
+
+Changes to labels, fonts, spacing (`--axiomatic-space`), `hidden` visibility, and available host width update automatically.
+
+Call `refresh()` after adding, moving, or removing a member, or after changing a group's `data-axiomatic` kind. Call it where the application makes that DOM change: an event handler, a task, or an animation frame. It throws on the same conditions as registration and leaves the existing registration intact without rolling back the application's DOM edits.
+
+Call `dispose()` when unmounting or stopping management. It removes every attribute and inert measurement box the package added and releases element ownership. To move an element between two registered compositions, call `refresh()` or `dispose()` on the composition it leaves before calling `refresh()` on the one it joins.
+
+Load one copy of the package in a page. Registrations made through that copy share one `ResizeObserver` and one record of which registration owns each element.
+
+## What keeps the arrangement right
+
+A Switcher is decided from the natural widths of the atoms below it and the gaps between them. That holds within these boundaries. A composition outside them is unsupported, and the package reports nothing about it.
+
+- **Independently sized host:** the host gives the outermost group an inline size that does not depend on the composition's height. A scrolling host with classic scrollbars needs `scrollbar-gutter: stable` so a scrollbar appearing when a Switcher stacks does not shrink the slot out from under it.
+- **Single-line, natural-width atoms:** visual styling (colors, padding, borders, typography) remains app-owned, while an atom keeps the stylesheet's sizing contract—it does not wrap, shrink, stretch, or take a margin, and its width does not depend on any group's arrangement. A rendered atom has at least one nonzero dimension. An atom wider than its slot overflows, so give the host horizontal scrolling where that can happen.
+- **Undecorated, unbounded nested groups:** a group inside a Switcher has no inline padding, border, or margin, and no width bound of its own. Put those on an external host wrapper. The outermost Switcher may carry its own padding and border.
+- **Length gaps:** a group's `column-gap` resolves to a length (percentage gaps are outside this contract).
+- **Inert measurement `div` children:** a group accepts appended `div` children. They are inert and take no room, and they count for `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks. Containers with restricted children such as `<ul>` or `<table>` need a different integration; arbitrary framework reconciliation is not qualified.
+- **One DOM tree, horizontal writing:** the composition is in horizontal writing mode and within one DOM tree.
+
+Wrapping paragraphs or arbitrary prose, images or late-sizing content, members whose width depends on a group's arrangement, and the internal `More` overflow behavior are outside this contract.
+
+## Building a local archive from source
+
+To build and pack a local archive from a checkout of the Axiomatic repository (using the repository's pinned Node 24 and pnpm 10.26.2 development toolchain):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @design-axioms/layout pack --pack-destination /tmp
+```
+
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES module with its TypeScript declarations, and the built stylesheet with a declaration that lets TypeScript check its import. All implementation sources live inside this package: `index.ts`, `style.css`, and `internal/`.

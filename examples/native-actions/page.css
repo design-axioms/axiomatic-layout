@@ -1,0 +1,65 @@
+/* The application's own styles. The package's stylesheet is separate: the
+   build collects it into dist/main.css from the import in src/main.ts. */
+
+body {
+  margin: 0;
+  padding: 16px;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+}
+
+/* The slot gives the actions their available width, and that width never
+   depends on how tall the actions are. It follows the window up to 26rem and
+   has the browser's own resize handle. An action wider than the slot scrolls
+   inside it. `scrollbar-gutter` keeps the width the same whether or not a
+   scrollbar shows. Padding and border belong here, outside the composition. */
+.slot {
+  box-sizing: border-box;
+  inline-size: 26rem;
+  max-inline-size: 100%;
+  padding: 12px;
+  border: 1px dashed;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  resize: horizontal;
+}
+
+/* Before registration, and without JavaScript, the actions are a column at
+   their own widths: the arrangement a Switcher also starts from. `:where`
+   has no specificity, so the package's rules take over on registration
+   whichever stylesheet loads first. */
+:where(.actions) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* How an action looks. Its size on one line stays the package's to rely on:
+   padding and border count, and there is no margin. */
+.actions > :is(a, button) {
+  padding: 4px 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions > [aria-pressed="true"] {
+  background: Highlight;
+  color: HighlightText;
+}
+/* `color: inherit` above would make a disabled action look enabled. */
+.actions > :disabled {
+  color: GrayText;
+  cursor: default;
+}
+
+/* The section a link has just led to. The page may be too short to scroll
+   there, and then this is all that shows the link went somewhere. */
+section:target {
+  outline: 2px solid Highlight;
+  outline-offset: 4px;
+}

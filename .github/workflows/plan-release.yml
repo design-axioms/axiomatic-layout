@@ -1,0 +1,87 @@
+# Opens or updates the release pull request for @design-axioms/layout.
+# RELEASING.md has the order this belongs to.
+#
+# Nothing here publishes. Merging the pull request does, through publish.yml.
+
+name: Plan Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # A publication has finished. What was merged while it ran can be planned
+  # now: until its tag and version exist, `pnpm release:plan` waits.
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
+
+permissions: {}
+
+# One plan at a time. The newest waiting run replaces an older waiting one,
+# and each plans `main` as it is when it starts.
+concurrency:
+  group: plan-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The release branch and its pull request.
+      contents: write
+      pull-requests: write
+      # release-plan reads the labels of the merged pull requests.
+      issues: read
+      # Starts CI on the release branch, below.
+      actions: write
+    steps:
+      # Always `main`, whichever ref a manual run names. The whole history
+      # and its tags: a release is planned from the last tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No cache: this job writes to the repository.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      # Gives `version` and `body` when there is a release to propose.
+      - id: plan
+        run: pnpm release:plan
+        env:
+          GITHUB_AUTH: ${{ github.token }}
+      - id: pull-request
+        if: steps.plan.outputs.version != ''
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: release-preview
+          base: main
+          # What a release changes, and nothing else this job left behind.
+          add-paths: |
+            .release-plan.json
+            CHANGELOG.md
+            packages/layout/package.json
+            examples/native-actions/package.json
+          commit-message: Prepare Release v${{ steps.plan.outputs.version }} using release-plan
+          title: Prepare Release v${{ steps.plan.outputs.version }}
+          body: ${{ steps.plan.outputs.body }}
+          # The label release-plan requires of every merged pull request.
+          labels: internal
+          sign-commits: true
+      # A pull request made with this job's token starts no workflow, so the
+      # required Validate check would never report. Starting CI on the branch
+      # is the one thing the token may start. It runs ci.yml as the branch
+      # has it, on the commit the pull request proposes.
+      - name: Run CI on the release branch
+        if: >-
+          steps.pull-request.outputs.pull-request-operation == 'created' ||
+          steps.pull-request.outputs.pull-request-operation == 'updated'
+        run: gh workflow run ci.yml --ref release-preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

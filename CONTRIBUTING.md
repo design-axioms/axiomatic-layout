@@ -10,6 +10,11 @@ Create a branch from the latest `main` (Codex branches use `wycats/`), make a
 focused change, and open a ready pull request. Explain why it matters and what
 evidence supports the resulting behavior. The PR template provides that shape.
 
+Give the pull request one of the labels `breaking`, `enhancement`, `bug`,
+`documentation` or `internal`, and a title that reads well in a changelog.
+release-plan writes the package's changelog from the labels and titles of
+merged pull requests, and cannot propose a release while one has no label.
+
 Use the Node version in `.node-version` and pnpm version in `package.json`:
 
 ```sh
@@ -20,11 +25,25 @@ pnpm test
 pnpm more:build
 pnpm docs:build
 pnpm exec playwright install chromium firefox webkit
+pnpm test:consumer
 pnpm test:browser
 ```
 
-`pnpm test:browser` runs the sizing study's browser tests in the three engines
-the install step downloads; the engines are needed once per Playwright version.
+`test:consumer` packs the library, installs it in a temporary project outside
+the repository, and exercises the public exports in Chromium, Firefox and
+WebKit. `test:browser` runs the sizing study's browser tests in the same three
+engines. CI installs the browser system dependencies as well. A passing
+`test:consumer` run removes its temporary project; a failing run keeps it for
+inspection. Set `AXIOMATIC_CONSUMER_KEEP=1` to retain a successful run too. A
+directory supplied through `AXIOMATIC_CONSUMER` always remains caller-owned and
+is never removed.
+
+To try the standalone example against a locally packed archive of your
+checkout, run `pnpm example:kit /tmp/axiomatic-native-actions` and follow the
+commands it prints. Choose an empty directory outside this repository and any other pnpm
+workspace. [Use native actions in your app](documentation/onboarding/native-actions.md)
+leads with the normal `@design-axioms/layout@alpha` install path and includes
+the local-archive steps and current native-action integration boundaries.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR
@@ -52,5 +71,11 @@ at `/studies/sizing/`, outside the reader server's routes.
 
 Production deployment remains an explicit action using the
 [static deployment procedure](README.md#publish-the-static-site). PR checks do
-not have deployment credentials or publish the site. Validate existing hosted
-drafts, older snapshot links, and the guide handoff after playground releases.
+not have deployment credentials or publish the site.
+
+release-plan proposes each `@design-axioms/layout` release as a pull request,
+and merging it publishes the package from `main` through the `Publish`
+workflow. [RELEASING.md](RELEASING.md) has the maintainers' checklist. Deploy
+documentation that describes a new package version after that version's
+publication has been verified. Validate existing hosted drafts, older snapshot links, and the guide
+handoff after playground releases.

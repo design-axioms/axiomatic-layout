@@ -1,0 +1,27 @@
+{
+  "name": "native-actions",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "pnpm@10.26.2",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "build": "esbuild src/main.ts --bundle --format=esm --target=es2024 --outdir=dist",
+    "start": "esbuild src/main.ts --bundle --format=esm --target=es2024 --outdir=dist --servedir=. --serve=127.0.0.1:"
+  },
+  "dependencies": {
+    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.1.tgz"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "7.1.0-beta"
+  },
+  "pnpm": {
+    "ignoredBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "license": "(MIT OR Apache-2.0)"
+}

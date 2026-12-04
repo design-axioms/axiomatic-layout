@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { build, context } from "esbuild";
 import type { BuildOptions } from "esbuild";
 import { compositionTokens } from "./composition-theme.ts";
+import { cssText } from "./css-text.ts";
 
 export async function buildComponents(watch = false) {
   const sample = compositionTokens('Stack(Text("content"))')[0]!;
@@ -27,8 +28,8 @@ export async function buildComponents(watch = false) {
     target: "es2024",
     minify: true,
     legalComments: "linked",
-    loader: { ".css": "text" },
     plugins: [
+      cssText,
       {
         name: "component-revision",
         setup(builder) {

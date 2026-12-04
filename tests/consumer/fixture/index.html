@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Consumer qualification for @design-axioms/layout</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Consumer qualification</h1>
+
+      <h2>Nested action groups</h2>
+      <div class="host" id="nested-host">
+        <nav id="nested" data-axiomatic="Switcher" aria-label="Nested">
+          <a data-axiomatic-atom href="#session">Open session</a>
+          <div id="inner" data-axiomatic="Switcher">
+            <button data-axiomatic-atom id="follow" type="button">
+              Follow
+            </button>
+            <a data-axiomatic-atom id="runs" href="#runs">Other runs</a>
+            <a data-axiomatic-atom id="alert" href="#alert">Alert</a>
+          </div>
+        </nav>
+      </div>
+
+      <h2>A group inside a shadow root</h2>
+      <div class="host" id="shadow-host">
+        <template shadowrootmode="open">
+          <!-- A shadow root needs its own copy of the package stylesheet. -->
+          <link rel="stylesheet" href="./dist/layout.css" />
+          <link rel="stylesheet" href="./page.css" />
+          <nav id="shadowed" data-axiomatic="Switcher" aria-label="Shadowed">
+            <a data-axiomatic-atom href="#session">Open session</a>
+            <button data-axiomatic-atom id="shadowed-follow" type="button">
+              Follow
+            </button>
+            <a data-axiomatic-atom href="#runs">Other runs</a>
+          </nav>
+        </template>
+      </div>
+
+      <h2>Every kind of group</h2>
+      <div class="host" id="mixed-host">
+        <div id="mixed" data-axiomatic="Switcher">
+          <div id="mixed-stack" data-axiomatic="Stack">
+            <a data-axiomatic-atom href="#one">First of a Stack</a>
+            <a data-axiomatic-atom href="#two">Second</a>
+          </div>
+          <div id="mixed-shelf" data-axiomatic="Shelf">
+            <a data-axiomatic-atom href="#three">Shelf member</a>
+            <button data-axiomatic-atom id="mixed-hidden" type="button" hidden>
+              Hidden from the start
+            </button>
+            <a data-axiomatic-atom href="#four">Another</a>
+          </div>
+          <div id="mixed-empty" data-axiomatic="Stack"></div>
+          <div id="mixed-single" data-axiomatic="Switcher">
+            <button data-axiomatic-atom type="button">Only member</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>A Shelf with no Switcher</h2>
+      <div class="host" id="shelf-host">
+        <div id="shelf" data-axiomatic="Shelf">
+          <a data-axiomatic-atom href="#session">Open session</a>
+          <a data-axiomatic-atom href="#runs">Other runs</a>
+          <a data-axiomatic-atom href="#alert">Alert</a>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./dist/fixture.js"></script>
+  </body>
+</html>

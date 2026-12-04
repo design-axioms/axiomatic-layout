@@ -1,6 +1,6 @@
 # The current CSS-first runtime
 
-Updated 30 November 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The coordinator now lives in the Layout package's internal modules, beside an optional [More behavior](#more-an-optional-behavior-beside-the-primitives) that uses it; the public registration and CSS entries are unchanged. The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
+Updated 1 December 2026. The guide uses separable primitives and a shared coordinator. The controlled teaching renderer and application-owned action adapter retain two bounded sizing contracts. The Layout package now owns everything its public entries need: the authored adapter, the group stylesheet, the coordinator and the ownership ledger. An optional [More behavior](#more-an-optional-behavior-beside-the-primitives) sits beside them as an internal module. The public registration and CSS entries keep their names and signature, and [the guide consumes the package's sources](#what-the-package-owns). The [axioms](CSS-FIRST-AXIOMS.md) explain the direction; the [plan](CSS-FIRST-PLAN.md) records the delivery sequence.
 
 ## What an author describes
 
@@ -10,15 +10,27 @@ The structural spacing policy is still provisional. The renderer emits levels an
 
 ## Who owns each operation
 
-- `primitives.ts` renders native elements, structural metadata, and a distinct authored-node identity. `mountComposition` registers the resulting Switchers, replaces them on a tree edit, and unregisters them on disposal.
-- `primitives.css` owns sizing, flow, gaps, overflow and the arrangement that follows a decision. It runs on a bare page or in the guide's shadow roots.
-- `authored-elements.ts` registers existing marked elements. It preserves the application’s nodes and behavior, computes structural metadata on registration/refresh, and derives action requirements from observed boxes.
+- The guide's [`primitives.ts`](../documentation/components/source/primitives.ts) renders native elements, structural metadata, and a distinct authored-node identity. `mountComposition` registers the resulting Switchers, replaces them on a tree edit, and unregisters them on disposal.
+- [`packages/layout/internal/primitives.css`](../packages/layout/internal/primitives.css) owns sizing, flow, gap lengths, overflow, the arrangement that follows a decision, and the slot. It runs on a bare page or in a shadow root. The guide's [`primitives.css`](../documentation/components/source/primitives.css) imports it and adds what only the controlled renderer emits: the boundary cue, the Text, Heading and Meta leaves, and the requirement copy.
+- [`packages/layout/internal/authored-elements.ts`](../packages/layout/internal/authored-elements.ts) registers existing marked elements. It preserves the application’s nodes and behavior, computes structural metadata on registration/refresh, and derives action requirements from observed boxes. Its stylesheet beside it holds the atom's natural-size rules and the ruler.
 - [`packages/layout/internal/switcher-coordinator.ts`](../packages/layout/internal/switcher-coordinator.ts) compares native observer-delivered or adapter-derived requirements with slots and publishes changed decisions. The old guide module re-exports this implementation, including the same per-document singleton. One coordinator and one ResizeObserver serve both adapters and any internal decisions using that module. It reads no rectangles and schedules no animation-frame solver.
 - [`packages/layout/internal/claims.ts`](../packages/layout/internal/claims.ts) records what each registration relies on about an element, so the authored adapter and More refuse each other's elements. It is a ledger of exact elements, not a membership registry.
 - [`packages/layout/internal/more.ts`](../packages/layout/internal/more.ts), with its selection, interaction and stylesheet modules, is the optional More behavior. It changes which of two parents a member has. No primitive does that, and no primitive depends on it.
 - The example controller owns width interaction, linked widths, editing and persistence. Formatting follows composition, code-panel width and font metrics. Inspection decorates the real boxes with CSS fills, outlines and anchors.
 
 Plain Stack and Shelf compositions register no Switchers and create no requirement specimens. Their geometry remains native layout.
+
+## What the package owns
+
+`@design-axioms/layout` has two public entries. `registerAuthoredComposition(root)` returns `refresh()` and `dispose()`. `./style.css` is the group stylesheet with the authored-element rules. Both entries' implementation sources live under `packages/layout/`: the package's build has that directory as its root, so a reach into the guide fails it. The [package README](../packages/layout/README.md) is the first consumer's account of the attributes, lifecycle and natural-size boundaries.
+
+The guide depends on the package, and the package depends on nothing in the guide. Three guide paths remain for existing importers and fixtures: `authored-elements.ts` and `switcher-coordinator.ts` re-export the package's modules, and `authored-elements.css` imports the package's rules. Every importer therefore reaches the same adapter, the same per-document coordinator and the same ledger. A page that loaded two separately bundled copies of the package would have two of each, and neither copy could refuse the other's elements.
+
+The controlled-text model stays in the guide: the Composition tree, its renderer, the leaf typography and the requirement copy. The public stylesheet no longer carries those rules, the boundary cue or the `data-axiomatic-bounded` ablation hook. None was reachable from the authored contract. What remains is the earlier public stylesheet without exactly those rules, in the same order, and the guide's stylesheet is the same set of declarations as before. Two reorderings follow from the split and cannot change a computed value: the rule for every measurement box now precedes the cue's rules, which address different boxes at a higher specificity.
+
+The guide's components embed stylesheet text in shadow roots. Their builds flatten imports before embedding it ([`scripts/css-text.ts`](../scripts/css-text.ts)). A stylesheet with no import is embedded as written. A page that links the guide's `primitives.css`, or bundles it as CSS, gets the import from the browser or the bundler. Code that fetches that file as text for a constructed stylesheet must supply the package's file too: `replaceSync` ignores imports. The historical local coordinator fixture still fetches the raw source and needs that adjustment before it is reused.
+
+The spacing-level rule is still stated twice, once in the authored adapter and once in the teaching `spacingLevels` with its cue. They agree today and are both provisional. Giving them one owner is part of the spacing decision, not of this ownership change.
 
 ## Internal decisions share the observation pass
 
@@ -155,7 +167,7 @@ The comparison is stateless. Equality is a row with 1/16px numerical slack; ther
 
 [Bring your own content](../experiments/04-bring-your-own-content/README.md) starts with the investigation’s native links and a stateful Follow button, then nests the secondary actions in another Switcher. Each composition appears in a wide card and a narrow rail. The application creates and owns every control, event handler and value. The adapter marks arrangement and appends inert mechanical boxes; it never clones or moves a live control.
 
-An author marks groups with `data-axiomatic="Stack"`, `"Shelf"` or `"Switcher"` and their other members with `data-axiomatic-atom`, then calls `registerAuthoredComposition(root)`. These are experimental integration names. Group membership is explicit; an unmarked wrapper is not silently interpreted as another group. Empty and singleton groups remain authored groups. The existing provisional structural levels map to CSS gap lengths; this adapter does not add the teaching renderer’s boundary cues.
+An author marks groups with `data-axiomatic="Stack"`, `"Shelf"` or `"Switcher"` and their other members with `data-axiomatic-atom`, loads the package's `style.css`, then calls `registerAuthoredComposition(root)`. These are experimental integration names. Group membership is explicit; an unmarked wrapper is not silently interpreted as another group. Empty and singleton groups remain authored groups. The existing provisional structural levels map to CSS gap lengths; this adapter does not add the teaching renderer’s boundary cues.
 
 For this first child contract, an atom is a non-wrapping action at its natural border-box width. That width is independent of arrangement. The shared observer reports real atom border boxes, including padding and borders. An empty, contained two-item CSS ruler reports each group’s computed row gap. A Stack contributes the largest member requirement; a Shelf or Switcher contributes the sum plus gaps between rendered members. A nested Switcher therefore contributes its independent row requirement even while it is visibly a column. CSS still owns all placement, sizing, spacing and overflow.
 

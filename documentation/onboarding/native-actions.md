@@ -1,0 +1,256 @@
+# Use native actions in your app
+
+Suppose your app already renders a small group of native controls—for example, an **Open session** link, a **Follow** button, and an **Other runs** link. You want them to sit in one row when all three fit and move together into one column when they do not. Ordinary row wrapping would leave two actions on the first line and one alone below.
+
+`@design-axioms/layout` arranges the elements your application already owns. It never clones, replaces, or reorders your DOM nodes, so your semantics, reading order, event listeners, keyboard focus, and control state survive every arrangement change.
+
+> [!NOTE]
+> **Alpha release:** `@design-axioms/layout` is published on npm as an experimental alpha, under the `alpha` dist-tag. The steps below install it with `@alpha`. To try a checkout that is not yet released, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) at the end of this guide.
+>
+> `data-axiomatic` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions. Prose measure, general nested sizing, growth ceilings, and final library API names remain open.
+
+## 1. Start from the controls your app already owns
+
+Begin with the native links and buttons your page already renders, with your own behavior and styling. For example, a session action bar where **Open session** and **Other runs** navigate to page sections and **Follow** toggles its `aria-pressed` state and readout:
+
+```html
+<div class="slot">
+  <nav class="actions" aria-label="Session">
+    <a href="#session">Open session</a>
+    <button id="follow" type="button" aria-pressed="false" disabled>
+      Follow
+    </button>
+    <a href="#runs">Other runs</a>
+  </nav>
+</div>
+<p><output id="follow-state" for="follow">Not following</output></p>
+```
+
+Notice two things your application owns directly:
+
+- **Honest before-JavaScript behavior:** the two links already work without script, while **Follow** starts `disabled` until your click handler attaches and enables it.
+- **Visual styling and state:** colors, padding, borders, typography, focus styles, and the **Follow** toggle remain in your own CSS and script.
+
+## 2. Install `@design-axioms/layout`
+
+Install the alpha package in your application:
+
+<div class="package-commands">
+<div data-package-manager-variant="pnpm">
+
+```sh
+pnpm add @design-axioms/layout@alpha
+```
+
+</div>
+<div data-package-manager-variant="npm">
+
+```sh
+npm install @design-axioms/layout@alpha
+```
+
+</div>
+</div>
+
+The command follows the package manager selected in the guide's settings. With Yarn, use `yarn add @design-axioms/layout@alpha`. To install from a local archive of an unreleased checkout instead, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) below.
+
+`@design-axioms/layout` is dual-licensed under MIT or Apache-2.0 (`MIT OR Apache-2.0`), at your option. Both complete license texts (`LICENSE-MIT` and `LICENSE-APACHE`) travel with the package and the copied example.
+
+## 3. Mark the group, load the stylesheet, and attach after mount
+
+Declare the group's arrangement with `data-axiomatic="Switcher"` and mark each action as a member with `data-axiomatic-atom`:
+
+```html
+<div class="slot">
+  <nav class="actions" data-axiomatic="Switcher" aria-label="Session">
+    <a data-axiomatic-atom href="#session">Open session</a>
+    <button
+      data-axiomatic-atom
+      id="follow"
+      type="button"
+      aria-pressed="false"
+      disabled
+    >
+      Follow
+    </button>
+    <a data-axiomatic-atom href="#runs">Other runs</a>
+  </nav>
+</div>
+<p><output id="follow-state" for="follow">Not following</output></p>
+```
+
+Import `@design-axioms/layout/style.css` and `registerAuthoredComposition`, wire your own control behavior, and attach to the outermost group's `HTMLElement` after mount:
+
+```ts
+import "@design-axioms/layout/style.css";
+import { registerAuthoredComposition } from "@design-axioms/layout";
+
+const follow = document.querySelector<HTMLButtonElement>("#follow");
+const status = document.querySelector<HTMLOutputElement>("#follow-state");
+if (follow && status) {
+  follow.addEventListener("click", () => {
+    const following = follow.getAttribute("aria-pressed") !== "true";
+    follow.setAttribute("aria-pressed", String(following));
+    status.value = following ? "Following" : "Not following";
+  });
+  follow.disabled = false;
+}
+
+const actions = document.querySelector<HTMLElement>(".actions");
+if (!actions) throw new Error("Missing .actions element");
+
+const composition = registerAuthoredComposition(actions);
+```
+
+`@design-axioms/layout/style.css` is self-contained (no `@import` rules) and requires no guide editor, inspector, or resizer code. If your bundler emits a separate CSS file from that import—for example `esbuild` emitting `dist/main.css`—include `<link rel="stylesheet" href="./dist/main.css" />` in your HTML.
+
+## 4. Give the group a bounded host and a pre-JavaScript fallback
+
+A Switcher adapts to the **actual space your host supplies**, not an authored breakpoint and not a fixed magic width. Put `.actions` inside whatever bounded container your layout already provides (a card, sidebar, toolbar slot, or resizable panel) whose inline width does not depend on the composition's height.
+
+On a scrolling host with classic scrollbars, add `scrollbar-gutter: stable` so a vertical scrollbar appearing when the Switcher stacks does not shrink the slot width out from under it. Allowing horizontal overflow (`overflow: auto`) also handles the case where a single long action is wider than a narrow slot:
+
+```css
+/* The surrounding layout (a card, sidebar, column, or resizable panel)
+   bounds .slot's inline width independently of the group's height. */
+.slot {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+```
+
+### First-paint and before-JavaScript fallback
+
+Before `registerAuthoredComposition` runs—or if JavaScript never runs—`@design-axioms/layout/style.css` already keeps marked atoms unwrapped at their natural width and defaults a bounded Switcher's direction to a column. However, `display: flex` and spacing levels are applied only when registration marks each group.
+
+Your application therefore owns its first-paint and no-JavaScript layout fallback. Wrapping a simple column fallback in zero-specificity `:where(...)` gives a clean column before JavaScript runs while letting `@design-axioms/layout/style.css` take over on registration regardless of stylesheet load order:
+
+```css
+:where(.actions) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+```
+
+Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered.
+
+## 5. Resize the host and lengthen a real label
+
+Try two checks in your running page:
+
+1. **Resize the host container or browser window.** All three actions share one row while their natural widths and row gaps fit the slot, and switch together into one column the moment all three no longer fit—never two on one line and one below.
+2. **Use the controls across a switch, then lengthen a label.** Toggle **Follow** (or focus and activate it with the keyboard, then narrow the browser window so clicking a handle does not steal focus): the same DOM node remains in place, preserving its click listener, keyboard focus, and **Follow** state. Now lengthen a real label—for instance changing **Follow** to **Follow session updates**—and resize again. The switch point shifts automatically with the content, with no CSS breakpoint to update.
+
+### What native CSS and the shared observer each do
+
+- **Native CSS** owns every group's flex direction, gap lengths, overflow, and atom sizing.
+- **One shared per-document `ResizeObserver`** watches the real border boxes of your atoms, an inert gap ruler for the group's row spacing, and the Switcher's available slot. When fit changes, it publishes only the Switcher's row-or-column arrangement attribute—no DOM cloning and no per-frame layout solver.
+
+## 6. Updates, arrangements, nesting, and cleanup
+
+### Automatic updates, `refresh()`, and `dispose()`
+
+Once registered, everyday content and environment changes update automatically:
+
+- Editing an action's text or label
+- Changing fonts or spacing (for example `--axiomatic-space`)
+- Toggling the native `hidden` attribute on a group or atom (a hidden member takes no room and no gap while the remaining members keep adapting)
+- Resizing the host container
+
+Call **`composition.refresh()`** after structural changes—adding, removing, or moving a member, or changing a group's `data-axiomatic` kind. Call `refresh()` where your code makes that DOM edit (an event handler, task, or animation frame). If the updated markup is invalid (for example, bare text or an unmarked child inside a group), `refresh()` throws without replacing the existing registration and without rolling back your DOM edits, so you can fix the markup and call `refresh()` again.
+
+Call **`composition.dispose()`** when unmounting or ending management. Disposal removes every attribute and inert measurement box the package added and releases element ownership. To move an element between two registered compositions, call `refresh()` or `dispose()` on the composition it leaves before calling `refresh()` on the one it joins.
+
+Because the package appends inert measurement `div` children inside each registered group, attach it to a DOM subtree whose children your application manages directly rather than a group whose child list is reconciled by a framework.
+
+Load one copy of `@design-axioms/layout` per page so registrations share one `ResizeObserver` and one ownership record.
+
+### Choosing `Stack`, `Shelf`, or `Switcher` and nesting groups
+
+Every marked group declares one `data-axiomatic` arrangement:
+
+- **`Stack`** keeps its members in one vertical column.
+- **`Shelf`** keeps its members in one horizontal row, scrolling horizontally when narrower than its members.
+- **`Switcher`** puts all of its members in one row when their intrinsic widths and gaps fit the slot, and all of them in one column otherwise.
+
+Groups can nest inside other groups as long as every direct child of a group is either another marked group or a `data-axiomatic-atom` element (wrap text inside an atom rather than leaving bare text directly inside a group). Keep any group nested inside a `Switcher` **undecorated and unbounded**—give it no inline padding, border, margin, or width bound of its own. Put decoration and width constraints on an external host wrapper (the outermost `Switcher` may carry its own padding and border).
+
+### Registering inside a shadow root
+
+You can register a composition inside a custom element's shadow root with no extra adapter:
+
+1. Load `@design-axioms/layout/style.css` inside that shadow root (for example with a `<link rel="stylesheet">` pointing at the built stylesheet; the packed stylesheet has no `@import` rules).
+2. Pass the outermost group's direct `HTMLElement` inside the shadow root to `registerAuthoredComposition(group)`—**not** the `ShadowRoot` itself.
+3. Keep each registered composition within one DOM tree; do not split one composition across a shadow boundary.
+
+```ts
+const group = host.shadowRoot?.querySelector<HTMLElement>(
+  '[data-axiomatic="Switcher"]',
+);
+if (group) {
+  const composition = registerAuthoredComposition(group);
+}
+```
+
+## Supported boundaries and open questions
+
+This native-action adapter is intentionally bounded so a Switcher can measure your real controls without cloning them:
+
+- **Qualified contract:** single-line, natural-width native actions (links, buttons, short labels) that keep the stylesheet's no-wrap, no-shrink, no-stretch, and zero-margin rules and have at least one nonzero rendered dimension; nested `Stack`, `Shelf`, and `Switcher` groups (undecorated and unbounded inside a `Switcher`); `hidden` members; horizontal writing mode within one DOM tree; length-resolved `column-gap` (not percentages); and an independently sized host slot (with `scrollbar-gutter: stable` on classic-scrollbar scrolling hosts).
+- **Measurement `div` children and framework ownership:** the runtime appends inert, zero-footprint `div` measurement boxes inside each registered group (removed on `dispose()`). Because they are real DOM children, they affect `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks, and do not fit containers with restricted child models such as `<ul>` or `<table>`. Arbitrary framework integration that reconciles a group's children is not qualified.
+- **Outside this alpha & open design work:** the optional `More` overflow behavior stays internal and is not part of the public alpha contract. Wrapping paragraphs and prose measure, images and late-sizing content, members whose width depends on a group's arrangement, general nested sizing, growth ceilings, spacing algebra, and final public API names remain open. The `Stack(…)`, `Shelf(…)`, and `Switcher(…)` notation in [Core concepts](index.md) is teaching notation, and the guide's wrapping-prose examples use a separate teaching model that does not extend this native-action contract.
+
+For the full attribute table, provisional spacing levels (`--axiomatic-space`), and validation rules, read [the `@design-axioms/layout` package contract](../../packages/layout/README.md). To explore how `Stack`, `Shelf`, and `Switcher` preserve hierarchy across widths, start with [Core concepts](index.md).
+
+## Try an unreleased checkout from a local archive
+
+Contributors and reviewers can run the package from a local checkout of [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout), for example to try changes that are not yet released. The repository's pinned Node 24 and pnpm 10.26.2 versions apply to building and packing from this repository, not as a runtime requirement for consuming browser apps.
+
+### Option A: Run the copyable standalone example
+
+The repository includes a small standalone project in `examples/native-actions/` that consumes only the packed `@design-axioms/layout` archive and no guide code.
+
+From the repository root, generate an isolated copy in an empty or nonexistent directory **outside** this repository and **outside** any other pnpm workspace (including workspace environment overrides):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm example:kit /tmp/axiomatic-native-actions
+```
+
+`pnpm example:kit` checks those boundaries before writing anything, copies `examples/native-actions/` (including `LICENSE-MIT` and `LICENSE-APACHE`), packs `@design-axioms/layout` into `vendor/`, and writes a `pnpm-lock.yaml` recording the archive's integrity hash and matching every other tool pin against this repository's lockfile.
+
+Install, typecheck, build, and serve the copied example:
+
+```sh
+cd /tmp/axiomatic-native-actions
+pnpm install --frozen-lockfile
+pnpm check
+pnpm build
+pnpm start
+```
+
+`pnpm start` prints a local URL; press Ctrl+C to stop the server when finished. In the running example, the demo slot's `26rem` initial width is simply an example resizable host container—not a Switcher fit threshold. Drag its resize handle or narrow the window, toggle **Follow** (including via keyboard before narrowing the window), and edit a label in `index.html` to watch the switch point follow the content.
+
+### Option B: Pack a local archive into your own project
+
+To test an unreleased checkout's package in an existing app, pack `@design-axioms/layout` from a checkout of this repository into a folder inside your project:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @design-axioms/layout pack --pack-destination /path/to/your-app/vendor
+```
+
+Reference the packed archive in your project's `package.json`. Its name carries the `version` in `packages/layout/package.json`, such as `design-axioms-layout-0.1.0-alpha.0.tgz`:
+
+```json
+{
+  "dependencies": {
+    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.0.tgz"
+  }
+}
+```
+
+Then run your package manager's install command (for example `pnpm install`) in your app to install the archive and update its lockfile.
