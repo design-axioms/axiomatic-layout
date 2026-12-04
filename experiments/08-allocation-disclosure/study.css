@@ -1,0 +1,761 @@
+@import "./measure-boxes.css";
+@import "./chapters.css";
+@import "./actions.css";
+
+/* The page around the rows: experiments, choices, captions and the edge. It
+   also paints the cards and controls. The rows' own layout is in
+   chapters.css and actions.css. */
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#faf9f6, #191d1b);
+  --ink: light-dark(#24352c, #e5ece6);
+  --quiet: light-dark(#526457, #acbcb1);
+  --accent: light-dark(#176047, #a3dac2);
+  --hairline: color-mix(in srgb, currentColor 18%, transparent);
+  --outline: color-mix(in srgb, currentColor 40%, transparent);
+  --card-line: color-mix(in srgb, var(--ink) 55%, transparent);
+  --card-fill: light-dark(#f0f3ec, #242e27);
+  --group-line: light-dark(#3f7a5c, #7dbf9f);
+  --group-fill: light-dark(#e2ecdf, #2c3a31);
+  --sans: system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+  /* A scrollbar that comes and goes would change the space being measured. */
+  scrollbar-gutter: stable;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+}
+main {
+  max-inline-size: 80rem;
+  margin: auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+select,
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+input[type="text"],
+input[type="number"] {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
+}
+input[type="number"] {
+  inline-size: 4.2rem;
+  font-variant-numeric: tabular-nums;
+}
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Introduction and the experiment ---- */
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+h1 {
+  font:
+    500 clamp(1.5rem, 3vw, 2rem) / 1.15 Georgia,
+    serif;
+  margin: 0 0 0.4rem;
+}
+.intro p {
+  max-inline-size: 72ch;
+  margin: 0 0 1rem;
+}
+.questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.questions legend {
+  padding: 0;
+  margin-block-end: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--quiet);
+}
+.questions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.questions label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--card-fill);
+  font-weight: 600;
+}
+.questions + .questions {
+  margin-block-start: 0.8rem;
+}
+.question {
+  max-inline-size: 76ch;
+  margin-block: 1rem;
+}
+.question h2 {
+  font:
+    500 1.35rem/1.2 Georgia,
+    serif;
+  margin: 0 0 0.4rem;
+}
+.question p {
+  margin: 0.3rem 0;
+}
+.standing {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+/* ---- Choices both rows share ---- */
+
+.shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 1.5rem;
+  padding-block: 0.7rem;
+  border-block: 1px solid var(--hairline);
+  font-size: 0.82rem;
+}
+.shared h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font: 600 0.82rem/1.4 var(--sans);
+}
+.shared label {
+  display: grid;
+  gap: 0.25rem;
+}
+/* A title field takes the room its label is given, and never more than the
+   page has. */
+.shared label:has(input[type="text"]) {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.shared label:has(#previous-title) {
+  max-inline-size: 16rem;
+}
+.shared label:has(#next-title) {
+  max-inline-size: 26rem;
+}
+.shared input[type="text"] {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.shared .setting {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+.shared .setting code {
+  padding-block: 0.3rem;
+}
+.shared-reading {
+  flex-basis: 100%;
+  max-inline-size: 85ch;
+}
+.shared-reading summary {
+  cursor: pointer;
+  color: var(--quiet);
+}
+.shared-reading p {
+  margin-block: 0.6rem 0;
+}
+.shared .setting code,
+.sketch {
+  font: 12px/1.6 var(--mono);
+}
+.view-choice select {
+  background: var(--page);
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  padding: 0.3rem 0.4rem;
+}
+.view-choice small {
+  max-inline-size: 27ch;
+  color: var(--quiet);
+}
+
+/* ---- The comparison: choices beside each row, one edge for both ---- */
+
+.comparison {
+  --row-gap: 2ch;
+  --card-padding: 2ch;
+  --title-start: 24ch;
+  --text-limit: 30ch;
+  --control-padding: 1ch;
+  --control-padding-block: 0.3rem;
+  --available: 60ch;
+  /* The edge is drawn beside the space it bounds, in room kept for it. */
+  --edge-gutter: 14px;
+  display: grid;
+  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  gap: 1.25rem 1.5rem;
+  margin-block-start: 1rem;
+  padding-inline-end: var(--edge-gutter);
+  /* Lengths in ch mean the rows' characters throughout. */
+  font: 13px/1.55 var(--mono);
+}
+.measure,
+.variant {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.measure {
+  grid-row: 1;
+  align-items: center;
+}
+.variant.first {
+  grid-row: 2;
+}
+.variant.second {
+  grid-row: 3;
+}
+.width-field,
+.authoring {
+  grid-column: 1;
+}
+.dimension,
+.result,
+.edge-track,
+#limit {
+  grid-column: 2;
+}
+.authoring,
+.width-field,
+.status,
+.caption {
+  font: 0.8rem/1.45 var(--sans);
+}
+
+/* The width's field, and a dimension line across the space it sets. */
+.width-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  font-weight: 600;
+}
+.width-field .number {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.width-field small {
+  flex-basis: 100%;
+  font-weight: 400;
+  color: var(--quiet);
+}
+.dimension {
+  inline-size: var(--available);
+  max-inline-size: 100%;
+  block-size: 0.7rem;
+  border-inline-start: 1px solid var(--quiet);
+  background: linear-gradient(var(--quiet), var(--quiet)) center / 100% 1px
+    no-repeat;
+}
+#limit {
+  grid-row: 1;
+  align-self: start;
+  block-size: 0;
+}
+
+/* One edge beside both rows. All of it drags; the grip marks it. */
+.edge-track {
+  grid-row: 1 / 4;
+  inline-size: var(--available);
+  max-inline-size: 100%;
+  position: relative;
+  pointer-events: none;
+}
+#edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% - 4px);
+  inline-size: calc(4px + var(--edge-gutter));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+#edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 4px;
+  border-inline-start: 1px solid var(--quiet);
+}
+#edge::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 2px;
+  inline-size: 5px;
+  block-size: 2rem;
+  border-radius: 3px;
+  background: var(--quiet);
+}
+#edge:hover::before {
+  background: var(--accent);
+}
+#edge:focus-visible {
+  outline: none;
+}
+#edge:focus-visible::before {
+  background: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rulers {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  contain: strict;
+  visibility: hidden;
+}
+#unit {
+  display: block;
+  inline-size: 1000ch;
+  block-size: 0;
+}
+
+/* ---- Beside each row: what was written ---- */
+
+.authoring {
+  min-inline-size: 0;
+}
+.name {
+  margin: 0;
+  font: 600 0.95rem/1.3 var(--sans);
+}
+.note,
+.resolved {
+  margin: 0.3rem 0 0;
+  color: var(--quiet);
+}
+.sketch {
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-inline-start: 2px solid var(--hairline);
+  overflow-x: auto;
+  white-space: pre;
+}
+/* The syntax is a sketch for this page, and says so. */
+.illustrative {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: var(--quiet);
+}
+/* The one thing that differs between the two rows. */
+.choice {
+  font-weight: 700;
+  color: var(--accent);
+}
+/* A chapter row that the current comparison leaves out. */
+.variant[data-set-aside] {
+  display: none;
+}
+
+/* ---- Each row: its status, its starting row, itself, what it got ---- */
+
+.result {
+  min-inline-size: 0;
+}
+.status,
+.caption {
+  margin: 0;
+  min-block-size: 1.45em;
+  font-variant-numeric: tabular-nums;
+  /* When the space is narrow the edge passes these words. They sit in front
+     of it, on the page's own color, so it never runs through them. */
+  position: relative;
+  z-index: 1;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  background: var(--page);
+}
+.status {
+  font-weight: 600;
+}
+.caption {
+  color: var(--quiet);
+}
+.caption b {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* A starting row, to scale: the row a fit is measured from, shown as bars.
+   Where a bar passes the edge, that row does not fit. It is clipped to the
+   result's width, inert, and hidden from assistive technology. */
+.start {
+  display: grid;
+  gap: 0.2rem;
+  overflow: clip;
+  margin-block: 0.4rem 0.2rem;
+  user-select: none;
+}
+.chapters-start,
+.actions-start,
+.actions-start .members {
+  align-items: start;
+}
+.chapters-start > .chapter,
+.actions-start .control {
+  block-size: 0.45rem;
+  padding-block: 0;
+  overflow: clip;
+  border-radius: 2px;
+  background: var(--group-line);
+  color: transparent;
+}
+.chapters-start > .chapter > * {
+  visibility: hidden;
+}
+/* The action that always stays is grey. The group's members are green, and
+   its trigger is hatched: marked by pattern as well as by color. */
+.actions-start > .control {
+  background: var(--quiet);
+}
+.actions-start .trigger {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--group-line) 0 3px,
+    transparent 3px 6px
+  );
+}
+
+.slot-box {
+  inline-size: var(--available);
+  max-inline-size: 100%;
+  margin-block: 0.55rem 0.5rem;
+  position: relative;
+  isolation: isolate;
+}
+/* The offered space is shaded. The shade reaches a little past its start
+   and paints only; the row itself is undecorated and is what is measured. */
+.slot-box::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: -0.4rem;
+  inset-inline: -0.4rem 0;
+  border-radius: 4px 0 0 4px;
+  background: var(--card-fill);
+}
+.key {
+  display: inline-block;
+  inline-size: 0.9em;
+  block-size: 0.35em;
+  margin-inline-end: 0.3em;
+  border-radius: 1px;
+  background: var(--group-line);
+  vertical-align: 0.15em;
+}
+
+/* The cards and controls. Their edges are painted with a shadow, which
+   takes no room, so the widths in the captions are whole characters. */
+.chapters .chapter {
+  border-radius: 6px;
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--outline);
+  color: inherit;
+  text-decoration: none;
+}
+.chapters .chapter:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.chapter-label {
+  color: var(--quiet);
+}
+.actions .control {
+  border-radius: 4px;
+  background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--outline);
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions .control:hover,
+.actions .primary {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.actions .primary {
+  color: var(--accent);
+}
+.actions .follow[aria-pressed="true"] {
+  background: var(--group-fill);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* A Shelf clips what leaves it, so a control's focus ring is drawn inside. */
+.actions .control:focus-visible {
+  outline-offset: -2px;
+}
+.members[popover] {
+  padding: 0.4rem;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+.notice {
+  max-inline-size: 76ch;
+  margin-block: 1rem 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--accent);
+  min-block-size: 1.5em;
+}
+.about {
+  margin-block-start: 1.5rem;
+  font-size: 0.88rem;
+  color: var(--quiet);
+}
+.about summary {
+  cursor: pointer;
+}
+.about p {
+  max-inline-size: 72ch;
+}
+
+/* ---- A narrower page: each row's choices sit above it ----
+   Side by side needs room for the widest space the page offers, 100ch. */
+
+@media (width < 74rem) {
+  .comparison {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.1rem;
+  }
+  /* The field and the dimension line become rows of their own. */
+  .measure {
+    display: contents;
+  }
+  .width-field {
+    grid-row: 1;
+  }
+  .dimension,
+  #limit {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .variant.first {
+    grid-row: 3;
+  }
+  .variant.second {
+    grid-row: 4;
+  }
+  .authoring,
+  .result,
+  .edge-track {
+    grid-column: 1;
+  }
+  .variant {
+    row-gap: 0.6rem;
+  }
+  /* The grip drags. The edge is drawn beside each row, clear of the
+     choices between them. */
+  .edge-track {
+    grid-row: 2 / 5;
+  }
+  #edge {
+    block-size: 2rem;
+    inset-block: 0 auto;
+    touch-action: none;
+  }
+  #edge::after {
+    content: none;
+  }
+  .result {
+    position: relative;
+  }
+  .result::after {
+    content: "";
+    position: absolute;
+    inset-block: 1.6rem 1.6rem;
+    inset-inline-start: min(var(--available), 100%);
+    border-inline-start: 1px solid var(--quiet);
+  }
+}
+
+/* This is the comparison's presentation, not a card's sizing policy. The
+   panels get equal space; their live rows still receive --available, capped
+   by that space. Subgrid aligns the titles, results and source across panels
+   even when one explanation takes more lines. Stacked view keeps the original
+   room for wider experiments; small windows use it automatically. */
+@media (width >= 52rem) {
+  main:has(.comparison[data-view="side-by-side"]) {
+    max-inline-size: 112rem;
+  }
+  .comparison[data-view="side-by-side"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 2.5rem;
+    padding-inline-end: var(--edge-gutter);
+
+    .measure,
+    .authoring {
+      display: contents;
+    }
+    .width-field {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      padding-block-end: 0.4rem;
+    }
+    .dimension,
+    #limit {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .variant {
+      grid-row: 3 / span 6;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      row-gap: 0.4rem;
+    }
+    .variant.first {
+      grid-column: 1;
+    }
+    .variant.second {
+      grid-column: 2;
+    }
+    .authoring > *,
+    .result {
+      grid-column: 1;
+      margin-block: 0;
+    }
+    .name {
+      grid-row: 1;
+    }
+    .note {
+      grid-row: 2;
+    }
+    .result {
+      grid-row: 3;
+    }
+    .sketch {
+      grid-row: 4;
+    }
+    .illustrative {
+      grid-row: 5;
+    }
+    .resolved {
+      grid-row: 6;
+    }
+
+    /* The single grip above the left panel changes both examples. Each
+       result draws its own offered edge, including the spare row space. */
+    .edge-track {
+      grid-column: 1;
+      grid-row: 2;
+      block-size: 0.7rem;
+    }
+    #edge {
+      inset-block: -0.3rem auto;
+      block-size: 1.5rem;
+      touch-action: none;
+    }
+    #edge::after {
+      content: none;
+    }
+    #edge::before {
+      block-size: 1.3rem;
+    }
+    .result {
+      position: relative;
+      padding-block-end: 0.6rem;
+    }
+    .result::after {
+      content: "";
+      position: absolute;
+      inset-block: 1.6rem 2.2rem;
+      inset-inline-start: min(var(--available), 100%);
+      border-inline-start: 1px solid var(--quiet);
+    }
+  }
+}
+
+/* Keep the two author intentions readable as parallel choices. */
+.note > [data-relation] {
+  display: block;
+}
+
+/* These painted outlines inspect two existing boxes without sizing them. */
+.comparison[data-question="text"] {
+  --text-line: light-dark(#76539a, #d0b3ee);
+  .chapters .chapter:not(:hover) {
+    box-shadow: inset 0 0 0 1px var(--card-line);
+  }
+  .chapters .chapter-title {
+    outline: 1px dashed var(--text-line);
+    outline-offset: 2px;
+    background: color-mix(in srgb, var(--text-line) 6%, transparent);
+  }
+  .note > [data-relation="growth"] {
+    display: none;
+  }
+}
+.boundary-key {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  color: var(--quiet);
+  margin: 0;
+}
+.card-key::before,
+.text-key::before {
+  content: "";
+  display: inline-block;
+  inline-size: 1rem;
+  block-size: 0.7rem;
+  margin-inline-end: 0.4rem;
+  border: 1px solid var(--outline);
+  vertical-align: -0.05em;
+}
+.text-key::before {
+  border-style: dashed;
+  border-color: light-dark(#76539a, #d0b3ee);
+}
+.card-key::before {
+  border-color: var(--card-line);
+}
+
+/* Forced colors suppress box shadows. Preserve the outer boundary without
+   replacing the link's stronger focus outline. */
+@media (forced-colors: active) {
+  .comparison[data-question="text"] .chapters .chapter:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}

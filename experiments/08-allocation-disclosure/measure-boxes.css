@@ -1,0 +1,12 @@
+/* Zero-height boxes that report one width each and never a height, so a
+   change of height never reaches an observer. The slot is the space a row is
+   offered. An extent spans the box it sits in. */
+.slot,
+.extent {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
