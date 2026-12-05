@@ -9,5 +9,5 @@
     "emitDeclarationOnly": true,
     "noEmitOnError": true
   },
-  "include": ["index.ts"]
+  "include": ["index.ts", "experimental/more.ts"]
 }

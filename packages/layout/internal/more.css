@@ -147,11 +147,12 @@
   overflow: auto;
 }
 
-/* Closed: the browser's own rule would give the panel no box at all. Here
-   it keeps one, of no size, that contains its members: they are laid out at
-   their natural size and nothing of them is seen, reached by the keyboard,
-   exposed to assistive technology or added to the row's extent. */
-[data-axiomatic-more="panel"]:not(:popover-open) {
+/* Closed popover, or a non-popover inert parking surface: keeps a zero-size
+   contained box so parked members stay laid out at their natural size for
+   measurement while nothing of them is seen, reached by the keyboard, exposed
+   to assistive technology or added to the row's extent. */
+[data-axiomatic-more="panel"]:not(:popover-open),
+[data-axiomatic-more="parking"] {
   display: flex;
   align-items: start;
   position: absolute;
@@ -168,6 +169,7 @@
   overflow: clip;
   contain: strict;
   visibility: hidden;
+  pointer-events: none;
 }
 
 /* The slot: the row's content-box inline size at zero height, so nothing
