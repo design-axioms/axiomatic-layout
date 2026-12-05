@@ -192,17 +192,15 @@ export const signalRole = "rendered";
 const isAction = (member: Element) =>
   member.localName === "a" || member.localName === "button";
 
-export interface RowParts {
-  /** One line of members, then the trigger, then the panel. */
+export interface RowBaseParts {
+  /** One line of members, then the trigger, then the panel or parking surface. */
   row: HTMLElement;
-  /** The row's own popover: a child of the row with a `popover` attribute. */
-  panel: HTMLElement;
-  /** A child of the row, after its members. It opens the panel natively. */
+  /** A child of the row, after its members. Opens the panel or host chooser. */
   trigger: HTMLButtonElement;
   /**
    * The row's immediate members, in authored order. Each is a child of the
-   * row or, when a previous arrangement left it there, of the panel. Their
-   * own boxes are measured.
+   * row or, when a previous arrangement left it there, of the panel or
+   * parking surface. Their own boxes are measured.
    */
   members: readonly HTMLElement[];
   /** An empty child of the row. Its inline size is the space offered. */
@@ -211,6 +209,25 @@ export interface RowParts {
    * between them. */
   gapMeasure: HTMLElement;
 }
+
+export type RowParts = RowBaseParts &
+  (
+    | {
+        /** The row's own popover: a child of the row with a `popover` attribute. */
+        panel: HTMLElement;
+        parking?: never;
+      }
+    | {
+        /**
+         * A non-popover child of the row where overflowing members are parked:
+         * laid out for measurement, hidden, and kept `inert` and
+         * `aria-hidden="true"` while installed, for rows whose trigger opens a
+         * separate application-owned chooser.
+         */
+        parking: HTMLElement;
+        panel?: never;
+      }
+  );
 
 export interface More {
   /**
@@ -271,31 +288,47 @@ interface Wait {
 /** One element the row was given, and what the row relies on about it. */
 interface Part {
   /** Its {@link partAttribute}. */
-  readonly part: "row" | "panel" | "trigger" | "slot" | "gap" | "member";
+  readonly part:
+    "row" | "panel" | "parking" | "trigger" | "slot" | "gap" | "member";
   /** How an error names it. */
   readonly called: string;
   readonly element: Element;
   readonly relies: readonly Reliance[];
 }
 
+interface OverflowSurface {
+  readonly element: HTMLElement;
+  readonly kind: "panel" | "parking";
+}
+
+function overflowSurface(parts: RowParts): OverflowSurface {
+  const hasPanel = parts.panel !== undefined;
+  const hasParking = parts.parking !== undefined;
+  if (hasPanel && hasParking)
+    throw new Error(
+      "A More row takes either a panel or a parking surface, not both",
+    );
+  if (!hasPanel && !hasParking)
+    throw new Error("A More row requires either a panel or a parking surface");
+  return hasPanel
+    ? { element: parts.panel, kind: "panel" }
+    : { element: parts.parking!, kind: "parking" };
+}
+
 /**
- * More arranges the children of the row and of the panel, and so places
- * every other part. What is inside a member, the trigger's label and where
- * the row itself sits stay the application's.
+ * More arranges the children of the row and of its overflow surface (panel or
+ * parking), and so places every other part. What is inside a member, the
+ * trigger's label and where the row itself sits stay the application's.
  */
-const partsOf = ({
-  row,
-  panel,
-  trigger,
-  slot,
-  gapMeasure,
-  members,
-}: RowParts): Part[] => [
+const partsOf = (
+  { row, trigger, slot, gapMeasure, members }: RowParts,
+  overflow: OverflowSurface,
+): Part[] => [
   { part: "row", called: "row", element: row, relies: ["children"] },
   {
-    part: "panel",
-    called: "panel",
-    element: panel,
+    part: overflow.kind,
+    called: overflow.kind === "panel" ? "panel" : "parking surface",
+    element: overflow.element,
     relies: ["children", "place"],
   },
   { part: "trigger", called: "trigger", element: trigger, relies: ["place"] },
@@ -321,7 +354,8 @@ const beneath: readonly Reliance[] = ["within"];
  * Returns the row's ancestors, each of which must stay unsealed.
  */
 function admissible(
-  { row, panel }: RowParts,
+  row: HTMLElement,
+  overflow: OverflowSurface,
   owned: readonly Part[],
   marked: readonly boolean[],
   owner: Claimant,
@@ -342,13 +376,17 @@ function admissible(
     if (part !== "member") {
       if (parent !== row)
         throw new Error(`A More row's ${called} is a child of the row`);
-    } else if (parent !== row && parent !== panel)
+    } else if (parent !== row && parent !== overflow.element)
       throw new Error(
-        "A member of a More row is a child of the row or of its panel",
+        overflow.kind === "panel"
+          ? "A member of a More row is a child of the row or of its panel"
+          : "A member of a More row is a child of the row or of its parking surface",
       );
   }
-  if (!panel.hasAttribute("popover"))
+  if (overflow.kind === "panel" && !overflow.element.hasAttribute("popover"))
     throw new Error("A More row's panel is a popover");
+  if (overflow.kind === "parking" && overflow.element.hasAttribute("popover"))
+    throw new Error("A More row's parking surface is not a popover");
 
   for (const { called, element, relies } of owned) {
     const found = conflict(owner, element, relies);
@@ -389,15 +427,18 @@ export function installMore(
     parts.row.ownerDocument,
   ),
 ): More {
-  const { row, panel, trigger, slot, gapMeasure } = parts;
+  const overflow = overflowSurface(parts);
+  const { row, trigger, slot, gapMeasure } = parts;
+  const panel = overflow.element;
+  const isPopover = overflow.kind === "panel";
   const page = row.ownerDocument;
   const members = [...parts.members];
   const owner: Claimant = {
     name: "a More row",
     remedy: "Dispose that one first",
   };
-  const owned = partsOf(parts);
-  const around = admissible(parts, owned, marked, owner);
+  const owned = partsOf(parts, overflow);
+  const around = admissible(row, overflow, owned, marked, owner);
 
   // ---- What the row holds ---------------------------------------------------
 
@@ -597,7 +638,7 @@ export function installMore(
       row.removeAttribute(disclosingAttribute);
       if (stale()) return;
     }
-    if (interaction.open) panel.hidePopover();
+    if (isPopover && interaction.open) panel.hidePopover();
   }
 
   function conclude() {
@@ -692,7 +733,7 @@ export function installMore(
     // If application code has put focus somewhere since, it stays there.
     if (lost && row.contains(lost) && unfocused())
       (lost as HTMLElement).focus({ preventScroll: true });
-    if (interaction.open) panel.hidePopover();
+    if (isPopover && interaction.open) panel.hidePopover();
     row.removeAttribute(disclosingAttribute);
   }
 
@@ -719,11 +760,28 @@ export function installMore(
       });
     }
 
+    // A non-popover parking surface stays inert and hidden from assistive
+    // technology while installed, restoring whatever the author wrote on disposal.
+    if (!isPopover) {
+      if (!panel.hasAttribute("inert")) {
+        panel.setAttribute("inert", "");
+        releases.push(() => panel.removeAttribute("inert"));
+      }
+      const authoredHidden = panel.getAttribute("aria-hidden");
+      if (authoredHidden !== "true") {
+        panel.setAttribute("aria-hidden", "true");
+        releases.push(() => {
+          if (authoredHidden === null) panel.removeAttribute("aria-hidden");
+          else panel.setAttribute("aria-hidden", authoredHidden);
+        });
+      }
+    }
+
     decision = coordinator.decide(conclude);
     releases.push(decision.stop);
     interaction = watchInteraction(
       row,
-      panel,
+      isPopover ? panel : undefined,
       (target) =>
         trigger.contains(target)
           ? trigger

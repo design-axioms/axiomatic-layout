@@ -51,7 +51,7 @@ export interface Interaction {
 
 export function watchInteraction(
   row: HTMLElement,
-  panel: HTMLElement,
+  panel: HTMLElement | undefined,
   pressable: (target: Node) => Element | undefined,
   reconsider: () => void,
 ): Interaction {
@@ -100,7 +100,7 @@ export function watchInteraction(
     },
     { signal },
   );
-  panel.addEventListener("toggle", soon, { signal });
+  panel?.addEventListener("toggle", soon, { signal });
 
   // ---- A pointer press, and a native drag that takes one over --------------
 
@@ -210,7 +210,7 @@ export function watchInteraction(
       return focus();
     },
     get open() {
-      return panel.matches(":popover-open");
+      return panel ? panel.matches(":popover-open") : false;
     },
     get pressed() {
       // Removal or transfer need not fire focusout. A native Space action

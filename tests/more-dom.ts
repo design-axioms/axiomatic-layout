@@ -200,7 +200,12 @@ export class FakeElement extends Target {
     if (!this.isConnected || this.disabled || this.tabIndex < -1) return false;
     if (this.tabIndex < 0 && !this.hasAttribute("tabindex")) return false;
     for (let each: FakeElement | null = this; each; each = each.parentNode)
-      if (each.hidden || this.ownerDocument.invisible(each)) return false;
+      if (
+        each.hidden ||
+        each.hasAttribute("inert") ||
+        this.ownerDocument.invisible(each)
+      )
+        return false;
     return true;
   }
   focus(_options?: { preventScroll?: boolean }) {

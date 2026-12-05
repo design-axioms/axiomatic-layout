@@ -22,11 +22,19 @@ const root = path.resolve(import.meta.dirname, "..");
 
 test("the package is built only from its own sources", async () => {
   const result = await build({
-    entryPoints: ["index.ts", "style.css"],
+    entryPoints: [
+      "index.ts",
+      "experimental/more.ts",
+      "style.css",
+      "experimental/more.css",
+    ],
     absWorkingDir: path.join(root, "packages/layout"),
     bundle: true,
+    splitting: true,
+    format: "esm",
     write: false,
     outdir: "dist",
+    chunkNames: "chunks/[name]-[hash]",
     metafile: true,
     logLevel: "silent",
   });
@@ -142,17 +150,32 @@ function inConsumer(source: string) {
   });
 }
 
-test("the archive holds the two public entries and nothing internal", () => {
-  assert.deepEqual(candidate.files, [
+test("the archive holds the public entries, experimental more subpath, and shared chunks without exposing internal files", () => {
+  const nonChunkFiles = candidate.files.filter(
+    (file) => !file.startsWith("dist/chunks/"),
+  );
+  const chunkFiles = candidate.files.filter((file) =>
+    file.startsWith("dist/chunks/"),
+  );
+  assert.deepEqual(nonChunkFiles, [
     "LICENSE-APACHE",
     "LICENSE-MIT",
     "README.md",
+    "dist/experimental/more.css",
+    "dist/experimental/more.d.ts",
+    "dist/experimental/more.js",
     "dist/index.d.ts",
     "dist/index.js",
     "dist/style.css",
     "package.json",
     "style.d.css.ts",
   ]);
+  assert.ok(chunkFiles.length >= 1, "expected shared dist/chunks/*.js entries");
+  assert.equal(
+    candidate.files.some((file) => file.includes("internal/")),
+    false,
+    "archive must not contain dist/internal/ files",
+  );
   const manifest = JSON.parse(
     fs.readFileSync(
       path.join(consumer, "node_modules/@design-axioms/layout/package.json"),
@@ -170,17 +193,39 @@ test("the archive holds the two public entries and nothing internal", () => {
       `The installed package preserves ${name}`,
     );
   }
-  assert.deepEqual(Object.keys(manifest.exports), [".", "./style.css"]);
+  assert.deepEqual(Object.keys(manifest.exports), [
+    ".",
+    "./style.css",
+    "./experimental/more",
+    "./experimental/more.css",
+  ]);
+  const moreDts = fs.readFileSync(
+    path.join(
+      consumer,
+      "node_modules/@design-axioms/layout/dist/experimental/more.d.ts",
+    ),
+    "utf8",
+  );
+  assert.doesNotMatch(moreDts, /internal\//);
   inConsumer(`
     import assert from "node:assert/strict";
     import { readFileSync } from "node:fs";
     import * as layout from "@design-axioms/layout";
+    import * as experimentalMore from "@design-axioms/layout/experimental/more";
     assert.deepEqual(Object.keys(layout), ["registerAuthoredComposition"]);
+    assert.deepEqual(Object.keys(experimentalMore).sort(), [
+      "disclosingAttribute",
+      "installMore",
+      "partAttribute",
+    ]);
     const read = (specifier) =>
       readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
-    // More stays internal: neither entry carries its controller or rules.
+    // Core entries keep More out: neither carries its controller or rules.
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
       assert.doesNotMatch(read(entry), /data-axiomatic-more/);
+    const moreCss = read("@design-axioms/layout/experimental/more.css");
+    assert.doesNotMatch(moreCss, /@import/);
+    assert.match(moreCss, /\\[data-axiomatic-more="?parking"?\\]/);
   `);
 });
 
@@ -214,19 +259,53 @@ test("the archive a publication hands to npm is the candidate's, and a repeat pa
   );
 });
 
-test("an independent application resolves the packed declarations and stylesheet", () => {
+test("an independent application resolves the packed declarations and stylesheets", () => {
   fs.writeFileSync(
     path.join(consumer, "consumer.ts"),
     `
     import "@design-axioms/layout/style.css";
+    import "@design-axioms/layout/experimental/more.css";
     import { registerAuthoredComposition } from "@design-axioms/layout";
+    import {
+      disclosingAttribute,
+      installMore,
+      partAttribute,
+      type More,
+      type RowParts,
+    } from "@design-axioms/layout/experimental/more";
     const actions: { refresh(): void; dispose(): void } =
       registerAuthoredComposition(document.body);
     actions.refresh();
     actions.dispose();
+
+    declare const row: HTMLElement;
+    declare const trigger: HTMLButtonElement;
+    declare const slot: HTMLElement;
+    declare const gapMeasure: HTMLElement;
+    declare const panel: HTMLElement;
+    declare const parking: HTMLElement;
+    declare const members: readonly HTMLElement[];
+
+    const panelParts: RowParts = { row, trigger, panel, members, slot, gapMeasure };
+    const parkingParts: RowParts = { row, trigger, parking, members, slot, gapMeasure };
+    const panelMore: More = installMore(panelParts, [true]);
+    const parkingMore: More = installMore(parkingParts);
+    panelMore.whenDecided(() => {});
+    parkingMore.mark([false]);
+    panelMore.dispose();
+    parkingMore.dispose();
+    void partAttribute;
+    void disclosingAttribute;
+
     // The coordinator a registration uses is not the application's to choose.
     // @ts-expect-error
     registerAuthoredComposition(document.body, undefined);
+    // @ts-expect-error
+    installMore(panelParts, undefined, undefined);
+    // Panel and parking surfaces are mutually exclusive.
+    // @ts-expect-error
+    const both: RowParts = { row, trigger, panel, parking, members, slot, gapMeasure };
+    void both;
   `,
   );
   execFileSync(
@@ -328,5 +407,80 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     assert.equal(JSON.stringify(marks()), authored);
     assert.equal(tree(actions).length, elements);
     assert.equal(observer.targets.size, 0);
+  `);
+});
+
+test("packed @design-axioms/layout and experimental/more share one coordinator and one claims ledger", () => {
+  inConsumer(`
+    import assert from "node:assert/strict";
+    import { registerAuthoredComposition } from "@design-axioms/layout";
+    import { installMore } from "@design-axioms/layout/experimental/more";
+    import { Deliveries, FakeDocument } from ${JSON.stringify(pathToFileURL(path.join(root, "tests/more-dom.ts")).href)};
+
+    const document = new FakeDocument();
+    const switcher = document.createElement("div");
+    switcher.setAttribute("data-axiomatic", "Switcher");
+    const s1 = document.createElement("a");
+    s1.setAttribute("data-axiomatic-atom", "");
+    const s2 = document.createElement("button");
+    s2.setAttribute("data-axiomatic-atom", "");
+    switcher.append(s1, s2);
+
+    const row = document.createElement("nav");
+    const m1 = document.createElement("a");
+    const m2 = document.createElement("a");
+    const trigger = document.createElement("button");
+    const parking = document.createElement("div");
+    const slot = document.createElement("span");
+    const gapMeasure = document.createElement("span");
+    gapMeasure.append(document.createElement("span"), document.createElement("span"));
+    row.append(m1, m2, trigger, parking, slot, gapMeasure);
+    document.body.append(switcher, row);
+
+    const before = Deliveries.created.length;
+    const composition = registerAuthoredComposition(switcher);
+    const more = installMore({
+      row: row,
+      trigger: trigger,
+      parking: parking,
+      members: [m1, m2],
+      slot: slot,
+      gapMeasure: gapMeasure,
+    });
+    assert.equal(
+      Deliveries.created.length,
+      before + 1,
+      "both entrypoints share one ResizeObserver coordinator",
+    );
+
+    assert.throws(
+      () => {
+        for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
+          child.setAttribute("data-axiomatic-atom", "");
+        row.setAttribute("data-axiomatic", "Shelf");
+        registerAuthoredComposition(row);
+      },
+      /already belongs to a More row/,
+    );
+    more.dispose();
+    row.setAttribute("data-axiomatic", "Shelf");
+    for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
+      child.setAttribute("data-axiomatic-atom", "");
+    const shelf = registerAuthoredComposition(row);
+    assert.throws(
+      () =>
+        installMore({
+          row: row,
+          trigger: trigger,
+          parking: parking,
+          members: [m1, m2],
+          slot: slot,
+          gapMeasure: gapMeasure,
+        }),
+      /already belongs to/,
+    );
+
+    shelf.dispose();
+    composition.dispose();
   `);
 });

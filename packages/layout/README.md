@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of single-line native actions—such as links and buttons—without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior stays internal and is not part of this package's public surface.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior is exposed only under the unstable `@design-axioms/layout/experimental/more` subpath and is not part of the main entry.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -87,7 +87,16 @@ A Switcher is decided from the natural widths of the atoms below it and the gaps
 - **Inert measurement `div` children:** a group accepts appended `div` children. They are inert and take no room, and they count for `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks. Containers with restricted children such as `<ul>` or `<table>` need a different integration; arbitrary framework reconciliation is not qualified.
 - **One DOM tree, horizontal writing:** the composition is in horizontal writing mode and within one DOM tree.
 
-Wrapping paragraphs or arbitrary prose, images or late-sizing content, members whose width depends on a group's arrangement, and the internal `More` overflow behavior are outside this contract.
+Wrapping paragraphs or arbitrary prose, images or late-sizing content, members whose width depends on a group's arrangement, and the experimental `More` overflow behavior are outside the core layout contract.
+
+## Experimental `More` subpath
+
+For consumers integrating overflow rows before the public API settles, the package exposes:
+
+- `@design-axioms/layout/experimental/more` (`installMore`, `partAttribute`, `disclosingAttribute`, `RowParts`, `RowBaseParts`, `More`)
+- `@design-axioms/layout/experimental/more.css`
+
+`installMore` accepts either a native `popover` `panel` surface or a non-popover `inert` `parking` surface (for hosts that provide their own chooser popover), and shares the document's single `ResizeObserver` coordinator and element ownership ledger with `@design-axioms/layout`. Both subpaths remain unstable and may change or be removed without a major version bump while the package is in alpha.
 
 ## Building a local archive from source
 
@@ -98,4 +107,4 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /tmp
 ```
 
-This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES module with its TypeScript declarations, and the built stylesheet with a declaration that lets TypeScript check its import. All implementation sources live inside this package: `index.ts`, `style.css`, and `internal/`.
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the experimental `More` subpath) with their TypeScript declarations, and the built stylesheets with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `style.css`, `experimental/`, and `internal/`.

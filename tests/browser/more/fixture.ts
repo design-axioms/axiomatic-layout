@@ -2,13 +2,15 @@
 import {
   installMore,
   type More,
+  type RowBaseParts,
   type RowParts,
 } from "../../../packages/layout/internal/more.ts";
 import { registerAuthoredComposition } from "../../../packages/layout/index.ts";
 
 type Check = { label: string; pass: boolean; detail?: unknown };
 type Result = { checks: Check[]; errors: string[]; geometryReads: string[] };
-interface Fixture extends RowParts {
+interface Fixture extends RowBaseParts {
+  panel: HTMLElement;
   host: HTMLElement;
   before: HTMLButtonElement;
   after: HTMLButtonElement;
@@ -602,6 +604,151 @@ async function decidedReentry(): Promise<void> {
     first.dispose();
   }
 }
+async function parkingSurface() {
+  const host = document.createElement("section");
+  const before = button("Before"),
+    after = button("After");
+  const row = document.createElement("nav");
+  row.className = "row";
+  row.style.inlineSize = "160px";
+  const a = button("Alpha"),
+    b = button("Bravo"),
+    c = button("Charlie"),
+    d = button("Delta");
+  const members = [a, b, c, d];
+  const trigger = button("More");
+  trigger.className = "trigger";
+  const parking = document.createElement("div");
+  const slot = document.createElement("span"),
+    gapMeasure = document.createElement("span");
+  gapMeasure.append(
+    document.createElement("span"),
+    document.createElement("span"),
+  );
+  row.append(...members, trigger, parking, slot, gapMeasure);
+
+  // Separate host-owned chooser popover outside the row, opened by More's trigger.
+  const chooser = document.createElement("div");
+  chooser.id = `chooser-${++sequence}`;
+  chooser.className = "panel";
+  chooser.setAttribute("popover", "auto");
+  const chooserButton = button("Pick Delta");
+  chooser.append(chooserButton);
+  trigger.setAttribute("popovertarget", chooser.id);
+
+  host.append(before, row, chooser, after);
+  stage.append(host);
+  const controller = installMore(
+    { row, trigger, parking, slot, gapMeasure, members },
+    [true, false, false, false],
+  );
+  try {
+    await settle();
+    check(
+      "parking surface carries data-axiomatic-more=parking, inert, and aria-hidden",
+      parking.getAttribute("data-axiomatic-more") === "parking" &&
+        parking.hasAttribute("inert") &&
+        parking.getAttribute("aria-hidden") === "true",
+      {
+        part: parking.getAttribute("data-axiomatic-more"),
+        inert: parking.hasAttribute("inert"),
+        hidden: parking.getAttribute("aria-hidden"),
+      },
+    );
+    check(
+      "parking overflows members cleanly without adding horizontal scroll to the row",
+      d.parentNode === parking &&
+        row.hasAttribute("data-axiomatic-more-disclosing") &&
+        row.scrollWidth <= row.clientWidth + 1,
+      {
+        dParent: d.parentNode === parking ? "parking" : "row",
+        scrollWidth: row.scrollWidth,
+        clientWidth: row.clientWidth,
+      },
+    );
+
+    // Parked member is inert and cannot receive focus.
+    before.focus();
+    d.focus();
+    check(
+      "parked member inside inert parking declines focus",
+      document.activeElement === before,
+      document.activeElement?.textContent,
+    );
+
+    // Size changes inside inert parking are still observed by ResizeObserver.
+    const beforeWidth = d.getBoundingClientRect().width;
+    d.style.inlineSize = "180px";
+    await settle();
+    const afterWidth = d.getBoundingClientRect().width;
+    let decidedAfterMark = false;
+    controller.mark([false, false, false, true]);
+    controller.whenDecided(() => {
+      decidedAfterMark = true;
+    });
+    await settle();
+    check(
+      "ResizeObserver still tracks width changes of members inside inert parking",
+      afterWidth > beforeWidth + 40 &&
+        decidedAfterMark &&
+        d.parentNode === parking,
+      {
+        beforeWidth,
+        afterWidth,
+        decidedAfterMark,
+        dParent: d.parentNode === parking ? "parking" : "row",
+      },
+    );
+
+    // Shrinking the marked member promotes it automatically back into the row.
+    d.style.inlineSize = "80px";
+    await settle();
+    check(
+      "shrinking a marked parked member promotes it into the row",
+      d.parentNode === row,
+      d.parentNode === row ? "row" : "parking",
+    );
+
+    // Widening removes More's trigger while keeping the host's external chooser open.
+    chooser.showPopover();
+    row.style.inlineSize = "600px";
+    await settle();
+    check(
+      "widening returns all parked members without dismissing an external host chooser",
+      members.every((m) => m.parentNode === row) &&
+        !row.hasAttribute("data-axiomatic-more-disclosing") &&
+        chooser.matches(":popover-open"),
+      {
+        allInRow: members.every((m) => m.parentNode === row),
+        disclosing: row.hasAttribute("data-axiomatic-more-disclosing"),
+        chooserOpen: chooser.matches(":popover-open"),
+      },
+    );
+    chooser.hidePopover();
+
+    // Narrow, then dispose: restores members and removes inert/aria-hidden added by More.
+    row.style.inlineSize = "160px";
+    await settle();
+    controller.dispose();
+    check(
+      "disposing a parking More row returns members and restores authored attributes",
+      members.every((m) => m.parentNode === row) &&
+        !parking.hasAttribute("data-axiomatic-more") &&
+        !parking.hasAttribute("inert") &&
+        !parking.hasAttribute("aria-hidden"),
+      {
+        allInRow: members.every((m) => m.parentNode === row),
+        part: parking.getAttribute("data-axiomatic-more"),
+        inert: parking.hasAttribute("inert"),
+        hidden: parking.getAttribute("aria-hidden"),
+      },
+    );
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+}
+
 async function run(): Promise<Result> {
   const result: Result = { checks: [], errors: [], geometryReads: [] };
   active = result;
@@ -619,6 +766,7 @@ async function run(): Promise<Result> {
     await replaceAndMark();
     await whenDecided();
     await decidedReentry();
+    await parkingSurface();
     await settle();
     check(
       "one shared ResizeObserver",

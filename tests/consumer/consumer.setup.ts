@@ -110,12 +110,16 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     ).sort();
   const module = fromConsumer(path.join(installed, "dist/index.js"));
   const stylesheet = fromConsumer(path.join(installed, "dist/style.css"));
+  const chunks = fs
+    .readdirSync(path.join(installed, "dist/chunks"))
+    .map((name) => fromConsumer(path.join(installed, "dist/chunks", name)));
   expect(read("dist/meta.json")).toEqual(
-    [module, stylesheet, "src/main.ts"].sort(),
+    [module, ...chunks, stylesheet, "src/main.ts"].sort(),
   );
   expect(read("qualification/dist/meta.json")).toEqual(
     [
       module,
+      ...chunks,
       stylesheet,
       "qualification/fixture.ts",
       "qualification/layout.css",

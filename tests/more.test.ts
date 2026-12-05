@@ -10,6 +10,7 @@ import {
   installMore,
   partAttribute,
   signalRole,
+  type RowBaseParts,
   type RowParts,
 } from "../packages/layout/internal/more.ts";
 import {
@@ -1106,9 +1107,12 @@ test("each group gets one inert signal and each action none; disposal and a refu
 test("a row that is not one row is refused before anything changes", () => {
   const row = investigation();
   const { parts, coordinator, document, outside } = row;
-  const refused = (changed: Partial<RowParts>, marked: readonly boolean[]) =>
+  const refused = (
+    changed: Partial<RowBaseParts & { panel: HTMLElement }>,
+    marked: readonly boolean[],
+  ) =>
     assert.throws(() =>
-      installMore({ ...parts, ...changed }, marked, coordinator),
+      installMore({ ...parts, ...changed } as RowParts, marked, coordinator),
     );
   const stray = document.createElement("div") as unknown as HTMLElement;
 
@@ -2375,4 +2379,225 @@ test("when disappearing More hands focus to a returning control, whenDecided wai
   assert.deepEqual(seen, ["alert"]);
   assert.deepEqual(document.errors, []);
   more.dispose();
+});
+
+test("parking surface: validates non-popover contract and manages inert + aria-hidden across install and dispose", () => {
+  const { document, coordinator, named, row: makeRow } = page();
+  const a = named("a", "a");
+  const b = named("a", "b");
+  const r = makeRow(a, b);
+  const parking = named("div", "parking");
+  r.element.append(parking);
+
+  // Passing both panel and parking is rejected
+  assert.throws(
+    () =>
+      installMore(
+        {
+          row: r.element,
+          panel: r.panel,
+          parking,
+          trigger: r.trigger,
+          slot: r.slot,
+          gapMeasure: r.gapMeasure,
+          members: [a, b],
+        } as unknown as RowParts,
+        [false, false],
+        coordinator,
+      ),
+    /either a panel or a parking surface, not both/,
+  );
+
+  // Passing neither panel nor parking is rejected
+  assert.throws(
+    () =>
+      installMore(
+        {
+          row: r.element,
+          trigger: r.trigger,
+          slot: r.slot,
+          gapMeasure: r.gapMeasure,
+          members: [a, b],
+        } as unknown as RowParts,
+        [false, false],
+        coordinator,
+      ),
+    /requires either a panel or a parking surface/,
+  );
+
+  // Passing a popover as parking is rejected
+  assert.throws(
+    () =>
+      installMore(
+        {
+          row: r.element,
+          parking: r.panel,
+          trigger: r.trigger,
+          slot: r.slot,
+          gapMeasure: r.gapMeasure,
+          members: [a, b],
+        } as unknown as RowParts,
+        [false, false],
+        coordinator,
+      ),
+    /parking surface is not a popover/,
+  );
+
+  // Passing a parking element outside row is rejected
+  const stray = named("div", "stray");
+  document.body.append(stray);
+  assert.throws(
+    () =>
+      installMore(
+        {
+          row: r.element,
+          parking: stray,
+          trigger: r.trigger,
+          slot: r.slot,
+          gapMeasure: r.gapMeasure,
+          members: [a, b],
+        } as unknown as RowParts,
+        [false, false],
+        coordinator,
+      ),
+    /parking surface is a child of the row/,
+  );
+
+  // Un-authored inert / aria-hidden are added while installed and restored on dispose
+  r.panel.remove();
+  const more1 = installMore(
+    {
+      row: r.element,
+      parking,
+      trigger: r.trigger,
+      slot: r.slot,
+      gapMeasure: r.gapMeasure,
+      members: [a, b],
+    } as unknown as RowParts,
+    [false, false],
+    coordinator,
+  );
+  assert.equal(parking.getAttribute(partAttribute), "parking");
+  assert.equal(parking.hasAttribute("inert"), true);
+  assert.equal(parking.getAttribute("aria-hidden"), "true");
+  assert.equal(parking.listening, 0, "no toggle listener on parking surface");
+  more1.dispose();
+  assert.equal(parking.getAttribute(partAttribute), null);
+  assert.equal(parking.hasAttribute("inert"), false);
+  assert.equal(parking.getAttribute("aria-hidden"), null);
+
+  // Pre-authored inert + aria-hidden="true" are preserved on dispose; aria-hidden="false" is restored
+  parking.setAttribute("inert", "");
+  parking.setAttribute("aria-hidden", "false");
+  const more2 = installMore(
+    {
+      row: r.element,
+      parking,
+      trigger: r.trigger,
+      slot: r.slot,
+      gapMeasure: r.gapMeasure,
+      members: [a, b],
+    } as unknown as RowParts,
+    [false, false],
+    coordinator,
+  );
+  assert.equal(parking.hasAttribute("inert"), true);
+  assert.equal(parking.getAttribute("aria-hidden"), "true");
+  more2.dispose();
+  assert.equal(parking.hasAttribute("inert"), true);
+  assert.equal(parking.getAttribute("aria-hidden"), "false");
+  assert.deepEqual(document.errors, []);
+});
+
+test("parking surface: overflows, promotes via mark + whenDecided, blocks focus while parked, and hands off disappearing trigger without hidePopover", async () => {
+  const { document, observer, coordinator, named, outside } = page();
+  const open = named("a", "open");
+  const runs = named("a", "runs");
+  const alert = named("a", "alert");
+  const follow = named("a", "follow");
+  const row = named("nav", "row");
+  const trigger = named("button", "trigger");
+  const parking = named("div", "parking");
+  const slot = named("span", "slot");
+  const gapMeasure = named("span", "gap");
+  gapMeasure.append(document.createElement("span"));
+  gapMeasure.append(document.createElement("span"));
+  const members = [open, runs, alert, follow];
+  row.append(...members, trigger, parking, slot, gapMeasure);
+  document.body.append(row);
+
+  // Guard: hidePopover must never be called on a non-popover parking surface.
+  let hidePopoverCalls = 0;
+  parking.hidePopover = () => {
+    hidePopoverCalls++;
+    throw new Error("hidePopover must not be called on a parking surface");
+  };
+
+  const more = installMore(
+    {
+      row,
+      parking,
+      trigger,
+      slot,
+      gapMeasure,
+      members,
+    } as unknown as RowParts,
+    [true, false, false, false],
+    coordinator,
+  );
+  const inRow = () =>
+    members
+      .filter((m) => m.parentNode === row)
+      .map((m) => m.getAttribute("data-name"));
+  const parked = () =>
+    members
+      .filter((m) => m.parentNode === parking)
+      .map((m) => m.getAttribute("data-name"));
+
+  // Narrow width (34): Open (10) fits with More (8) + gap (2) = 20; Runs (24), Alert (20), Follow (18) park inside inert parking.
+  observer.deliver(
+    [slot, 34, 0],
+    [gapMeasure, 2, 1],
+    [trigger, 8, 20],
+    [open, 10, 20],
+    [runs, 24, 20],
+    [alert, 20, 20],
+    [follow, 18, 20],
+  );
+  assert.deepEqual(inRow(), ["open"]);
+  assert.deepEqual(parked(), ["runs", "alert", "follow"]);
+  assert.equal(row.hasAttribute(disclosingAttribute), true);
+
+  // Parked members are inert and decline focus.
+  outside.focus();
+  follow.focus();
+  assert.equal(document.activeElement, outside);
+
+  // Marking Follow (18 + 2 + 8 = 28 <= 34) promotes it into row and invokes whenDecided once settled.
+  const promoted: string[][] = [];
+  more.mark([false, false, false, true]);
+  more.whenDecided(() => promoted.push(inRow() as string[]));
+  assert.deepEqual(promoted, [["follow"]]);
+  assert.deepEqual(parked(), ["open", "runs", "alert"]);
+
+  // Widening while trigger has focus hands focus to returning control and never calls hidePopover.
+  trigger.focus();
+  await settle();
+  observer.deliver([slot, 120, 0]);
+  assert.deepEqual(inRow(), ["open", "runs", "alert", "follow"]);
+  assert.deepEqual(parked(), []);
+  assert.equal(row.hasAttribute(disclosingAttribute), false);
+  assert.equal(document.activeElement, open);
+  assert.equal(hidePopoverCalls, 0);
+
+  // Narrowing again, then disposing, restores authored order without calling hidePopover.
+  outside.focus();
+  await settle();
+  observer.deliver([slot, 34, 0]);
+  assert.deepEqual(parked(), ["open", "runs", "alert"]);
+  more.dispose();
+  assert.deepEqual(inRow(), ["open", "runs", "alert", "follow"]);
+  assert.deepEqual(parked(), []);
+  assert.equal(hidePopoverCalls, 0);
+  assert.deepEqual(document.errors, []);
 });
