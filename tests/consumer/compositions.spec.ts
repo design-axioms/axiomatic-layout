@@ -512,6 +512,14 @@ test("wrapping atoms adapt cleanly in nested Switchers without hysteresis or ove
   expect(await arrangement(heading)).toBe("row");
   expect(await arrangement(actions)).toBe("row");
 
+  // Direct wide -> narrow -> wide jumps skip intermediate widths cleanly without ResizeObserver errors.
+  await offer(host, heading, 200);
+  expect(await arrangement(heading)).toBe("column");
+  expect(await arrangement(actions)).toBe("column");
+  await offer(host, heading, wide);
+  expect(await arrangement(heading)).toBe("row");
+  expect(await arrangement(actions)).toBe("row");
+
   // A Shelf keeps data-axiomatic-atom="wrap" unwrapped and scrollable.
   const wrapShelfHost = page.locator("#wrap-shelf-host");
   const wrapShelf = page.locator("#wrap-shelf");
@@ -531,4 +539,92 @@ test("wrapping atoms adapt cleanly in nested Switchers without hysteresis or ove
   expect(
     await wrapShelf.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeGreaterThan(0);
+});
+
+test("wrapping atoms inside singleton nested Stack and Switcher settle without oscillation or ResizeObserver loops", async ({
+  page,
+}) => {
+  await page.goto("/qualification/index.html");
+  await page.evaluate(() => {
+    const stack = document.querySelector<HTMLElement>("#wrap-stack")!;
+    const singleton = document.querySelector<HTMLElement>("#wrap-singleton")!;
+    (
+      window as typeof window & {
+        wrapTargets?: Registration[];
+      }
+    ).wrapTargets = [
+      window.qualification.register(stack),
+      window.qualification.register(singleton),
+    ];
+  });
+  try {
+    const sampleFrames = (group: Locator) =>
+      group.evaluate(
+        (el) =>
+          new Promise<(string | null)[]>((resolve) => {
+            const seen: (string | null)[] = [];
+            const tick = () => {
+              seen.push(el.getAttribute("data-axiomatic-arrangement"));
+              if (seen.length === 6) resolve(seen);
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+
+    for (const [hostId, groupId, linkId] of [
+      ["#wrap-stack-host", "#wrap-stack", "#wrap-stack-link"],
+      ["#wrap-singleton-host", "#wrap-singleton", "#wrap-singleton-link"],
+    ] as const) {
+      const host = page.locator(hostId);
+      const group = page.locator(groupId);
+      const link = page.locator(linkId);
+      await painted(group);
+
+      await offer(host, group, 600);
+      await offer(host, group, 200);
+      const frames = await sampleFrames(group);
+      expect(new Set(frames).size).toBe(1);
+      expect(
+        await host.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      expect(
+        await link.evaluate((el) => el.getBoundingClientRect().width),
+      ).toBeLessThanOrEqual(200.5);
+      expect(
+        await link.evaluate((el) => el.getBoundingClientRect().height),
+      ).toBeGreaterThan(36);
+
+      await offer(host, group, 600);
+      expect(
+        await link.evaluate((el) => el.getBoundingClientRect().width),
+      ).toBeGreaterThan(200);
+      expect(
+        await host.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    }
+
+    // Also confirm registering #wrap-stack while already narrow settles with zero ResizeObserver errors.
+    const stackHost = page.locator("#wrap-stack-host");
+    const stackGroup = page.locator("#wrap-stack");
+    await page.evaluate(() => {
+      const w = window as typeof window & { wrapTargets?: Registration[] };
+      w.wrapTargets?.[0]?.dispose();
+    });
+    await offer(stackHost, stackGroup, 200);
+    await page.evaluate(() => {
+      const w = window as typeof window & { wrapTargets?: Registration[] };
+      const stack = document.querySelector<HTMLElement>("#wrap-stack")!;
+      if (w.wrapTargets)
+        w.wrapTargets[0] = window.qualification.register(stack);
+    });
+    await painted(stackGroup);
+    const narrowStartFrames = await sampleFrames(stackGroup);
+    expect(new Set(narrowStartFrames).size).toBe(1);
+  } finally {
+    await page.evaluate(() => {
+      const w = window as typeof window & { wrapTargets?: Registration[] };
+      for (const reg of w.wrapTargets ?? []) reg.dispose();
+    });
+  }
 });

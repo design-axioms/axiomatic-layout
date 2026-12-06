@@ -33,6 +33,14 @@
 [data-axiomatic="Shelf"] > [data-axiomatic-atom="wrap"] {
   max-inline-size: none;
 }
+/* Nested groups inside a Stack or Switcher stay bounded by their parent's
+   inline size, so a wrapping atom's border box stays `min(natural, slot)` in
+   both row and column arrangements instead of expanding on a mode flip.
+   Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
+:is([data-axiomatic="Stack"], [data-axiomatic="Switcher"])
+  > [data-axiomatic-level] {
+  max-inline-size: 100%;
+}
 /* `primitives.css` gives every group a display, which would otherwise win
    over the browser's own rule for `hidden`. */
 [data-axiomatic-level][hidden] {

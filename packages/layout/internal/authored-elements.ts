@@ -15,7 +15,11 @@
  * one-line width when room exists (`inline-size: max-content`) and wraps inside
  * its slot (`max-inline-size: 100%; box-sizing: border-box`) when narrower in a
  * column or Stack (keeping `max-inline-size: none` inside a Shelf so it
- * scrolls). Both keep Switcher's fit requirement faithful without cloning DOM:
+ * scrolls). Nested groups inside a Stack or Switcher stay bounded by
+ * `max-inline-size: 100%`, so a wrapping atom's reported border box stays
+ * `min(natural, slot)` identically in row and column arrangements instead of
+ * expanding on a mode flip. Both keep Switcher's fit requirement faithful
+ * without cloning DOM:
  *
  * - an atom requires its border-box inline size;
  * - a Stack requires its widest member;
