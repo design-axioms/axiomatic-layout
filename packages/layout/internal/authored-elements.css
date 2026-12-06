@@ -33,6 +33,63 @@
 [data-axiomatic="Shelf"] > [data-axiomatic-atom="wrap"] {
   max-inline-size: none;
 }
+/* An opaque container atom fills its column or Stack (`inline-size: 100%`) while
+   isolating its contents from ancestors (`container-type: inline-size`) and
+   clearing inherited row direction so any composition nested inside decides from
+   its own slot. In a Shelf or non-equal Switcher row it starts from
+   `--axiomatic-measure`. */
+[data-axiomatic-atom="container"] {
+  box-sizing: border-box;
+  container-type: inline-size;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  align-self: stretch;
+  inline-size: 100%;
+  min-inline-size: 0;
+  --axiomatic-unbounded-direction: initial;
+}
+:is(
+    [data-axiomatic="Shelf"],
+    [data-axiomatic="Switcher"][data-axiomatic-arrangement="row"]:not(
+        [data-axiomatic-allocation="equal"]
+      )
+  )
+  > [data-axiomatic-atom="container"] {
+  inline-size: var(--axiomatic-measure, 0px);
+}
+:is(
+    [data-axiomatic="Shelf"],
+    [data-axiomatic="Switcher"][data-axiomatic-arrangement="row"]:not(
+        [data-axiomatic-allocation="equal"]
+      )
+  )
+  > [data-axiomatic="Stack"]
+  > [data-axiomatic-atom="container"] {
+  min-inline-size: var(--axiomatic-measure, 0px);
+}
+/* Row allocation for Switchers: `equal` gives equal Grid tracks (`n × max`);
+   `grow` shares extra row space among groups and `container` atoms from their
+   starts. Direct fixed/wrap atoms stay at their natural sizes (`justify-self:
+   start` in Grid, `flex: none` in Flex) so observed sizes remain invariant
+   across arrangements. */
+[data-axiomatic="Switcher"][data-axiomatic-allocation="equal"][data-axiomatic-arrangement="row"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+[data-axiomatic="Switcher"][data-axiomatic-allocation="equal"][data-axiomatic-arrangement="row"]
+  > [data-axiomatic-atom]:not([data-axiomatic-atom="container"]) {
+  justify-self: start;
+}
+[data-axiomatic="Switcher"][data-axiomatic-allocation="grow"][data-axiomatic-arrangement="row"]
+  > [data-axiomatic-level] {
+  flex: 1 0 auto;
+}
+[data-axiomatic="Switcher"][data-axiomatic-allocation="grow"][data-axiomatic-arrangement="row"]
+  > [data-axiomatic-atom="container"] {
+  flex: 1 0 var(--axiomatic-measure, 0px);
+  inline-size: auto;
+}
 /* Nested groups inside a Stack or Switcher stay bounded by their parent's
    inline size, so a wrapping atom's border box stays `min(natural, slot)` in
    both row and column arrangements instead of expanding on a mode flip.
@@ -62,9 +119,26 @@
   contain: strict;
   column-gap: inherit;
 }
-[data-axiomatic-mechanical="ruler"] > * {
+[data-axiomatic-mechanical="ruler"] > :not([data-axiomatic-ruler="measure"]) {
   display: flex;
   inline-size: max-content;
   block-size: 1px;
   column-gap: inherit;
+}
+[data-axiomatic-mechanical="ruler"] > [data-axiomatic-ruler="measure"] {
+  display: block;
+  inline-size: var(--axiomatic-measure, 0px);
+  block-size: 1px;
+}
+[data-axiomatic-mechanical="enclosure"] {
+  box-sizing: content-box;
+  inline-size: 0;
+  block-size: 1px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: inherit;
+  border-block: 0;
+  border-inline-width: inherit;
+  border-inline-style: inherit;
+  border-color: transparent;
 }

@@ -628,3 +628,146 @@ test("wrapping atoms inside singleton nested Stack and Switcher settle without o
     });
   }
 });
+
+test("equal allocation, enclosed cards, asymmetric grow, and container containment settle cleanly without ResizeObserver loops", async ({
+  page,
+}) => {
+  await page.goto("/qualification/index.html");
+  await page.evaluate(() => {
+    const w = window as typeof window & { phase4b?: Registration[] };
+    w.phase4b = [
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#chapters-equal")!,
+      ),
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#chapters-three")!,
+      ),
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#grow-asym")!,
+      ),
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#grow-diff")!,
+      ),
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#nested-container-outer")!,
+      ),
+      window.qualification.register(
+        document.querySelector<HTMLElement>("#nested-container-inner")!,
+      ),
+    ];
+  });
+  try {
+    // 1. Two enclosed equal-track cards match widths in row, stack in column, and jump directly without hysteresis.
+    const eqHost = page.locator("#chapters-equal-host");
+    const eq = page.locator("#chapters-equal");
+    await painted(eq);
+    const [prevBox, nextBox] = await boxes(eq);
+    expect(await arrangement(eq)).toBe("row");
+    expect(
+      Math.abs(
+        prevBox!.right - prevBox!.left - (nextBox!.right - nextBox!.left),
+      ),
+    ).toBeLessThan(1.5);
+
+    const eqNeed = await eq.evaluate((el) => {
+      const measure = el
+        .querySelector<HTMLElement>(
+          "[data-axiomatic='Stack'] [data-axiomatic-ruler='measure']",
+        )!
+        .getBoundingClientRect().width;
+      const enc = el
+        .querySelector<HTMLElement>(
+          "[data-axiomatic='Stack'] [data-axiomatic-mechanical='enclosure']",
+        )!
+        .getBoundingClientRect().width;
+      const gap = el
+        .querySelector<HTMLElement>(
+          ":scope > [data-axiomatic-mechanical='ruler'] > :first-child",
+        )!
+        .getBoundingClientRect().width;
+      return 2 * (measure + enc) + gap;
+    });
+    await offer(eqHost, eq, Math.floor(eqNeed) - 4);
+    expect(await arrangement(eq)).toBe("column");
+    // Direct column -> wide jump and wide -> 220 -> wide convergence.
+    await offer(eqHost, eq, 760);
+    expect(await arrangement(eq)).toBe("row");
+    await offer(eqHost, eq, 220);
+    expect(await arrangement(eq)).toBe("column");
+    expect(
+      await eqHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await offer(eqHost, eq, 760);
+    expect(await arrangement(eq)).toBe("row");
+
+    // 2. Three equal tracks follow n * max + 2 * gap cleanly.
+    const threeHost = page.locator("#chapters-three-host");
+    const three = page.locator("#chapters-three");
+    await painted(three);
+    await offer(threeHost, three, 900);
+    expect(await arrangement(three)).toBe("row");
+    const threeWidths = (await boxes(three)).map((b) => b.right - b.left);
+    expect(Math.max(...threeWidths) - Math.min(...threeWidths)).toBeLessThan(2);
+    await offer(threeHost, three, 560);
+    expect(await arrangement(three)).toBe("column");
+
+    // 3. Asymmetric grow ignores wide unbroken <code> inside container atom; button stays natural width while card takes remaining space.
+    const asymHost = page.locator("#grow-asym-host");
+    const asym = page.locator("#grow-asym");
+    const asymBtn = page.locator("#grow-asym-btn");
+    const btnNatural = await asymBtn.evaluate(
+      (el) => el.getBoundingClientRect().width,
+    );
+    await offer(asymHost, asym, 700);
+    expect(await arrangement(asym)).toBe("row");
+    const [btnBox, cardBox] = await boxes(asym);
+    const btnW = btnBox!.right - btnBox!.left;
+    const cardW = cardBox!.right - cardBox!.left;
+    expect(btnW).toBeCloseTo(btnNatural, 1);
+    expect(cardW).toBeGreaterThan(btnW + 40);
+    await offer(asymHost, asym, 200);
+    expect(await arrangement(asym)).toBe("column");
+    expect(
+      await asymHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    const [, narrowCardBox] = await boxes(asym);
+    expect(narrowCardBox!.right - narrowCardBox!.left).toBeLessThanOrEqual(
+      200.5,
+    );
+
+    // Asymmetric measures across two Stacks share surplus equally without clamping/overflow.
+    const diffHost = page.locator("#grow-diff-host");
+    const diff = page.locator("#grow-diff");
+    await offer(diffHost, diff, 700);
+    expect(await arrangement(diff)).toBe("row");
+    const [narrowCard, wideCard] = await boxes(diff);
+    const diffDelta =
+      wideCard!.right - wideCard!.left - (narrowCard!.right - narrowCard!.left);
+    expect(diffDelta).toBeGreaterThan(20);
+    await offer(diffHost, diff, 340);
+    expect(await arrangement(diff)).toBe("column");
+
+    // 4. Independent Switcher nested inside a container atom adapts to the card's width in both outer modes.
+    const nestedHost = page.locator("#nested-container-host");
+    const outer = page.locator("#nested-container-outer");
+    const inner = page.locator("#nested-container-inner");
+    await offer(nestedHost, outer, 860);
+    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+
+    // Outer stays row while each equal track (~302px - 34px = 268px) is narrower than inner row (~325px):
+    await offer(nestedHost, outer, 620);
+    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "column");
+
+    // Outer stacks at 440px, freeing the whole card width (~406px) so inner returns to row inside column!
+    await offer(nestedHost, outer, 440);
+    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "column");
+    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+  } finally {
+    await page.evaluate(() => {
+      const w = window as typeof window & { phase4b?: Registration[] };
+      for (const reg of w.phase4b ?? []) reg.dispose();
+    });
+  }
+});

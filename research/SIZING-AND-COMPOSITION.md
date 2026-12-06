@@ -95,6 +95,16 @@ Removing repeated markup earns its place only if the constraints become easier t
 
 These questions should have concrete examples and explicit decisions before changing behavior or author obligations. They need not block the bounded source distillation above or the already separate package-consumer work.
 
+### Phase 4B application-owned contract (6 December 2026)
+
+Informed by real `ts-docs` consumers (`Files` heading and `.chapter-nav`), `@design-axioms/layout` now carries the twin-free subset established above for application-owned DOM:
+
+- **Wrapping and isolated container atoms:** `data-axiomatic-atom="wrap"` preserves `max-content` fit when room exists while wrapping cleanly in narrow columns; `data-axiomatic-atom="container"` isolates arbitrary subtrees with `container-type: inline-size` (zero ResizeObserver loop risk, clearing inherited `--axiomatic-unbounded-direction`) and takes its starting contribution from the enclosing group's `--axiomatic-measure` ruler. Inside a `container` atom (`"place"`-only claim), independent nested Switchers or `More` rows adapt to that container's allocated width without claiming conflicts.
+- **Enclosed nested groups:** measured nested groups report their length-resolved inline padding and border via an inert `enclosure` probe without leaking internal sizes out.
+- **Row allocation modes on `Switcher`:** `data-axiomatic-allocation="equal"` (`n × max(starts) + gaps` in row fit, CSS Grid equal tracks when `row`) and `data-axiomatic-allocation="grow"` (`flex: 1 0 auto`, or `flex: 1 0 var(--axiomatic-measure, 0px)` on direct `container` atoms).
+
+Still deliberately left open and outside this package contract: content ceilings narrower than `--axiomatic-measure`, row-only one-line stops requiring hidden title twins, content-exact short-title prose shrinking without duplication, and general spacing/density algebra across arbitrary trees.
+
 ## Qualification
 
 `pnpm test:browser` builds the comparison and runs [its browser tests](../tests/browser/sizing/chapters.spec.ts) in Chromium, Firefox and WebKit. They drive the page through its own controls and state this model's constraints for the controlled chapter specimen:

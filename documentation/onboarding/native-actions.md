@@ -135,7 +135,7 @@ Your application therefore owns its first-paint and no-JavaScript layout fallbac
 }
 ```
 
-Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—default atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered. Use `data-axiomatic-atom="wrap"` when an atom (such as a breadcrumb or a long link label) should take its natural single-line width when room exists and wrap cleanly within its slot on narrow columns instead of overflowing.
+Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—default atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered. Use `data-axiomatic-atom="wrap"` when an atom (such as a breadcrumb or a long link label) should take its natural single-line width when room exists and wrap cleanly within its slot on narrow columns instead of overflowing, or `data-axiomatic-atom="container"` with `--axiomatic-measure` on its parent group when an enclosed subtree needs an inline-size containment boundary and a declared starting measure.
 
 ## 5. Resize the host and lengthen a real label
 
@@ -176,7 +176,7 @@ Every marked group declares one `data-axiomatic` arrangement:
 - **`Shelf`** keeps its members in one horizontal row, scrolling horizontally when narrower than its members.
 - **`Switcher`** puts all of its members in one row when their intrinsic widths and gaps fit the slot, and all of them in one column otherwise.
 
-Groups can nest inside other groups as long as every direct child of a group is either another marked group or a `data-axiomatic-atom` element (wrap text inside an atom rather than leaving bare text directly inside a group). Keep any group nested inside a `Switcher` **undecorated and unbounded**—give it no inline padding, border, margin, or width bound of its own. Put decoration and width constraints on an external host wrapper (the outermost `Switcher` may carry its own padding and border).
+Groups can nest inside other groups as long as every direct child of a group is either another marked group or a `data-axiomatic-atom` element (wrap text inside an atom rather than leaving bare text directly inside a group). A `Switcher` can also declare `data-axiomatic-allocation="equal" | "grow"` to share row space equally (`grid-auto-columns: minmax(0, 1fr)` with matching starts) or grow members equally from their individual starts. Nested groups may carry length-resolved inline padding and border (their enclosure is measured automatically), while inline margin stays `0`; inside `Stack` or `Switcher` they remain bounded at `max-inline-size: 100%`.
 
 ### Registering inside a shadow root
 

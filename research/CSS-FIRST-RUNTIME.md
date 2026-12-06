@@ -204,12 +204,12 @@ Text, fonts, padding, density and visibility changes invalidate through native b
 
 The supported boundary is deliberately specific:
 
-- A host supplies an independent inline size. An individual action can overflow a narrower slot; the consumer provides native horizontal scrolling and keyboard access.
-- Atoms preserve natural sizing: no wrapping, shrinking, stretching or member margins, and at least one nonzero rendered dimension. A visible 0×0 atom cannot be distinguished from a hidden atom by these observations. Empty **groups** have a separate rendered signal and are supported.
-- Nested groups have no inline padding/border/margin or independent width bound. Gap values must resolve independently of the ruler’s size; percentage gaps are outside this contract.
-- Group containers must accept inert mechanical `div` children. Those children affect `:empty` and `:last-child`; `ul`/table integration is outside this adapter.
-- Runtime metadata and mechanical attributes are reserved. Transfer between independently registered compositions releases the source registration’s ownership before acquiring the destination’s.
-- Wrapping prose, images, independently bounded children, vertical writing and cross-shadow authored nesting remain separate contract work. The next user decision is how prose contributes a requirement, before extending this adapter to it.
+- A host supplies an independent inline size. An individual fixed atom can overflow a narrower slot; `data-axiomatic-atom="wrap"` wraps inside narrow columns/Stacks while keeping `max-content` in wide slots, and `data-axiomatic-atom="container"` isolates its interior with `container-type: inline-size` and draws its starting contribution from its enclosing group's `--axiomatic-measure` ruler (requiring `refresh()` after toggling `hidden`).
+- Fixed/wrap atoms preserve natural/wrap CSS sizing with zero margin and at least one nonzero rendered dimension (`0×0` means hidden). Container atoms claim only `"place"` in `claims.ts`, so independent compositions or `More` rows can be mounted inside them.
+- Nested groups may carry length-resolved inline padding and border (measured automatically through a `1px` `enclosure` probe) with zero inline margin. Percentage gaps, paddings, or measures are outside this contract.
+- Group containers must accept inert mechanical `div` children (`slot`, `ruler`, and `enclosure`). Those children affect `:empty` and `:last-child`; `ul`/table integration is outside this adapter.
+- Runtime metadata and mechanical attributes are reserved. Switchers may also declare `data-axiomatic-allocation="equal" | "grow"`. Transfer between independently registered compositions releases the source registration’s ownership before acquiring the destination’s.
+- Row-only one-line stops, ceilings narrower than starting measure, images, vertical writing and cross-shadow authored nesting remain separate contract work.
 
 ## Observing an explanation without changing the layout
 

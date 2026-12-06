@@ -749,6 +749,96 @@ async function parkingSurface() {
   }
 }
 
+/** A More row inside an authored `container` atom coexists with an enclosing
+ *  `Switcher > Stack` without claim conflicts or ResizeObserver loops. */
+async function containerHostedMore(): Promise<void> {
+  const host = document.createElement("div");
+  host.style.inlineSize = "760px";
+  const outer = document.createElement("div");
+  outer.setAttribute("data-axiomatic", "Switcher");
+  outer.setAttribute("data-axiomatic-allocation", "equal");
+  const card = document.createElement("div");
+  card.setAttribute("data-axiomatic", "Stack");
+  card.style.padding = "8px 12px";
+  card.style.border = "1px solid";
+  const cardBody = document.createElement("div");
+  cardBody.setAttribute("data-axiomatic-atom", "container");
+  card.style.setProperty("--axiomatic-measure", "12ch");
+  const sibling = button("Continue");
+  sibling.setAttribute("data-axiomatic-atom", "");
+
+  const row = document.createElement("nav");
+  row.className = "row";
+  row.style.inlineSize = "100%";
+  const trigger = button("More");
+  trigger.className = "trigger";
+  const panel = document.createElement("div");
+  panel.id = `panel-${++sequence}`;
+  panel.className = "panel";
+  panel.setAttribute("popover", "auto");
+  trigger.setAttribute("popovertarget", panel.id);
+  const members = [button("Source"), button("Definitions"), button("Examples")];
+  const rowSlot = document.createElement("span");
+  const gap = document.createElement("span");
+  gap.append(document.createElement("span"), document.createElement("span"));
+  row.append(...members, trigger, panel, rowSlot, gap);
+
+  cardBody.append(row);
+  card.append(cardBody);
+  outer.append(card, sibling);
+  host.append(outer);
+  stage.append(host);
+
+  const composition = registerAuthoredComposition(outer);
+  const controller = installMore(
+    {
+      row,
+      trigger,
+      panel,
+      members,
+      slot: rowSlot,
+      gapMeasure: gap,
+    },
+    [true, false, false],
+  );
+  try {
+    await settle();
+    check(
+      "container-hosted More settles with enclosing equal Switcher in row mode",
+      outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+        members.every((m) => m.parentNode === row),
+      { arrangement: outer.getAttribute("data-axiomatic-arrangement") },
+    );
+
+    host.style.inlineSize = "220px";
+    await settle();
+    check(
+      "container-hosted More adapts cleanly when outer Switcher stacks to column",
+      outer.getAttribute("data-axiomatic-arrangement") === "column" &&
+        members[0]!.parentNode === row &&
+        members[2]!.parentNode === panel &&
+        row.hasAttribute("data-axiomatic-more-disclosing"),
+      {
+        arrangement: outer.getAttribute("data-axiomatic-arrangement"),
+        inPanel: members.filter((m) => m.parentNode === panel).length,
+      },
+    );
+
+    host.style.inlineSize = "760px";
+    await settle();
+    check(
+      "container-hosted More returns members when outer width recovers",
+      outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+        members.every((m) => m.parentNode === row),
+      { arrangement: outer.getAttribute("data-axiomatic-arrangement") },
+    );
+  } finally {
+    controller.dispose();
+    composition.dispose();
+    host.remove();
+  }
+}
+
 async function run(): Promise<Result> {
   const result: Result = { checks: [], errors: [], geometryReads: [] };
   active = result;
@@ -767,6 +857,7 @@ async function run(): Promise<Result> {
     await whenDecided();
     await decidedReentry();
     await parkingSurface();
+    await containerHostedMore();
     await settle();
     check(
       "one shared ResizeObserver",

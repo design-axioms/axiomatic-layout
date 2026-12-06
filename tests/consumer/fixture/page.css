@@ -27,7 +27,8 @@ body {
   font: inherit;
   text-decoration: none;
 }
-#heading-host {
+#heading-host,
+#nested-container-host {
   inline-size: 900px;
 }
 #heading-crumbs {
@@ -38,4 +39,46 @@ body {
   padding: 0;
   border: 0;
   list-style: none;
+}
+:is(#chapters-equal, #chapters-three, #grow-asym, #nested-container-outer) {
+  --axiomatic-measure: 24ch;
+}
+#grow-diff-narrow {
+  --axiomatic-measure: 16ch;
+}
+#grow-diff-wide {
+  --axiomatic-measure: 28ch;
+}
+:is(
+    #chapters-equal,
+    #chapters-three,
+    #grow-asym,
+    #grow-diff,
+    #nested-container-outer
+  )
+  > [data-axiomatic="Stack"] {
+  padding: 12px 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+:is(
+    #chapters-equal,
+    #chapters-three,
+    #grow-asym,
+    #grow-diff,
+    #nested-container-outer
+  )
+  > [data-axiomatic="Stack"]
+  > :is(small, [data-axiomatic-atom="container"]) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+#grow-asym-card > [data-axiomatic-atom="container"] {
+  overflow-x: auto;
+}
+.unbroken-code {
+  white-space: nowrap;
 }
