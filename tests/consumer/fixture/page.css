@@ -27,3 +27,15 @@ body {
   font: inherit;
   text-decoration: none;
 }
+#heading-host {
+  inline-size: 900px;
+}
+#heading-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}

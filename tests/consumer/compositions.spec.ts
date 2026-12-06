@@ -27,6 +27,8 @@ declare global {
       shadowed: Registration;
       mixed: Registration;
       shelf: Registration;
+      heading: Registration;
+      wrapShelf: Registration;
     };
     /** A registration a check makes after the page has loaded. */
     later: Registration;
@@ -284,7 +286,14 @@ test("registrations share one observer and one record of ownership, and stay ind
   expect(await arrangement(later)).toBe("row");
 
   await page.evaluate(() => {
-    for (const name of ["nested", "shadowed", "mixed", "shelf"] as const)
+    for (const name of [
+      "nested",
+      "shadowed",
+      "mixed",
+      "shelf",
+      "heading",
+      "wrapShelf",
+    ] as const)
       window.qualification[name].dispose();
     window.later.dispose();
   });
@@ -410,7 +419,7 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
   // nothing is observed for it. A Stack registered now is not observed
   // either, and neither group has gained a child.
   await page.evaluate(() => {
-    for (const name of ["nested", "shadowed", "mixed"] as const)
+    for (const name of ["nested", "shadowed", "mixed", "heading"] as const)
       window.qualification[name].dispose();
     const later = document.createElement("div");
     later.id = "later";
@@ -452,4 +461,74 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
           .filter((rule) => rule instanceof CSSImportRule).length,
     ),
   ).toBe(0);
+});
+
+test("wrapping atoms adapt cleanly in nested Switchers without hysteresis or overflow, and scroll in a Shelf", async ({
+  page,
+}) => {
+  await page.goto("/qualification/index.html");
+  const host = page.locator("#heading-host");
+  const heading = page.locator("#heading");
+  const actions = page.locator("#heading-actions");
+  const docLink = page.locator("#heading-doc");
+  await painted(heading);
+
+  const headingNeed = await rowWidth(heading);
+  const wide = Math.ceil(headingNeed) + 40;
+  await offer(host, heading, wide);
+  expect(await arrangement(heading)).toBe("row");
+  expect(await arrangement(actions)).toBe("row");
+  const actRowWidth = await rowWidth(actions);
+
+  // Narrower than outer row, wide enough for actions row: outer stacks while actions remain one row.
+  const intermediate = Math.max(
+    Math.ceil(actRowWidth) + 20,
+    Math.floor(headingNeed) - 10,
+  );
+  await offer(host, heading, intermediate);
+  expect(await arrangement(heading)).toBe("column");
+  expect(await arrangement(actions)).toBe("row");
+
+  // Narrower than the long link's single-line width: inner Switcher stacks and both wrap inside host without overflowing.
+  await offer(host, heading, 200);
+  expect(await arrangement(heading)).toBe("column");
+  expect(await arrangement(actions)).toBe("column");
+  expect(await host.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  expect(
+    await docLink.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeLessThanOrEqual(200.5);
+  expect(
+    await docLink.evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeGreaterThan(36);
+
+  // Returning to the same intermediate width from below converges to the identical arrangement.
+  await offer(host, heading, intermediate);
+  expect(await arrangement(heading)).toBe("column");
+  expect(await arrangement(actions)).toBe("row");
+
+  await offer(host, heading, wide);
+  expect(await arrangement(heading)).toBe("row");
+  expect(await arrangement(actions)).toBe("row");
+
+  // A Shelf keeps data-axiomatic-atom="wrap" unwrapped and scrollable.
+  const wrapShelfHost = page.locator("#wrap-shelf-host");
+  const wrapShelf = page.locator("#wrap-shelf");
+  const shelfNeed = await rowWidth(wrapShelf);
+  const firstNatural = await wrapShelf
+    .locator("a")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().width);
+  await offer(wrapShelfHost, wrapShelf, shelfNeed - 40);
+  expect(await arrangement(wrapShelf)).toBe("row");
+  expect(
+    await wrapShelf
+      .locator("a")
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeCloseTo(firstNatural, 1);
+  expect(
+    await wrapShelf.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeGreaterThan(0);
 });

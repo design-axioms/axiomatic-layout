@@ -70,6 +70,47 @@
           <a data-axiomatic-atom href="#alert">Alert</a>
         </div>
       </div>
+
+      <h2>Wrapping atoms in nested Switchers and Shelf</h2>
+      <div class="host" id="heading-host">
+        <div id="heading" data-axiomatic="Switcher">
+          <ol
+            id="heading-crumbs"
+            data-axiomatic-atom="wrap"
+            aria-label="Breadcrumb"
+          >
+            <li><a href="#files">Files</a></li>
+            <li><span>/</span></li>
+            <li><span>documentation</span></li>
+            <li><span>/</span></li>
+            <li><span>onboarding</span></li>
+            <li><span>/</span></li>
+            <li><span>index.md</span></li>
+          </ol>
+          <nav
+            id="heading-actions"
+            data-axiomatic="Switcher"
+            aria-label="Heading actions"
+          >
+            <a id="heading-doc" data-axiomatic-atom="wrap" href="#guide"
+              >Select declarations from a source tree</a
+            >
+            <a id="heading-gh" data-axiomatic-atom="wrap" href="#github"
+              >GitHub</a
+            >
+          </nav>
+        </div>
+      </div>
+      <div class="host" id="wrap-shelf-host">
+        <div id="wrap-shelf" data-axiomatic="Shelf">
+          <a data-axiomatic-atom="wrap" href="#wide-one"
+            >Select declarations from a source tree</a
+          >
+          <a data-axiomatic-atom="wrap" href="#wide-two"
+            >Inspect the published module surface</a
+          >
+        </div>
+      </div>
     </main>
     <script type="module" src="./dist/fixture.js"></script>
   </body>

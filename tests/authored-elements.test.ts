@@ -835,3 +835,53 @@ test("an element that changes between atom and group stays in its composition", 
   composition.dispose();
   register(group("Stack", more)).dispose();
 });
+
+test("wrapping atoms share Switcher fit measurement and invalid atom values refuse cleanly", () => {
+  const { observer, group, atom, register } = setup();
+  const breadcrumb = atom("ol");
+  breadcrumb.setAttribute("data-axiomatic-atom", "wrap");
+  const primary = atom("a");
+  primary.setAttribute("data-axiomatic-atom", "wrap");
+  const secondary = atom("a");
+  secondary.setAttribute("data-axiomatic-atom", "wrap");
+  const inner = group("Switcher", primary, secondary);
+  const outer = group("Switcher", breadcrumb, inner);
+  const composition = register(outer);
+
+  observer.deliver(
+    wide(breadcrumb, 240),
+    wide(primary, 180),
+    wide(secondary, 60),
+    gap(outer, 20),
+    gap(inner, 16),
+    slot(outer, 530),
+    slot(inner, 530),
+  );
+  assert.equal(mode(outer), "row");
+  assert.equal(mode(inner), "row");
+
+  // Too narrow for outer row, wide enough for inner row: outer stacks while actions remain a row.
+  observer.deliver(slot(outer, 400), slot(inner, 400));
+  assert.equal(mode(outer), "column");
+  assert.equal(mode(inner), "row");
+
+  // Clamped in column mode below natural primary width: inner stacks and outer never re-enters row.
+  observer.deliver(
+    wide(breadcrumb, 200),
+    wide(primary, 200),
+    slot(outer, 200),
+    slot(inner, 200),
+  );
+  assert.equal(mode(outer), "column");
+  assert.equal(mode(inner), "column");
+
+  composition.dispose();
+  assert.deepEqual([...outer.attributes.keys()], ["data-axiomatic"]);
+
+  // Invalid data-axiomatic-atom values throw before mutating the composition.
+  const bad = atom("a");
+  bad.setAttribute("data-axiomatic-atom", "warp");
+  const rejected = group("Switcher", bad);
+  assert.throws(() => register(rejected), /empty or "wrap", not "warp"/);
+  assert.deepEqual([...rejected.attributes.keys()], ["data-axiomatic"]);
+});
