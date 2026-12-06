@@ -2,21 +2,17 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.1",
-      "newVersion": "0.1.0-alpha.2",
+      "oldVersion": "0.1.0-alpha.2",
+      "newVersion": "0.1.0-alpha.3",
       "tagName": "alpha",
       "constraints": [
         {
           "impact": "minor",
           "reason": "Appears in changelog section :rocket: Enhancement"
-        },
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :house: Internal"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-05)\n\n* @design-axioms/layout 0.1.0-alpha.2 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#19](https://github.com/design-axioms/axiomatic-layout/pull/19) Add More inert parking surface and experimental/more subpath export ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#11](https://github.com/design-axioms/axiomatic-layout/pull/11) Add sizing model and interactive chapter-card comparison ([@wycats](https://github.com/wycats))\n\n#### :house: Internal\n* `@design-axioms/layout`\n  * [#17](https://github.com/design-axioms/axiomatic-layout/pull/17) Add internal whenDecided handoff for More placement ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-06)\n\n* @design-axioms/layout 0.1.0-alpha.3 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#20](https://github.com/design-axioms/axiomatic-layout/pull/20) Add data-axiomatic-atom=\"wrap\" for wrapping native members ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }

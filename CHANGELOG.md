@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-06)
+
+* @design-axioms/layout 0.1.0-alpha.3 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#20](https://github.com/design-axioms/axiomatic-layout/pull/20) Add data-axiomatic-atom="wrap" for wrapping native members ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-05)
 
 * @design-axioms/layout 0.1.0-alpha.2 (minor)
