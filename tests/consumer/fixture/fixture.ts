@@ -12,6 +12,8 @@ const shadowed = document
 
 const mixed = document.querySelector<HTMLElement>("#mixed")!;
 const shelf = document.querySelector<HTMLElement>("#shelf")!;
+const heading = document.querySelector<HTMLElement>("#heading")!;
+const wrapShelf = document.querySelector<HTMLElement>("#wrap-shelf")!;
 
 Object.assign(window, {
   qualification: {
@@ -22,5 +24,7 @@ Object.assign(window, {
     shadowed: registerAuthoredComposition(shadowed),
     mixed: registerAuthoredComposition(mixed),
     shelf: registerAuthoredComposition(shelf),
+    heading: registerAuthoredComposition(heading),
+    wrapShelf: registerAuthoredComposition(wrapShelf),
   },
 });

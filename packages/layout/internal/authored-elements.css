@@ -2,10 +2,17 @@
    geometry in `primitives.css`. Load both in the same scope; neither depends
    on the other's order. Nothing here names a kind of content or sets type. */
 
-/* An atom's width is its own. It does not shrink, wrap or stretch, so its
-   border box is the same in a row and in a column, and a Switcher can be
-   decided from it. In a row it sits on the row's baseline; across a column
-   `baseline` is `flex-start`, which is what keeps it from stretching.
+/* An atom's width is its own. By default (`data-axiomatic-atom=""`) it does not
+   shrink, wrap or stretch, so its border box is the same in a row and in a
+   column, and a Switcher can be decided from it. In a row it sits on the row's
+   baseline; across a column `baseline` is `flex-start`, which keeps it from
+   stretching.
+
+   With `data-axiomatic-atom="wrap"`, an atom keeps its natural one-line width
+   whenever its slot can hold it (`inline-size: max-content`), and wraps cleanly
+   within its slot (`max-inline-size: 100%`) when narrower in a column or Stack
+   instead of overflowing or reporting ragged fit-content widths. Under a Shelf
+   it stays unwrapped so the Shelf scrolls horizontally.
 
    These declarations, and the margin below, are the contract the Switcher's
    sum relies on. They have ordinary specificity. Application CSS that
@@ -14,6 +21,25 @@
   flex: none;
   align-self: baseline;
   white-space: nowrap;
+}
+[data-axiomatic-atom="wrap"] {
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+[data-axiomatic="Shelf"] > [data-axiomatic-atom="wrap"] {
+  max-inline-size: none;
+}
+/* Nested groups inside a Stack or Switcher stay bounded by their parent's
+   inline size, so a wrapping atom's border box stays `min(natural, slot)` in
+   both row and column arrangements instead of expanding on a mode flip.
+   Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
+:is([data-axiomatic="Stack"], [data-axiomatic="Switcher"])
+  > [data-axiomatic-level] {
+  max-inline-size: 100%;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
    over the browser's own rule for `hidden`. */

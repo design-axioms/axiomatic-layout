@@ -9,10 +9,17 @@
  * element, so focus, state, values and listeners are untouched by an
  * arrangement change or a refresh.
  *
- * An atom is a member whose width is its own: it does not wrap, shrink or
- * stretch (`authored-elements.css`), so its border box is the same in a row
- * and in a column. That is what lets a Switcher's requirement come from the
- * real boxes, with no copy of them:
+ * An atom keeps its own natural inline size when its slot fits it
+ * (`authored-elements.css`): default `data-axiomatic-atom=""` never wraps,
+ * shrinks or stretches, while `data-axiomatic-atom="wrap"` takes its natural
+ * one-line width when room exists (`inline-size: max-content`) and wraps inside
+ * its slot (`max-inline-size: 100%; box-sizing: border-box`) when narrower in a
+ * column or Stack (keeping `max-inline-size: none` inside a Shelf so it
+ * scrolls). Nested groups inside a Stack or Switcher stay bounded by
+ * `max-inline-size: 100%`, so a wrapping atom's reported border box stays
+ * `min(natural, slot)` identically in row and column arrangements instead of
+ * expanding on a mode flip. Both keep Switcher's fit requirement faithful
+ * without cloning DOM:
  *
  * - an atom requires its border-box inline size;
  * - a Stack requires its widest member;
@@ -45,9 +52,11 @@
  *
  * - Every child of a group is a group or an atom. Text placed directly in a
  *   group would be a member the sums cannot see, so it is refused (checked).
- * - An atom keeps the stylesheet's contract: no wrapping, shrinking,
- *   stretching or margin. Application CSS that overrides one of those
- *   declarations breaks the sum without any error.
+ * - An atom keeps the stylesheet's contract: default `data-axiomatic-atom`
+ *   does not wrap, shrink, stretch or take margin; `data-axiomatic-atom="wrap"`
+ *   keeps natural width when room exists and wraps inside its slot when
+ *   narrower. Application CSS that overrides one of those declarations breaks
+ *   the sum without any error.
  * - A rendered atom has a size. A box reported as 0x0 is taken to be not
  *   rendered, because that is all the browser reports for `display: none`,
  *   so a visible atom with no size at all takes no gap.
@@ -247,6 +256,11 @@ export function registerAuthoredComposition(
       if (!child.hasAttribute(atomAttribute))
         throw new Error(
           `A member of an authored ${kind} is a group or an atom (${atomAttribute}): <${child.tagName.toLowerCase()}>`,
+        );
+      const atomValue = child.getAttribute(atomAttribute);
+      if (atomValue !== "" && atomValue !== "wrap")
+        throw new Error(
+          `A ${atomAttribute} attribute is empty or "wrap", not "${atomValue}"`,
         );
       refuse(child, "atom", sealed);
       members.push({ kind: "Atom", element: child });

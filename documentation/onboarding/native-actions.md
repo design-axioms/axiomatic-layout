@@ -135,7 +135,7 @@ Your application therefore owns its first-paint and no-JavaScript layout fallbac
 }
 ```
 
-Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered.
+Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—default atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered. Use `data-axiomatic-atom="wrap"` when an atom (such as a breadcrumb or a long link label) should take its natural single-line width when room exists and wrap cleanly within its slot on narrow columns instead of overflowing.
 
 ## 5. Resize the host and lengthen a real label
 
