@@ -37,7 +37,7 @@
     "prettier": "3.10.1",
     "release-plan": "0.20.1",
     "shiki": "4.1.0",
-    "ts-docs-fresh": "file:documentation/vendor/ts-docs-reader-542a9bc2b953d0d2.tgz",
+    "ts-docs-fresh": "file:documentation/vendor/ts-docs-reader-68114dd0d9efb3df.tgz",
     "typescript": "7.1.0-beta"
   },
   "license": "(MIT OR Apache-2.0)"

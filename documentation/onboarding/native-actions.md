@@ -7,7 +7,7 @@ Suppose your app already renders a small group of native controls—for example,
 > [!NOTE]
 > **Alpha release:** `@design-axioms/layout` is published on npm as an experimental alpha, under the `alpha` dist-tag. The steps below install it with `@alpha`. To try a checkout that is not yet released, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) at the end of this guide.
 >
-> `data-axiomatic` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions. Prose measure, general nested sizing, growth ceilings, and final library API names remain open.
+> `data-axiomatic*` attributes, `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names for single-line native actions, wrappable atoms, isolated container subtrees, enclosed nested groups, and overflow rows. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open.
 
 ## 1. Start from the controls your app already owns
 
@@ -176,7 +176,34 @@ Every marked group declares one `data-axiomatic` arrangement:
 - **`Shelf`** keeps its members in one horizontal row, scrolling horizontally when narrower than its members.
 - **`Switcher`** puts all of its members in one row when their intrinsic widths and gaps fit the slot, and all of them in one column otherwise.
 
-Groups can nest inside other groups as long as every direct child of a group is either another marked group or a `data-axiomatic-atom` element (wrap text inside an atom rather than leaving bare text directly inside a group). A `Switcher` can also declare `data-axiomatic-allocation="equal" | "grow"` to share row space equally (`grid-auto-columns: minmax(0, 1fr)` with matching starts) or grow members equally from their individual starts. Nested groups may carry length-resolved inline padding and border (their enclosure is measured automatically), while inline margin stays `0`; inside `Stack` or `Switcher` they remain bounded at `max-inline-size: 100%`.
+A `Switcher` can also declare `data-axiomatic-allocation` to control how row space is distributed when it is in row mode:
+
+- **`data-axiomatic-allocation="equal"`** gives all members matching CSS Grid tracks (`n × max(member) + gaps`, `grid-auto-columns: minmax(0, 1fr)`), while direct fixed and `wrap` atoms stay at their natural widths inside their tracks (`justify-self: start`).
+- **`data-axiomatic-allocation="grow"`** shares extra row space across nested groups and `data-axiomatic-atom="container"` members from their starting widths (`flex: 1 0 ...`), while direct fixed and `wrap` atoms keep their natural widths.
+- When `data-axiomatic-allocation` is omitted, row members keep their starting sizes.
+
+Every direct child of a group must be either another marked group or a `data-axiomatic-atom` element (wrap text inside an atom rather than leaving bare text directly inside a group):
+
+- **`data-axiomatic-atom`** (default): single-line natural-width action or label (`white-space: nowrap`, non-shrinking, non-stretching).
+- **`data-axiomatic-atom="wrap"`**: wrappable member (such as a breadcrumb or long link label) that measures at its natural one-line width when room exists and wraps cleanly inside its slot (`max-inline-size: 100%`) when narrower in a column or `Stack` (while scrolling unwrapped inside a `Shelf`).
+- **`data-axiomatic-atom="container"`**: isolated subtree (`container-type: inline-size`) that fills its column/`Stack`, clears inherited row/allocation variables for its descendants, and draws its starting row width from `--axiomatic-measure` resolved in its enclosing group's typography (call `composition.refresh()` after toggling `hidden`). May host an independent nested composition or a `More` row.
+
+Nested groups may carry length-resolved inline padding and border (their enclosure is measured automatically via an inert `enclosure` probe), while inline margin stays `0`. Inside a `Stack` or `Switcher`, nested groups stay bounded at `max-inline-size: 100%`, and `Switcher` row allocation (`equal` / `grow`) and container starting widths propagate cleanly through nested `Stack`s and CSS-inherited rows.
+
+### Overflow rows with `@design-axioms/layout/more`
+
+For application-owned action rows that move overflowing items behind a popover or chooser trigger, the package provides the `@design-axioms/layout/more` subpath and its standalone stylesheet `@design-axioms/layout/more.css`:
+
+```ts
+import "@design-axioms/layout/more.css";
+import { installMore } from "@design-axioms/layout/more";
+
+const more = installMore({ row, trigger, members, panel });
+```
+
+`installMore(parts, preferred?)` accepts `{ row, trigger, members }` plus either a native `popover` `panel` child of `row` or a non-popover `parking` child (kept `inert` and `aria-hidden="true"` while installed for rows whose trigger opens a separate application-owned chooser). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them on `dispose()`. The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
+
+`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger, and container-depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts cleanly inside nested `Switcher` compositions without observer loops or claim conflicts. (`@design-axioms/layout/experimental/more` and `@design-axioms/layout/experimental/more.css` remain temporarily as `@deprecated` aliases forwarding to `./more` and `./more.css`.)
 
 ### Registering inside a shadow root
 
@@ -199,9 +226,9 @@ if (group) {
 
 This native-action adapter is intentionally bounded so a Switcher can measure your real controls without cloning them:
 
-- **Qualified contract:** single-line, natural-width native actions (links, buttons, short labels) that keep the stylesheet's no-wrap, no-shrink, no-stretch, and zero-margin rules and have at least one nonzero rendered dimension; nested `Stack`, `Shelf`, and `Switcher` groups (undecorated and unbounded inside a `Switcher`); `hidden` members; horizontal writing mode within one DOM tree; length-resolved `column-gap` (not percentages); and an independently sized host slot (with `scrollbar-gutter: stable` on classic-scrollbar scrolling hosts).
-- **Measurement `div` children and framework ownership:** the runtime appends inert, zero-footprint `div` measurement boxes inside each registered group (removed on `dispose()`). Because they are real DOM children, they affect `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks, and do not fit containers with restricted child models such as `<ul>` or `<table>`. Arbitrary framework integration that reconciles a group's children is not qualified.
-- **Outside this alpha & open design work:** the optional `More` overflow behavior stays internal and is not part of the public alpha contract. Wrapping paragraphs and prose measure, images and late-sizing content, members whose width depends on a group's arrangement, general nested sizing, growth ceilings, spacing algebra, and final public API names remain open. The `Stack(…)`, `Shelf(…)`, and `Switcher(…)` notation in [Core concepts](index.md) is teaching notation, and the guide's wrapping-prose examples use a separate teaching model that does not extend this native-action contract.
+- **Qualified contract:** single-line natural-width native actions (links, buttons, short labels) plus `data-axiomatic-atom="wrap"` and `data-axiomatic-atom="container"` atoms; nested `Stack`, `Shelf`, and `Switcher` groups (with length-resolved inline padding/border and `data-axiomatic-allocation="equal" | "grow"`); `More` overflow rows via `@design-axioms/layout/more` and `@design-axioms/layout/more.css`; `hidden` members; horizontal writing mode within one DOM tree; length-resolved `column-gap`, nested inline padding/border, and `--axiomatic-measure` (not percentages); and an independently sized host slot (with `scrollbar-gutter: stable` on classic-scrollbar scrolling hosts).
+- **Measurement `div` children and framework ownership:** the runtime appends inert, zero-footprint `div` measurement boxes inside each registered group (and inside a `More` row when `slot` or `gapMeasure` is omitted, removed on `dispose()`). Because they are real DOM children, they affect `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks, and do not fit containers with restricted child models such as `<ul>` or `<table>`. Arbitrary framework integration that reconciles a group's children is not qualified.
+- **Outside this alpha & open design work:** prose measure and prose ceilings (wrapping paragraphs and arbitrary prose), images and late-sizing content, members whose width depends on a group's arrangement outside the `wrap` and `container` contracts, general spacing and hierarchy algebra, page shells, and final public API names remain open. The `Stack(…)`, `Shelf(…)`, and `Switcher(…)` notation in [Core concepts](index.md) is teaching notation, and the guide's wrapping-prose examples use a separate teaching model that does not extend this native-action contract.
 
 For the full attribute table, provisional spacing levels (`--axiomatic-space`), and validation rules, read [the `@design-axioms/layout` package contract](../../packages/layout/README.md). To explore how `Stack`, `Shelf`, and `Switcher` preserve hierarchy across widths, start with [Core concepts](index.md).
 
@@ -243,12 +270,12 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /path/to/your-app/vendor
 ```
 
-Reference the packed archive in your project's `package.json`. Its name carries the `version` in `packages/layout/package.json`, such as `design-axioms-layout-0.1.0-alpha.0.tgz`:
+Reference the packed archive in your project's `package.json`. Its name carries the `version` in `packages/layout/package.json`, such as `design-axioms-layout-0.1.0-alpha.5.tgz`:
 
 ```json
 {
   "dependencies": {
-    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.0.tgz"
+    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.5.tgz"
   }
 }
 ```
