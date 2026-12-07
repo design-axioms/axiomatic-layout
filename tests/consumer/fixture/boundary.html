@@ -109,6 +109,63 @@
           </div>
         </axiomatic-layout>
       </div>
+
+      <div class="host" id="level-preserve-host">
+        <div
+          id="level-preserve-outer"
+          data-axiomatic="Stack"
+          data-axiomatic-level="1"
+        >
+          <div id="level-preserve-container" data-axiomatic-atom="container">
+            <axiomatic-layout id="level-preserve-boundary">
+              <div id="level-preserve-l3" data-axiomatic="Stack">
+                <div id="level-preserve-l2" data-axiomatic="Stack">
+                  <div id="level-preserve-l1" data-axiomatic="Stack">
+                    <span data-axiomatic-atom>Deep item</span>
+                  </div>
+                </div>
+              </div>
+            </axiomatic-layout>
+          </div>
+          <div
+            id="level-preserve-direct-container"
+            data-axiomatic-atom="container"
+          >
+            <axiomatic-layout id="level-preserve-direct-boundary">
+              <div id="level-preserve-direct-l2" data-axiomatic="Stack">
+                <div data-axiomatic="Stack">
+                  <span data-axiomatic-atom>Direct nested item</span>
+                </div>
+              </div>
+            </axiomatic-layout>
+          </div>
+        </div>
+      </div>
+
+      <div class="host" id="font-boundary-host">
+        <axiomatic-layout id="font-boundary-outer-boundary">
+          <div
+            id="font-boundary-outer"
+            data-axiomatic="Switcher"
+            style="font-size: 16px; --axiomatic-measure: 15em"
+          >
+            <span class="fixed-60" data-axiomatic-atom>Label</span>
+            <axiomatic-layout
+              id="font-boundary-inner-boundary"
+              data-axiomatic-atom="container"
+              style="font-size: 32px"
+            >
+              <div
+                id="font-boundary-inner-switcher"
+                data-axiomatic="Switcher"
+                style="--axiomatic-measure: 4em"
+              >
+                <span data-axiomatic-atom="container">Large boundary text</span>
+              </div>
+            </axiomatic-layout>
+          </div>
+        </axiomatic-layout>
+      </div>
     </main>
     <script type="module" src="./dist/boundary.js"></script>
   </body>

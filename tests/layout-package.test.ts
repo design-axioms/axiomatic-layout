@@ -242,6 +242,14 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.match(styleCss, /axiomatic-layout\\s*\\{/);
     assert.match(styleCss, /container-type:\\s*inline-size/);
     assert.match(styleCss, /var\\(--axiomatic-gap,\\s*var\\(--axiomatic-space,\\s*8px\\)\\)/);
+    assert.match(
+      styleCss,
+      /:where\\(axiomatic-layout,\\s*\\[data-axiomatic-atom="?container"?\\]\\)\\s*>\\s*\\*/,
+    );
+    assert.doesNotMatch(
+      styleCss,
+      /(?:^|[\\s}])axiomatic-layout\\s*\\{[^}]*--axiomatic-measure-resolved/,
+    );
     const moreCss = read("@design-axioms/layout/more.css");
     assert.doesNotMatch(moreCss, /@import/);
     assert.match(moreCss, /\\[data-axiomatic-more="?parking"?\\]/);

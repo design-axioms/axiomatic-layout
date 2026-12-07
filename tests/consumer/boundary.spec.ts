@@ -457,3 +457,85 @@ test("nested <axiomatic-layout> inside data-axiomatic-atom='container' adapts wi
     innerLevel: undefined,
   });
 });
+
+test("nested compositions keep registered level 2/3 spacing and boundary containers retain parent-resolved measure", async ({
+  page,
+}) => {
+  await page.goto("/qualification/boundary.html");
+
+  // 1. Registered spacing levels inside container atoms and <axiomatic-layout> are not overridden to 8px.
+  const directInnerEl = page.locator("#level-preserve-direct-l2");
+  const outerDirectBoundary = page.locator("#level-preserve-direct-boundary");
+  await painted(directInnerEl);
+
+  const gaps = await page.evaluate(() => {
+    // Also check a direct child group of a container atom registered imperatively (no wrapper boundary).
+    const directContainer = document.querySelector(
+      "#level-preserve-container",
+    )!;
+    const bareGroup = document.createElement("div");
+    bareGroup.id = "bare-level2-group";
+    bareGroup.setAttribute("data-axiomatic", "Stack");
+    const inner = document.createElement("div");
+    inner.setAttribute("data-axiomatic", "Stack");
+    const item = document.createElement("span");
+    item.setAttribute("data-axiomatic-atom", "");
+    item.textContent = "Bare";
+    inner.append(item);
+    bareGroup.append(inner);
+    directContainer.append(bareGroup);
+    const reg = window.boundaryQualification.register(bareGroup);
+    try {
+      return {
+        boundaryL3: getComputedStyle(
+          document.querySelector("#level-preserve-l3")!,
+        ).rowGap,
+        boundaryL2: getComputedStyle(
+          document.querySelector("#level-preserve-direct-l2")!,
+        ).rowGap,
+        bareContainerL2: getComputedStyle(bareGroup).rowGap,
+      };
+    } finally {
+      reg.dispose();
+      bareGroup.remove();
+    }
+  });
+  expect(gaps).toEqual({
+    boundaryL3: "32px",
+    boundaryL2: "16px",
+    bareContainerL2: "16px",
+  });
+  void outerDirectBoundary;
+
+  // 2. <axiomatic-layout data-axiomatic-atom="container"> with mismatched font-size retains parent's resolved measure.
+  const fontHost = page.locator("#font-boundary-host");
+  const fontOuter = page.locator("#font-boundary-outer");
+  const fontInnerBoundary = page.locator("#font-boundary-inner-boundary");
+  const fontInnerSwitcher = page.locator("#font-boundary-inner-switcher");
+  await painted(fontOuter);
+
+  await offer(fontHost, fontOuter, 360);
+  await expect(fontOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+  expect(
+    Math.abs((await fontInnerBoundary.boundingBox())!.width - 240),
+  ).toBeLessThan(2);
+  expect(
+    await fontHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+
+  const resolvedVars = await page.evaluate(() => ({
+    boundaryResolved: getComputedStyle(
+      document.querySelector("#font-boundary-inner-boundary")!,
+    )
+      .getPropertyValue("--axiomatic-measure-resolved")
+      .trim(),
+    interiorResolved: getComputedStyle(
+      document.querySelector("#font-boundary-inner-switcher")!,
+    )
+      .getPropertyValue("--axiomatic-measure-resolved")
+      .trim(),
+  }));
+  expect(resolvedVars.boundaryResolved).toBe("240px");
+  expect(resolvedVars.interiorResolved).toBe("128px");
+  void fontInnerSwitcher;
+});
