@@ -1518,6 +1518,31 @@ test("a row inside an authored atom is refused, in either order of registration"
   }
 });
 
+test("a More row inside a container atom succeeds in either order of registration", () => {
+  for (const authoredFirst of [true, false]) {
+    const row = investigation();
+    const { element, coordinator, document, named } = row;
+    const card = named("div", "card");
+    const atom = named("div", "atom");
+    card.setAttribute("data-axiomatic", "Stack");
+    atom.setAttribute("data-axiomatic-atom", "container");
+    card.append(atom);
+    atom.append(element);
+    document.body.append(card);
+    const authored = () =>
+      registerAuthoredComposition(card as unknown as HTMLElement, coordinator);
+    const composition = authoredFirst ? authored() : undefined;
+    const more = row.install(onlyOpen);
+    const late = composition ?? authored();
+
+    row.report(40, sizes);
+    assert.deepEqual(row.inPanel(), ["runs", "alert", "follow"]);
+    late.refresh();
+    more.dispose();
+    late.dispose();
+  }
+});
+
 test("an authored group is not refused by name: a member may be a composition's outermost group", () => {
   for (const authoredFirst of [true, false]) {
     const context = page();

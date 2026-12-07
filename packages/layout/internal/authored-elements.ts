@@ -2,29 +2,38 @@
  * Arranges elements an application already owns.
  *
  * The application marks its own elements: a group with
- * `data-axiomatic="Stack" | "Shelf" | "Switcher"`, and each other member with
- * `data-axiomatic-atom`. This module adds what `primitives.css` needs to lay
- * those groups out and what the shared coordinator needs to decide each
- * Switcher. It never creates, replaces, clones, moves or reorders an authored
- * element, so focus, state, values and listeners are untouched by an
- * arrangement change or a refresh.
+ * `data-axiomatic="Stack" | "Shelf" | "Switcher"` (optionally paired with
+ * `data-axiomatic-allocation="equal" | "grow"` on a `Switcher`), and each other
+ * member with `data-axiomatic-atom` (`""` | `"wrap"` | `"container"`). This
+ * module adds what `primitives.css` needs to lay those groups out and what the
+ * shared coordinator needs to decide each Switcher. It never creates, replaces,
+ * clones, moves or reorders an authored element, so focus, state, values and
+ * listeners are untouched by an arrangement change or a refresh.
  *
- * An atom keeps its own natural inline size when its slot fits it
- * (`authored-elements.css`): default `data-axiomatic-atom=""` never wraps,
- * shrinks or stretches, while `data-axiomatic-atom="wrap"` takes its natural
- * one-line width when room exists (`inline-size: max-content`) and wraps inside
- * its slot (`max-inline-size: 100%; box-sizing: border-box`) when narrower in a
- * column or Stack (keeping `max-inline-size: none` inside a Shelf so it
- * scrolls). Nested groups inside a Stack or Switcher stay bounded by
- * `max-inline-size: 100%`, so a wrapping atom's reported border box stays
- * `min(natural, slot)` identically in row and column arrangements instead of
- * expanding on a mode flip. Both keep Switcher's fit requirement faithful
- * without cloning DOM:
+ * An atom keeps a mode-independent fit requirement (`authored-elements.css`):
  *
- * - an atom requires its border-box inline size;
- * - a Stack requires its widest member;
- * - a Shelf or Switcher requires its members side by side with its row gap
- *   between them, whatever arrangement it currently has.
+ * - default `data-axiomatic-atom=""` never wraps, shrinks or stretches;
+ * - `data-axiomatic-atom="wrap"` takes its natural one-line width when room
+ *   exists (`inline-size: max-content`) and wraps inside its slot
+ *   (`max-inline-size: 100%; box-sizing: border-box`) when narrower in a column
+ *   or Stack (keeping `max-inline-size: none` inside a Shelf);
+ * - `data-axiomatic-atom="container"` isolates its interior with
+ *   `container-type: inline-size`, fills its parent's slot, and contributes the
+ *   enclosing group's `--axiomatic-measure` length (published in px as
+ *   `--axiomatic-measure-resolved` so font-relative units resolve in the group's
+ *   typography without live box observation on the container itself).
+ *
+ * Nested groups inside a Stack or Switcher stay bounded by
+ * `max-inline-size: 100%`, and measured nested groups report their inline padding
+ * and border through an inert `enclosure` probe. Together these keep Switcher's
+ * fit requirement faithful without cloning DOM:
+ *
+ * - a fixed or wrap atom requires its border-box inline size, and a `container`
+ *   atom requires its parent group's resolved `--axiomatic-measure`;
+ * - a Stack requires its widest member plus its inline enclosure;
+ * - a Switcher with `data-axiomatic-allocation="equal"` requires every member at
+ *   the largest member requirement plus row gaps; otherwise a Shelf or Switcher
+ *   requires its members side by side with row gaps between them.
  *
  * CSS cannot add those up, so the sums are made here from sizes the shared
  * ResizeObserver reports. Nothing here reads a rectangle or a computed style,
@@ -37,12 +46,13 @@
  * - the coordinator's arrangement attribute on each Switcher;
  * - appended children marked `data-axiomatic-mechanical`, hidden from
  *   assistive technology and inert. A Switcher gets a `slot`. Every group at
- *   or below a Switcher gets a `ruler`, which reports the group's row gap and
- *   whether the group is rendered.
+ *   or below a Switcher gets a `ruler` (gap, plus resolved `--axiomatic-measure`
+ *   when it has a direct `container` child), and nested measured groups get an
+ *   `enclosure` probe.
  *
  * Those names, and every other attribute beginning `data-axiomatic-`, are
- * reserved: the application sets only `data-axiomatic` and
- * `data-axiomatic-atom`.
+ * reserved: the application sets only `data-axiomatic`,
+ * `data-axiomatic-allocation` and `data-axiomatic-atom`.
  *
  * ## What the sums assume
  *
@@ -52,24 +62,18 @@
  *
  * - Every child of a group is a group or an atom. Text placed directly in a
  *   group would be a member the sums cannot see, so it is refused (checked).
- * - An atom keeps the stylesheet's contract: default `data-axiomatic-atom`
- *   does not wrap, shrink, stretch or take margin; `data-axiomatic-atom="wrap"`
- *   keeps natural width when room exists and wraps inside its slot when
- *   narrower. Application CSS that overrides one of those declarations breaks
- *   the sum without any error.
- * - A rendered atom has a size. A box reported as 0x0 is taken to be not
- *   rendered, because that is all the browser reports for `display: none`,
- *   so a visible atom with no size at all takes no gap.
- * - An atom's width does not depend on any Switcher's arrangement. An atom
- *   that contains another composition is outside this.
- * - A group inside a Switcher has no inline padding, border or margin. The
- *   outermost Switcher may have padding and a border: its slot is its
- *   content box.
- * - A group's `column-gap` is a length, not a percentage.
+ * - An atom keeps the stylesheet's contract and zero member margin. Application
+ *   CSS that overrides one of those declarations breaks the sum without any
+ *   error.
+ * - A rendered fixed/wrap atom has a nonzero size (`0x0` means not rendered).
+ *   Toggling `hidden` on a direct `container` atom calls `refresh()`.
+ * - A group inside a Switcher has zero inline margin and length-resolved
+ *   padding, border, and `column-gap`. Percentage gaps or paddings, and
+ *   content ceilings smaller than `--axiomatic-measure`, are outside this.
  *
- * Still open, and neither supported nor ruled out: wrapping prose, images
- * and late-loading content, members with a size bound of their own,
- * vertical writing, and a composition that crosses a shadow boundary.
+ * Still open, and neither supported nor ruled out: row-only one-line stops,
+ * ceilings narrower than starting measure, vertical writing, and a composition
+ * that crosses a shadow boundary.
  *
  * @internal The package entry (`index.ts`) exports
  * {@link registerAuthoredComposition} with the document's shared coordinator.
@@ -92,13 +96,65 @@ import {
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axiomatic";
+/** Marks a Switcher's row-allocation relationship (`"equal"` or `"grow"`). */
+export const allocationAttribute = "data-axiomatic-allocation";
 /** Marks a member that is not a group and meets the atom contract. */
 export const atomAttribute = "data-axiomatic-atom";
 /** Marks the boxes this module adds. Skip them when listing members. */
 export const mechanicalAttribute = "data-axiomatic-mechanical";
 const levelAttribute = "data-axiomatic-level";
+const resolvedMeasureProperty = "--axiomatic-measure-resolved";
+
+/** Tracks observer depth floors published onto `container` atoms so an
+ *  independently registered Switcher inside a container sits strictly deeper
+ *  than any enclosing Switcher slot or probe that can resize it. */
+interface ContainerHost {
+  floor: number;
+  readonly children: Set<() => void>;
+}
+
+const containerHosts = new WeakMap<Element, ContainerHost>();
+
+function containerHost(element: Element): ContainerHost {
+  let host = containerHosts.get(element);
+  if (!host) {
+    host = { floor: 0, children: new Set() };
+    containerHosts.set(element, host);
+  }
+  return host;
+}
+
+function pruneContainerHost(element: Element) {
+  const host = containerHosts.get(element);
+  if (host && host.floor === 0 && host.children.size === 0)
+    containerHosts.delete(element);
+}
+
+function domDepth(element: Element): number {
+  let depth = 0;
+  for (
+    let each: Element | null = element.parentElement;
+    each;
+    each = each.parentElement
+  )
+    depth++;
+  return depth;
+}
+
+function setResolvedMeasure(element: Element, value: number | undefined) {
+  const style = (element as Partial<HTMLElement>).style;
+  if (!style) return;
+  if (value !== undefined)
+    style.setProperty(resolvedMeasureProperty, `${value}px`);
+  else {
+    style.removeProperty(resolvedMeasureProperty);
+    if (element.getAttribute("style") === "") element.removeAttribute("style");
+  }
+}
 
 type Kind = "Stack" | "Shelf" | "Switcher";
+type Allocation = "equal" | "grow" | undefined;
+type AtomKind = "fixed" | "wrap" | "container";
 
 function kindOf(element: Element): Kind | undefined {
   const value = element.getAttribute(groupAttribute);
@@ -109,9 +165,14 @@ function kindOf(element: Element): Kind | undefined {
 
 /** The marked structure as found, before anything is changed. */
 type Outline =
-  | { readonly kind: "Atom"; readonly element: Element }
+  | {
+      readonly kind: "Atom";
+      readonly atom: AtomKind;
+      readonly element: Element;
+    }
   | {
       readonly kind: Kind;
+      readonly allocation: Allocation;
       readonly element: Element;
       readonly members: readonly Outline[];
     };
@@ -119,10 +180,11 @@ type GroupOutline = Exclude<Outline, { readonly kind: "Atom" }>;
 
 interface Atom {
   readonly element: Element;
+  kind: AtomKind;
   parent: Group;
-  /** Border-box inline size. `undefined` while it is not rendered. */
+  /** Border-box inline size. `undefined` while it is not rendered or for `container` atoms. */
   inline: number | undefined;
-  /** Present while the atom is at or below a Switcher, and so measured. */
+  /** Present while a fixed/wrap atom is at or below a Switcher, and so measured. */
   stop: (() => void) | undefined;
 }
 
@@ -131,9 +193,17 @@ const stale = Symbol("stale");
 interface Group {
   readonly element: Element;
   kind: Kind;
+  allocation: Allocation;
   parent: Group | undefined;
   members: readonly (Atom | Group)[];
-  ruler: { readonly holder: Element; stop(): void } | undefined;
+  ruler:
+    | {
+        readonly holder: Element;
+        stop(): void;
+        measure?: { readonly probe: Element; stop(): void } | undefined;
+      }
+    | undefined;
+  enclosureProbe: { readonly holder: Element; stop(): void } | undefined;
   slot:
     | {
         readonly holder: Element;
@@ -145,6 +215,12 @@ interface Group {
   /** The separation between members of a row, as the ruler reports it.
    * `undefined` while the group is not rendered. */
   gap: number | undefined;
+  /** The resolved `--axiomatic-measure` length for direct `container` atoms,
+   * or `undefined` while no `container` child is present / unrendered. */
+  measure: number | undefined;
+  /** The nested group's inline padding + border width (`enclosure` probe),
+   * or `0` before delivered / on outermost groups. */
+  enclosure: number;
   /** The row requirement of the group's content, cached until a size below
    * it changes. `undefined` while the group is not rendered. */
   requirement: number | undefined | typeof stale;
@@ -189,6 +265,7 @@ export interface AuthoredComposition {
 const outermost: readonly Reliance[] = ["children"];
 const nested: readonly Reliance[] = ["children", "place"];
 const sealed: readonly Reliance[] = ["sealed"];
+const placed: readonly Reliance[] = ["place"];
 
 /**
  * Starts arranging the authored composition whose outermost group is `root`.
@@ -211,6 +288,92 @@ export function registerAuthoredComposition(
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
   let disposed = false;
+  let lastSwitchers: { group: Group; own: number; enclosing: number }[] = [];
+  let lastDeepest = 0;
+  let ownedContainers = new Map<
+    Element,
+    { readonly enclosing: number; readonly ancestors: readonly Group[] }
+  >();
+  const subscribedContainers = new Set<Element>();
+
+  function enclosingFloor(): number {
+    let floor = 0;
+    for (const containerEl of subscribedContainers) {
+      const candidate = containerHosts.get(containerEl)?.floor ?? 0;
+      if (candidate > floor) floor = candidate;
+    }
+    return floor;
+  }
+
+  function resyncFromAncestor() {
+    if (disposed) return;
+    syncSlots();
+  }
+
+  function unsubscribeAncestors() {
+    for (const containerEl of subscribedContainers) {
+      containerHosts.get(containerEl)?.children.delete(resyncFromAncestor);
+      pruneContainerHost(containerEl);
+    }
+    subscribedContainers.clear();
+  }
+
+  function resubscribeAncestors() {
+    unsubscribeAncestors();
+    for (
+      let each: Element | null = root.parentElement;
+      each;
+      each = each.parentElement
+    ) {
+      if (each.getAttribute(atomAttribute) !== "container") continue;
+      subscribedContainers.add(each);
+      containerHost(each).children.add(resyncFromAncestor);
+    }
+  }
+
+  function updateContainerFloor(containerEl: Element, floor: number) {
+    if (floor === 0) {
+      const host = containerHosts.get(containerEl);
+      if (!host) return;
+      const changed = host.floor !== 0;
+      host.floor = 0;
+      if (changed) for (const child of Array.from(host.children)) child();
+      pruneContainerHost(containerEl);
+      return;
+    }
+    const host = containerHost(containerEl);
+    if (host.floor === floor) return;
+    host.floor = floor;
+    for (const child of Array.from(host.children)) child();
+  }
+
+  function syncSlots(): Group[] {
+    const kept: Group[] = [];
+    const rootDepth = domDepth(root);
+    const extFloor = enclosingFloor();
+    const minSlotDepth = extFloor > 0 ? extFloor - rootDepth + 1 : 0;
+    const slotDomDepth = new Map<Group, number>();
+    for (const { group, own, enclosing } of lastSwitchers) {
+      const targetDepth =
+        enclosing === 0
+          ? Math.max(own + 1, minSlotDepth)
+          : Math.max(lastDeepest, minSlotDepth) + enclosing;
+      if (!placeSlot(group, own, targetDepth)) kept.push(group);
+      slotDomDepth.set(group, rootDepth + targetDepth);
+    }
+    for (const [containerEl, { enclosing, ancestors }] of ownedContainers) {
+      let floor = extFloor;
+      if (enclosing > 0) {
+        floor = Math.max(floor, rootDepth + lastDeepest);
+        for (const switcher of ancestors) {
+          const depth = slotDomDepth.get(switcher);
+          if (depth !== undefined && depth > floor) floor = depth;
+        }
+      }
+      updateContainerFloor(containerEl, floor);
+    }
+    return kept;
+  }
 
   /** Throws if another registration relies on what this one needs. */
   function refuse(
@@ -237,6 +400,19 @@ export function registerAuthoredComposition(
       throw new Error(
         `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf" or "Switcher"`,
       );
+    const allocationAttr = element.getAttribute(allocationAttribute);
+    let allocation: Allocation;
+    if (allocationAttr !== null && allocationAttr !== "") {
+      if (kind !== "Switcher")
+        throw new Error(
+          `A ${allocationAttribute} attribute is only supported on Switcher, not ${kind}`,
+        );
+      if (allocationAttr !== "equal" && allocationAttr !== "grow")
+        throw new Error(
+          `A ${allocationAttribute} attribute is "equal" or "grow", not "${allocationAttr}"`,
+        );
+      allocation = allocationAttr;
+    }
     refuse(element, "group", wanted);
     const members: Outline[] = [];
     for (const node of Array.from(element.childNodes)) {
@@ -258,17 +434,23 @@ export function registerAuthoredComposition(
           `A member of an authored ${kind} is a group or an atom (${atomAttribute}): <${child.tagName.toLowerCase()}>`,
         );
       const atomValue = child.getAttribute(atomAttribute);
-      if (atomValue !== "" && atomValue !== "wrap")
+      if (atomValue !== "" && atomValue !== "wrap" && atomValue !== "container")
         throw new Error(
-          `A ${atomAttribute} attribute is empty or "wrap", not "${atomValue}"`,
+          `A ${atomAttribute} attribute is empty, "wrap" or "container", not "${atomValue}"`,
         );
-      refuse(child, "atom", sealed);
-      members.push({ kind: "Atom", element: child });
+      const atom: AtomKind =
+        atomValue === "wrap"
+          ? "wrap"
+          : atomValue === "container"
+            ? "container"
+            : "fixed";
+      refuse(child, "atom", atom === "container" ? placed : sealed);
+      members.push({ kind: "Atom", atom, element: child });
     }
-    return { kind, element, members };
+    return { kind, allocation, element, members };
   }
 
-  function mechanical(role: "slot" | "ruler") {
+  function mechanical(role: "slot" | "ruler" | "enclosure") {
     const element = document.createElement("div");
     element.setAttribute(mechanicalAttribute, role);
     element.setAttribute("aria-hidden", "true");
@@ -295,16 +477,29 @@ export function registerAuthoredComposition(
     // that is rendered takes a gap, as it does in the browser's row.
     const sizes: number[] = [];
     for (const member of group.members) {
-      const size = "members" in member ? requirementOf(member) : member.inline;
-      if (size !== undefined) sizes.push(size);
+      if ("members" in member) {
+        const inner = requirementOf(member);
+        if (inner !== undefined) sizes.push(inner + member.enclosure);
+        else if (member.gap !== undefined) return undefined;
+      } else if (member.kind === "container") {
+        if (member.element.hasAttribute("hidden")) continue;
+        if (group.measure === undefined) return undefined;
+        sizes.push(group.measure);
+      } else if (member.inline !== undefined) {
+        sizes.push(member.inline);
+      }
     }
     if (group.kind === "Stack") return Math.max(0, ...sizes);
     const between = group.gap * Math.max(0, sizes.length - 1);
+    if (group.kind === "Switcher" && group.allocation === "equal")
+      return sizes.length === 0
+        ? 0
+        : sizes.length * Math.max(...sizes) + between;
     return sizes.reduce((sum, size) => sum + size, between);
   }
 
   function measureAtom(atom: Atom, measured: boolean) {
-    if (!measured) {
+    if (!measured || atom.kind === "container") {
       atom.stop?.();
       atom.stop = undefined;
       atom.inline = undefined;
@@ -327,15 +522,27 @@ export function registerAuthoredComposition(
     );
   }
 
-  /** The ruler is a row of two empty boxes with the group's own column gap,
-   * so its width is the gap that row uses. It is 1px tall whenever the group
-   * is rendered, which tells "hidden" from "empty". */
-  function rule(group: Group, measured: boolean) {
+  /** The ruler holds the two-box gap probe (and, when a direct `container`
+   * atom is present, a `--axiomatic-measure` probe). Nested measured groups also
+   * carry a `1px` `enclosure` probe reporting inherited inline padding + border. */
+  function rule(
+    group: Group,
+    measured: boolean,
+    needsMeasure = false,
+    hasEnclosure = false,
+  ) {
     if (!measured) {
+      group.ruler?.measure?.stop();
       group.ruler?.stop();
       group.ruler?.holder.remove();
       group.ruler = undefined;
       group.gap = undefined;
+      group.measure = undefined;
+      setResolvedMeasure(group.element, undefined);
+      group.enclosureProbe?.stop();
+      group.enclosureProbe?.holder.remove();
+      group.enclosureProbe = undefined;
+      group.enclosure = 0;
       return;
     }
     if (!group.ruler) {
@@ -353,6 +560,60 @@ export function registerAuthoredComposition(
         invalidate(group);
       });
       group.ruler = { holder, stop };
+    }
+    if (needsMeasure) {
+      if (!group.ruler.measure) {
+        const probe = document.createElement("div");
+        probe.setAttribute("data-axiomatic-ruler", "measure");
+        group.ruler.holder.append(probe);
+        const stop = coordinator.measure(probe, (entry) => {
+          const size = entry.contentBoxSize[0];
+          if (!size) return;
+          const rendered = size.inlineSize > 0 || size.blockSize > 0;
+          const next = rendered ? size.inlineSize : undefined;
+          if (next === group.measure) return;
+          group.measure = next;
+          setResolvedMeasure(group.element, next);
+          invalidate(group);
+        });
+        group.ruler.measure = { probe, stop };
+      } else if (
+        group.ruler.measure.probe.parentElement !== group.ruler.holder
+      ) {
+        group.ruler.holder.append(group.ruler.measure.probe);
+      }
+    } else if (group.ruler.measure) {
+      group.ruler.measure.stop();
+      group.ruler.measure.probe.remove();
+      group.ruler.measure = undefined;
+      group.measure = undefined;
+      setResolvedMeasure(group.element, undefined);
+    }
+    if (hasEnclosure) {
+      if (!group.enclosureProbe) {
+        const holder = mechanical("enclosure");
+        const stop = coordinator.measure(
+          holder,
+          (entry) => {
+            const size = entry.borderBoxSize[0];
+            if (!size) return;
+            const rendered = size.inlineSize > 0 || size.blockSize > 0;
+            const enclosure = rendered ? size.inlineSize : 0;
+            if (enclosure === group.enclosure) return;
+            group.enclosure = enclosure;
+            if (group.parent) invalidate(group.parent);
+          },
+          { box: "border-box" },
+        );
+        group.enclosureProbe = { holder, stop };
+      }
+      if (group.enclosureProbe.holder.parentElement !== group.element)
+        group.element.append(group.enclosureProbe.holder);
+    } else if (group.enclosureProbe) {
+      group.enclosureProbe.stop();
+      group.enclosureProbe.holder.remove();
+      group.enclosureProbe = undefined;
+      group.enclosure = 0;
     }
     // The application may have emptied the group since.
     if (group.ruler.holder.parentElement !== group.element)
@@ -373,9 +634,11 @@ export function registerAuthoredComposition(
    * The slot is the Switcher's content-box inline size at zero height. Its
    * depth is the coordinator's dependency contract: the observer redelivers,
    * within a frame, only targets deeper than the shallowest one it just
-   * delivered. A decision above this Switcher can follow from any atom or
-   * ruler below that Switcher, so this slot sits deeper than all of them and
-   * deeper than the slot of every Switcher around it.
+   * delivered. An outermost Switcher (`enclosing === 0`) has no decision
+   * above it in the composition, so its slot sits directly under it (`own +
+   * 1`, `below = 1`), keeping it shallower than any independent observer or
+   * `More` row inside a `container` atom; nested Switchers sit below every
+   * measured box and below every enclosing Switcher's slot.
    *
    * A slot travels with its Switcher when the application moves it, so it
    * is kept only while it still reaches the depth wanted from where the
@@ -416,8 +679,13 @@ export function registerAuthoredComposition(
   function refresh() {
     if (disposed) return;
     const outline = read(root);
+    resubscribeAncestors();
     const current = new Set<Atom | Group>();
     const switchers: { group: Group; own: number; enclosing: number }[] = [];
+    const nextContainers = new Map<
+      Element,
+      { readonly enclosing: number; readonly ancestors: readonly Group[] }
+    >();
     // The depth, below the root, of the deepest measured atom or ruler.
     let deepest = 0;
 
@@ -428,18 +696,23 @@ export function registerAuthoredComposition(
       parent: Group | undefined,
       own: number,
       enclosing: number,
+      ancestors: readonly Group[],
     ): { group: Group; level: number } {
-      const { element, kind } = outline;
+      const { element, kind, allocation } = outline;
       let group = groups.get(element);
       if (!group) {
         group = {
           element,
           kind,
+          allocation,
           parent,
           members: [],
           ruler: undefined,
+          enclosureProbe: undefined,
           slot: undefined,
           gap: undefined,
+          measure: undefined,
+          enclosure: 0,
           requirement: stale,
         };
         groups.set(element, group);
@@ -447,24 +720,38 @@ export function registerAuthoredComposition(
       const placed = group;
       current.add(placed);
       placed.kind = kind;
+      placed.allocation = allocation;
       placed.parent = parent;
       const measured = enclosing > 0 || kind === "Switcher";
+      const childEnclosing = enclosing + (kind === "Switcher" ? 1 : 0);
+      const childAncestors =
+        kind === "Switcher" ? [...ancestors, placed] : ancestors;
       let inner = 0;
+      let needsMeasure = false;
       placed.members = outline.members.map((member) => {
         if (member.kind !== "Atom") {
           const below = place(
             member,
             placed,
             own + 1,
-            enclosing + (kind === "Switcher" ? 1 : 0),
+            childEnclosing,
+            childAncestors,
           );
           inner = Math.max(inner, below.level);
           return below.group;
+        }
+        if (member.atom === "container") {
+          needsMeasure = true;
+          nextContainers.set(member.element, {
+            enclosing: childEnclosing,
+            ancestors: childAncestors,
+          });
         }
         let atom = atoms.get(member.element);
         if (!atom) {
           atom = {
             element: member.element,
+            kind: member.atom,
             parent: placed,
             inline: undefined,
             stop: undefined,
@@ -472,9 +759,11 @@ export function registerAuthoredComposition(
           atoms.set(member.element, atom);
         }
         current.add(atom);
+        atom.kind = member.atom;
         atom.parent = placed;
         measureAtom(atom, measured);
-        if (measured) deepest = Math.max(deepest, own + 1);
+        if (measured && atom.kind !== "container")
+          deepest = Math.max(deepest, own + 1);
         return atom;
       });
       // The provisional teaching policy: one level above the most widely
@@ -483,7 +772,7 @@ export function registerAuthoredComposition(
       const level = Math.min(3, inner + 1);
       if (element.getAttribute(levelAttribute) !== `${level}`)
         element.setAttribute(levelAttribute, `${level}`);
-      rule(placed, measured);
+      rule(placed, measured, needsMeasure, measured && parent !== undefined);
       if (measured) deepest = Math.max(deepest, own + 2);
       if (kind === "Switcher")
         switchers.push({ group: placed, own, enclosing });
@@ -493,7 +782,7 @@ export function registerAuthoredComposition(
       }
       return { group: placed, level };
     }
-    place(outline, undefined, 0, 0);
+    place(outline, undefined, 0, 0, []);
 
     for (const [element, atom] of atoms)
       if (!current.has(atom)) {
@@ -506,17 +795,27 @@ export function registerAuthoredComposition(
         release(group);
         groups.delete(element);
       }
+    for (const containerEl of ownedContainers.keys())
+      if (!nextContainers.has(containerEl))
+        updateContainerFloor(containerEl, 0);
+    ownedContainers = nextContainers;
     // After the releases: an element may have changed from atom to group.
     for (const member of current)
       claim(
         owner,
         member.element,
-        !("members" in member) ? sealed : member.parent ? nested : outermost,
+        !("members" in member)
+          ? member.kind === "container"
+            ? placed
+            : sealed
+          : member.parent
+            ? nested
+            : outermost,
       );
 
-    const kept: Group[] = [];
-    for (const { group, own, enclosing } of switchers)
-      if (!placeSlot(group, own, deepest + 1 + enclosing)) kept.push(group);
+    lastSwitchers = switchers;
+    lastDeepest = deepest;
+    const kept = syncSlots();
 
     // Membership may have changed under any group. A Switcher that keeps its
     // slot is decided now from the sizes already held, because removing a
@@ -531,6 +830,10 @@ export function registerAuthoredComposition(
     dispose() {
       if (disposed) return;
       disposed = true;
+      unsubscribeAncestors();
+      for (const containerEl of ownedContainers.keys())
+        updateContainerFloor(containerEl, 0);
+      ownedContainers.clear();
       for (const atom of atoms.values()) {
         measureAtom(atom, false);
         releaseClaim(owner, atom.element);

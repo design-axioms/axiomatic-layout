@@ -472,7 +472,8 @@ test("a nested slot is deeper than every box that can change a decision above it
     const slots = new Set([slotOf(outer), slotOf(inner)]);
     const measured = [...observer.targets].filter((box) => !slots.has(box));
     const deepestMeasured = Math.max(...measured.map((box) => box.depth));
-    assert.ok(slotOf(outer).depth > deepestMeasured);
+    assert.equal(slotOf(outer).depth, outer.depth + 1);
+    assert.ok(slotOf(inner).depth > deepestMeasured);
     assert.ok(slotOf(inner).depth > slotOf(outer).depth);
   };
   check();
@@ -638,8 +639,9 @@ test("a moved Switcher's slot is rebuilt to keep its depth below the one around 
   const check = () => {
     const slots = new Set([slotOf(outer), slotOf(inner)]);
     const measured = [...observer.targets].filter((box) => !slots.has(box));
+    assert.equal(slotOf(outer).depth, outer.depth + 1);
     assert.ok(
-      slotOf(outer).depth > Math.max(...measured.map((box) => box.depth)),
+      slotOf(inner).depth > Math.max(...measured.map((box) => box.depth)),
     );
     assert.ok(slotOf(inner).depth > slotOf(outer).depth);
   };
@@ -813,7 +815,7 @@ test("an element that changes between atom and group stays in its composition", 
   composition.refresh();
   assert.throws(() => register(more), /already belongs/);
   assert.ok(!observer.targets.has(more));
-  // Deeper content rebuilt the slot. A new target reports with the rest.
+  // Outermost actions keeps its slot at `actions.depth + 1`; nested targets report cleanly.
   observer.deliver(
     wide(first, 100),
     wide(second, 100),
@@ -882,6 +884,183 @@ test("wrapping atoms share Switcher fit measurement and invalid atom values refu
   const bad = atom("a");
   bad.setAttribute("data-axiomatic-atom", "warp");
   const rejected = group("Switcher", bad);
-  assert.throws(() => register(rejected), /empty or "wrap", not "warp"/);
+  assert.throws(
+    () => register(rejected),
+    /empty, "wrap" or "container", not "warp"/,
+  );
   assert.deepEqual([...rejected.attributes.keys()], ["data-axiomatic"]);
+});
+
+test("equal allocation, nested enclosure, and container measure decide Switchers without observing container atoms", () => {
+  const { observer, group, atom, register } = setup();
+  const prevLabel = atom("small");
+  const nextLabel = atom("small");
+  const prevTitle = atom("span");
+  prevTitle.setAttribute("data-axiomatic-atom", "container");
+  const nextTitle = atom("span");
+  nextTitle.setAttribute("data-axiomatic-atom", "container");
+  const prevCard = group("Stack", prevLabel, prevTitle);
+  const nextCard = group("Stack", nextLabel, nextTitle);
+  const nav = group("Switcher", prevCard, nextCard);
+  nav.setAttribute("data-axiomatic-allocation", "equal");
+
+  const composition = register(nav);
+  assert.ok(
+    !observer.targets.has(prevTitle),
+    "container atoms are never observed",
+  );
+  assert.ok(
+    !observer.targets.has(nextTitle),
+    "container atoms are never observed",
+  );
+
+  const measureOf = (g: FakeElement) =>
+    added(g, "ruler")!.children.find(
+      (c) => c.getAttribute("data-axiomatic-ruler") === "measure",
+    )!;
+  const enclosureOf = (g: FakeElement) => added(g, "enclosure")!;
+
+  // Deliver labels + gap + enclosure, but withhold prevCard's measure: Switcher waits cleanly.
+  observer.deliver(
+    wide(prevLabel, 70),
+    wide(nextLabel, 90),
+    gap(nav, 16),
+    gap(prevCard, 4),
+    gap(nextCard, 4),
+    [enclosureOf(prevCard), [34, 1], [34, 1]],
+    [enclosureOf(nextCard), [34, 1], [34, 1]],
+    [measureOf(nextCard), [190, 1], [190, 1]],
+    slot(nav, 600),
+  );
+  assert.equal(mode(nav), null);
+
+  // Deliver prevCard measure (190): each card start = max(label, 190) + 34 = 224.
+  // Equal row needs 2 * 224 + 16 = 464.
+  observer.deliver([measureOf(prevCard), [190, 1], [190, 1]]);
+  assert.equal(mode(nav), "row");
+  observer.deliver(slot(nav, 464));
+  assert.equal(mode(nav), "row");
+  observer.deliver(slot(nav, 463));
+  assert.equal(mode(nav), "column");
+
+  // Direct hidden on a container atom updates requirement on refresh (prevCard becomes max(70, 0) + 34 = 104, equal max still 224).
+  nextTitle.setAttribute("hidden", "");
+  nextLabel.setAttribute("data-axiomatic-atom", "");
+  observer.deliver(wide(nextLabel, 250));
+  // Equal now needs 2 * (250 + 34) + 16 = 584, because nextTitle is hidden -> excluded after refresh.
+  composition.refresh();
+  observer.deliver(slot(nav, 584));
+  assert.equal(mode(nav), "row");
+  observer.deliver(slot(nav, 583));
+  assert.equal(mode(nav), "column");
+
+  // Disposal removes enclosure, measure, ruler, slot, and releases all targets.
+  composition.dispose();
+  assert.equal(observer.targets.size, 0);
+  assert.equal(added(prevCard, "enclosure"), undefined);
+  assert.equal(added(prevCard, "ruler"), undefined);
+});
+
+test("container atoms permit an independent composition inside without claim conflicts, and invalid allocations refuse cleanly", () => {
+  const { observer, group, atom, register } = setup();
+  const card = atom("div");
+  card.setAttribute("data-axiomatic-atom", "container");
+  const innerA = atom("a");
+  const innerB = atom("a");
+  const innerSwitcher = group("Switcher", innerA, innerB);
+  card.append(innerSwitcher);
+
+  const outer = group("Switcher", card);
+  outer.setAttribute("data-axiomatic-allocation", "grow");
+
+  const outerReg = register(outer);
+  const innerReg = register(innerSwitcher);
+  const outerMeasure = added(outer, "ruler")!.children.find(
+    (c) => c.getAttribute("data-axiomatic-ruler") === "measure",
+  )!;
+  observer.deliver(
+    gap(outer, 16),
+    [outerMeasure, [220, 1], [220, 1]],
+    slot(outer, 300),
+    wide(innerA, 100),
+    wide(innerB, 100),
+    gap(innerSwitcher, 12),
+    slot(innerSwitcher, 200),
+  );
+  assert.equal(mode(outer), "row");
+  assert.equal(
+    mode(innerSwitcher),
+    "column",
+    "212 > 200 keeps inner Switcher independent",
+  );
+
+  outerReg.dispose();
+  innerReg.dispose();
+  assert.equal(observer.targets.size, 0);
+
+  // Invalid allocation values throw before touching DOM.
+  const badStack = group("Stack", atom());
+  badStack.setAttribute("data-axiomatic-allocation", "equal");
+  assert.throws(
+    () => register(badStack),
+    /only supported on Switcher, not Stack/,
+  );
+  assert.equal(badStack.getAttribute(level), null);
+
+  const badSwitcher = group("Switcher", atom());
+  badSwitcher.setAttribute("data-axiomatic-allocation", "stretch");
+  assert.throws(
+    () => register(badSwitcher),
+    /"equal" or "grow", not "stretch"/,
+  );
+  assert.equal(badSwitcher.getAttribute(level), null);
+});
+
+test("container-hosted independent Switcher keeps slot deeper than enclosing nested Switcher in both registration orders", () => {
+  for (const order of ["outer-first", "inner-first"] as const) {
+    const { observer, group, atom, register } = setup();
+    const container = atom("div");
+    container.setAttribute("data-axiomatic-atom", "container");
+    const indepA = atom("a");
+    const indepB = atom("a");
+    const indep = group("Switcher", indepA, indepB);
+    container.append(indep);
+
+    const nested = group("Switcher", atom("span"), container);
+    const deepSibling = group("Stack", group("Stack", atom("span")));
+    const outer = group("Switcher", nested, deepSibling);
+
+    const checkDepthOrder = () => {
+      const slots = new Set([slotOf(outer), slotOf(nested), slotOf(indep)]);
+      const outerMeasured = [...observer.targets].filter(
+        (box) =>
+          !slots.has(box) &&
+          box !== indepA &&
+          box !== indepB &&
+          box !== added(indep, "ruler")!.children[0]!,
+      );
+      const deepestOuter = Math.max(...outerMeasured.map((b) => b.depth));
+      assert.ok(slotOf(nested).depth > deepestOuter);
+      assert.ok(
+        slotOf(indep).depth > slotOf(nested).depth,
+        `${order}: indep slot (${slotOf(indep).depth}) must sit deeper than nested slot (${slotOf(nested).depth})`,
+      );
+    };
+
+    const outerReg = order === "outer-first" ? register(outer) : undefined;
+    const indepReg = register(indep);
+    const lateOuter = outerReg ?? register(outer);
+    checkDepthOrder();
+
+    // Growing the outer composition deeper propagates automatically into indep's slot.
+    deepSibling.append(group("Stack", group("Stack", atom("span"))));
+    lateOuter.refresh();
+    checkDepthOrder();
+
+    // Disposing the enclosing composition releases its depth floor so indep returns to shallow placement.
+    lateOuter.dispose();
+    assert.equal(slotOf(indep).depth, indep.depth + 1);
+    indepReg.dispose();
+    assert.equal(observer.targets.size, 0);
+  }
 });

@@ -383,7 +383,9 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
           ? [target, 50, 20]
           : within(target, "ruler")
             ? [target, 16, 1]
-            : [target, 1000, 0],
+            : within(target, "enclosure")
+              ? [target, 0, 1]
+              : [target, 1000, 0],
       ),
     );
     assert.equal(actions.getAttribute("data-axiomatic-arrangement"), "row");
@@ -393,6 +395,7 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
       "data-axiomatic-level=3",
       "data-axiomatic-mechanical=slot",
       "data-axiomatic-mechanical=ruler",
+      "data-axiomatic-mechanical=enclosure",
     ])
       assert.ok(added.has(expected), expected);
     for (const mark of added) {
