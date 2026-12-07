@@ -139,7 +139,7 @@ function authored(): {
   dispose(): void;
 } {
   const root = document.createElement("div");
-  root.dataset.axiomatic = "Switcher";
+  root.dataset.axm = "Switcher";
   root.style.cssText = "inline-size:400px;gap:10px";
   const members = [button("One"), button("Two"), button("Three")];
   for (const member of members) member.setAttribute("data-axm-atom", "");

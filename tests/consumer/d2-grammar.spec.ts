@@ -95,6 +95,62 @@ test("data-axm-divider='row-only' centers -gap/2 on child Switcher with differen
   expect(rowDivider.beforeWidth).toBe("1px");
   expect(rowDivider.mechanicalHaveBefore).toBe(false);
 
+  // Hiding the first member removes any leading divider before the first visible member.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("#d2-crumb")!.hidden = true;
+  });
+  await painted(heading);
+  expect(
+    await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector("#d2-actions")!, "::before")
+          .content,
+    ),
+  ).toBe("none");
+
+  // Restoring the first member and inserting a hidden middle member keeps the divider before the last visible member.
+  await page.evaluate(() => {
+    const headingEl = document.querySelector("#d2-heading")!;
+    const crumb = document.querySelector<HTMLElement>("#d2-crumb")!;
+    const actionsEl = document.querySelector<HTMLElement>("#d2-actions")!;
+    crumb.hidden = false;
+    const middle = document.createElement("span");
+    middle.id = "d2-hidden-middle";
+    middle.setAttribute("data-axm-atom", "");
+    middle.textContent = "Middle";
+    middle.hidden = true;
+    headingEl.insertBefore(middle, actionsEl);
+    const boundary = document.querySelector(
+      "#d2-divider-boundary",
+    ) as HTMLElement & {
+      refresh(): void;
+    };
+    boundary.refresh();
+  });
+  await painted(heading);
+  const middleHiddenDivider = await page.evaluate(() => ({
+    crumbBefore: getComputedStyle(
+      document.querySelector("#d2-crumb")!,
+      "::before",
+    ).content,
+    actionsBefore: getComputedStyle(
+      document.querySelector("#d2-actions")!,
+      "::before",
+    ).content,
+  }));
+  expect(middleHiddenDivider.crumbBefore).toBe("none");
+  expect(middleHiddenDivider.actionsBefore).not.toBe("none");
+  await page.evaluate(() => {
+    document.querySelector("#d2-hidden-middle")?.remove();
+    const boundary = document.querySelector(
+      "#d2-divider-boundary",
+    ) as HTMLElement & {
+      refresh(): void;
+    };
+    boundary.refresh();
+  });
+  await painted(heading);
+
   // Narrow below threshold: divider disappears cleanly in column mode.
   await offer(host, heading, Math.floor(rowNeed) - 24);
   expect(await arrangement(heading)).toBe("column");

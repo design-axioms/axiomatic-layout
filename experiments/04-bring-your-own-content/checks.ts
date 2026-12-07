@@ -75,7 +75,7 @@ function button(label: string) {
 }
 function group(kind: GroupKind, ...children: HTMLElement[]) {
   const el = document.createElement("div");
-  el.dataset.axiomatic = kind;
+  el.dataset.axm = kind;
   el.append(...children);
   return el;
 }
@@ -93,8 +93,7 @@ function mode(el: HTMLElement) {
 function needed(el: HTMLElement): number {
   if (el.hasAttribute("data-axm-atom")) return el.getBoundingClientRect().width;
   const children = members(el);
-  if (el.dataset.axiomatic === "Stack")
-    return Math.max(0, ...children.map(needed));
+  if (el.dataset.axm === "Stack") return Math.max(0, ...children.map(needed));
   const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
   return (
     children.reduce((sum, child) => sum + needed(child), 0) +
@@ -429,7 +428,7 @@ async function run() {
       try {
         await settle();
         assert(
-          empty.isConnected && empty.dataset.axiomatic === "Switcher",
+          empty.isConnected && empty.dataset.axm === "Switcher",
           "Empty group erased",
         );
         const only = button("Other runs");

@@ -77,13 +77,13 @@
   --axm-divider-inset: calc(-0.5 * var(--axm-gap-inline));
 }
 [data-axm-divider="row-only"][data-axm-arrangement="row"]
-  > :not([data-axm-mechanical])
-  + :not([data-axm-mechanical]) {
+  > :not([data-axm-mechanical], [hidden])
+  ~ :not([data-axm-mechanical], [hidden]) {
   position: relative;
 }
 [data-axm-divider="row-only"][data-axm-arrangement="row"]
-  > :not([data-axm-mechanical])
-  + :not([data-axm-mechanical])::before {
+  > :not([data-axm-mechanical], [hidden])
+  ~ :not([data-axm-mechanical], [hidden])::before {
   content: "";
   position: absolute;
   inset-inline-start: var(--axm-divider-inset);

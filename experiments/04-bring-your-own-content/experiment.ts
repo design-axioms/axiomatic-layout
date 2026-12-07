@@ -71,13 +71,13 @@ class InvestigationView {
     followButtons.push(this.follow);
     const secondary = [action("Other runs", "#runs"), this.alert, this.follow];
     this.root.className = "actions";
-    this.root.dataset.axiomatic = "Switcher";
+    this.root.dataset.axm = "Switcher";
     this.root.setAttribute(
       "aria-label",
       `${nested ? "Nested" : "Flat"} investigation actions, ${label.toLowerCase()}`,
     );
     if (nested) {
-      this.inner.dataset.axiomatic = "Switcher";
+      this.inner.dataset.axm = "Switcher";
       this.inner.append(...secondary);
       this.root.append(this.primary, this.inner);
     } else {

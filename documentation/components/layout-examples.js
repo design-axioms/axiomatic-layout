@@ -1,4 +1,4 @@
-var at="axiomatic-revision:274292a14a956412";var me=`:host {
+var at="axiomatic-revision:8aeb152795336765";var me=`:host {
   display: block;
   color: var(--color-text, #26332c);
   font: inherit;
@@ -552,10 +552,10 @@ pre {
   --axm-gap-inline: max(2.25em, calc(3 * var(--axm-space, 8px)));
   --axm-divider-inset: calc(-0.5 * var(--axm-gap-inline));
 }
-[data-axm-divider=row-only][data-axm-arrangement=row] > :not([data-axm-mechanical]) + :not([data-axm-mechanical]) {
+[data-axm-divider=row-only][data-axm-arrangement=row] > :not([data-axm-mechanical], [hidden]) ~ :not([data-axm-mechanical], [hidden]) {
   position: relative;
 }
-[data-axm-divider=row-only][data-axm-arrangement=row] > :not([data-axm-mechanical]) + :not([data-axm-mechanical])::before {
+[data-axm-divider=row-only][data-axm-arrangement=row] > :not([data-axm-mechanical], [hidden]) ~ :not([data-axm-mechanical], [hidden])::before {
   content: "";
   position: absolute;
   inset-inline-start: var(--axm-divider-inset);
