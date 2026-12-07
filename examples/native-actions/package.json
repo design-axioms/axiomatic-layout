@@ -12,7 +12,7 @@
     "start": "esbuild src/main.ts --bundle --format=esm --target=es2024 --outdir=dist --servedir=. --serve=127.0.0.1:"
   },
   "dependencies": {
-    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.3.tgz"
+    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.4.tgz"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
