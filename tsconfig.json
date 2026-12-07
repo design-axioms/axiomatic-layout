@@ -16,6 +16,7 @@
   },
   "include": [
     "packages/layout/index.ts",
+    "packages/layout/more.ts",
     "packages/layout/experimental/more.ts",
     "documentation/components/source/**/*.ts",
     "scripts/**/*.ts",

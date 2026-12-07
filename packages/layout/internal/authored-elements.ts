@@ -88,6 +88,11 @@ import {
   type Reliance,
 } from "./claims.ts";
 import {
+  domDepth,
+  subscribeContainerAncestors,
+  updateContainerFloor,
+} from "./container-depth.ts";
+import {
   arrangementAttribute,
   switcherCoordinator,
   type DerivedSwitcher,
@@ -104,42 +109,6 @@ export const atomAttribute = "data-axiomatic-atom";
 export const mechanicalAttribute = "data-axiomatic-mechanical";
 const levelAttribute = "data-axiomatic-level";
 const resolvedMeasureProperty = "--axiomatic-measure-resolved";
-
-/** Tracks observer depth floors published onto `container` atoms so an
- *  independently registered Switcher inside a container sits strictly deeper
- *  than any enclosing Switcher slot or probe that can resize it. */
-interface ContainerHost {
-  floor: number;
-  readonly children: Set<() => void>;
-}
-
-const containerHosts = new WeakMap<Element, ContainerHost>();
-
-function containerHost(element: Element): ContainerHost {
-  let host = containerHosts.get(element);
-  if (!host) {
-    host = { floor: 0, children: new Set() };
-    containerHosts.set(element, host);
-  }
-  return host;
-}
-
-function pruneContainerHost(element: Element) {
-  const host = containerHosts.get(element);
-  if (host && host.floor === 0 && host.children.size === 0)
-    containerHosts.delete(element);
-}
-
-function domDepth(element: Element): number {
-  let depth = 0;
-  for (
-    let each: Element | null = element.parentElement;
-    each;
-    each = each.parentElement
-  )
-    depth++;
-  return depth;
-}
 
 function setResolvedMeasure(element: Element, value: number | undefined) {
   const style = (element as Partial<HTMLElement>).style;
@@ -294,63 +263,15 @@ export function registerAuthoredComposition(
     Element,
     { readonly enclosing: number; readonly ancestors: readonly Group[] }
   >();
-  const subscribedContainers = new Set<Element>();
-
-  function enclosingFloor(): number {
-    let floor = 0;
-    for (const containerEl of subscribedContainers) {
-      const candidate = containerHosts.get(containerEl)?.floor ?? 0;
-      if (candidate > floor) floor = candidate;
-    }
-    return floor;
-  }
-
-  function resyncFromAncestor() {
+  const ancestors = subscribeContainerAncestors(root, () => {
     if (disposed) return;
     syncSlots();
-  }
-
-  function unsubscribeAncestors() {
-    for (const containerEl of subscribedContainers) {
-      containerHosts.get(containerEl)?.children.delete(resyncFromAncestor);
-      pruneContainerHost(containerEl);
-    }
-    subscribedContainers.clear();
-  }
-
-  function resubscribeAncestors() {
-    unsubscribeAncestors();
-    for (
-      let each: Element | null = root.parentElement;
-      each;
-      each = each.parentElement
-    ) {
-      if (each.getAttribute(atomAttribute) !== "container") continue;
-      subscribedContainers.add(each);
-      containerHost(each).children.add(resyncFromAncestor);
-    }
-  }
-
-  function updateContainerFloor(containerEl: Element, floor: number) {
-    if (floor === 0) {
-      const host = containerHosts.get(containerEl);
-      if (!host) return;
-      const changed = host.floor !== 0;
-      host.floor = 0;
-      if (changed) for (const child of Array.from(host.children)) child();
-      pruneContainerHost(containerEl);
-      return;
-    }
-    const host = containerHost(containerEl);
-    if (host.floor === floor) return;
-    host.floor = floor;
-    for (const child of Array.from(host.children)) child();
-  }
+  });
 
   function syncSlots(): Group[] {
     const kept: Group[] = [];
     const rootDepth = domDepth(root);
-    const extFloor = enclosingFloor();
+    const extFloor = ancestors.floor();
     const minSlotDepth = extFloor > 0 ? extFloor - rootDepth + 1 : 0;
     const slotDomDepth = new Map<Group, number>();
     for (const { group, own, enclosing } of lastSwitchers) {
@@ -679,7 +600,7 @@ export function registerAuthoredComposition(
   function refresh() {
     if (disposed) return;
     const outline = read(root);
-    resubscribeAncestors();
+    ancestors.resubscribe();
     const current = new Set<Atom | Group>();
     const switchers: { group: Group; own: number; enclosing: number }[] = [];
     const nextContainers = new Map<
@@ -830,7 +751,7 @@ export function registerAuthoredComposition(
     dispose() {
       if (disposed) return;
       disposed = true;
-      unsubscribeAncestors();
+      ancestors.dispose();
       for (const containerEl of ownedContainers.keys())
         updateContainerFloor(containerEl, 0);
       ownedContainers.clear();

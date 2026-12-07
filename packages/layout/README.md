@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of single-line native actions—such as links and buttons—without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior is exposed only under the unstable `@design-axioms/layout/experimental/more` subpath and is not part of the main entry.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes and `registerAuthoredComposition` are current experimental integration names for single-line native actions, and the spacing policy is provisional. Prose measure, general nested sizing, growth ceilings, and final library API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -90,16 +90,21 @@ A Switcher is decided from the natural widths of the atoms below it and the gaps
 - **Inert measurement `div` children:** a group accepts appended `div` children. They are inert and take no room, and they count for `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks. Containers with restricted children such as `<ul>` or `<table>` need a different integration; arbitrary framework reconciliation is not qualified.
 - **One DOM tree, horizontal writing:** the composition is in horizontal writing mode and within one DOM tree.
 
-Wrapping paragraphs or arbitrary prose, images or late-sizing content, members whose width depends on a group's arrangement, and the experimental `More` overflow behavior are outside the core layout contract.
+Wrapping paragraphs or arbitrary prose, images or late-sizing content, and members whose width depends on a group's arrangement are outside the core layout contract.
 
-## Experimental `More` subpath
+## `More` overflow row (`@design-axioms/layout/more`)
 
-For consumers integrating overflow rows before the public API settles, the package exposes:
+For application-owned action rows that move overflowing items behind a popover or chooser trigger, the package exposes:
 
-- `@design-axioms/layout/experimental/more` (`installMore`, `partAttribute`, `disclosingAttribute`, `RowParts`, `RowBaseParts`, `More`)
-- `@design-axioms/layout/experimental/more.css`
+- `@design-axioms/layout/more` (`installMore`, `partAttribute`, `disclosingAttribute`, `RowParts`, `RowBaseParts`, `More`)
+- `@design-axioms/layout/more.css`
 
-`installMore` accepts either a native `popover` `panel` surface or a non-popover `inert` `parking` surface (for hosts that provide their own chooser popover), and shares the document's single `ResizeObserver` coordinator and element ownership ledger with `@design-axioms/layout`. Both subpaths remain unstable and may change or be removed without a major version bump while the package is in alpha.
+`installMore` accepts `{ row, trigger, members }` plus either a native `popover` `panel` surface or a non-popover `inert` `parking` surface (for hosts that open their own chooser popover). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them cleanly on `dispose()` (app-supplied boxes remain untouched).
+
+`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
+
+> [!NOTE]
+> The older `@design-axioms/layout/experimental/more` and `@design-axioms/layout/experimental/more.css` subpaths remain as temporary `@deprecated` aliases forwarding to `@design-axioms/layout/more` and `@design-axioms/layout/more.css`.
 
 ## Building a local archive from source
 
@@ -110,4 +115,4 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /tmp
 ```
 
-This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the experimental `More` subpath) with their TypeScript declarations, and the built stylesheets with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `style.css`, `experimental/`, and `internal/`.
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the `More` subpath) with their TypeScript declarations, and the built stylesheets with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `more.ts`, `style.css`, `more.css`, `experimental/`, and `internal/`.
