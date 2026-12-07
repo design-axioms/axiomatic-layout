@@ -1,12 +1,16 @@
-import { installMore as install } from "../internal/more.ts";
+import {
+  disclosingAttribute as stableDisclosingAttribute,
+  installMore as stableInstallMore,
+  partAttribute as stablePartAttribute,
+} from "../more.ts";
 
-/** Attribute written on each row part while More is installed. */
-export const partAttribute = "data-axiomatic-more";
+/** @deprecated Import from `@design-axioms/layout/more` instead. */
+export const partAttribute = stablePartAttribute;
 
-/** Attribute present on the row while at least one rendered member is behind More. */
-export const disclosingAttribute = "data-axiomatic-more-disclosing";
+/** @deprecated Import from `@design-axioms/layout/more` instead. */
+export const disclosingAttribute = stableDisclosingAttribute;
 
-/** Structural elements supplied by the application for a single More row. */
+/** @deprecated Import from `@design-axioms/layout/more` instead. */
 export interface RowBaseParts {
   /** One line of members, then the trigger, then the panel or parking surface. */
   row: HTMLElement;
@@ -18,13 +22,22 @@ export interface RowBaseParts {
    * parking surface. Their own boxes are measured.
    */
   members: readonly HTMLElement[];
-  /** An empty child of the row. Its inline size is the space offered. */
-  slot: HTMLElement;
-  /** A child of the row holding two empty boxes, with the row's gap between them. */
-  gapMeasure: HTMLElement;
+  /**
+   * Optional empty child of the row whose inline size is the space offered.
+   * When omitted, More appends an inert `aria-hidden="true"` `<div>` to `row`
+   * and removes it on disposal; supplied elements stay application-owned.
+   */
+  slot?: HTMLElement;
+  /**
+   * Optional child of the row holding two empty boxes, with the row's gap
+   * between them. When omitted, More appends an inert `aria-hidden="true"`
+   * measurement `<div>` to `row` and removes it on disposal; supplied elements
+   * stay application-owned.
+   */
+  gapMeasure?: HTMLElement;
 }
 
-/** Parts for a More row, with either its own popover panel or a non-popover inert parking surface. */
+/** @deprecated Import from `@design-axioms/layout/more` instead. */
 export type RowParts = RowBaseParts &
   (
     | {
@@ -44,7 +57,7 @@ export type RowParts = RowBaseParts &
       }
   );
 
-/** Installed More controller for one application-owned row. */
+/** @deprecated Import from `@design-axioms/layout/more` instead. */
 export interface More {
   /** Sets preferred members in authored order and refreshes the row. */
   mark(preferred: readonly boolean[]): void;
@@ -55,12 +68,11 @@ export interface More {
 }
 
 /**
- * Experimental: installs More onto an application-owned row using the shared
- * document coordinator and ownership ledger.
+ * @deprecated Import from `@design-axioms/layout/more` instead.
  */
 export function installMore(
   parts: RowParts,
   preferred: readonly boolean[] = parts.members.map(() => false),
 ): More {
-  return install(parts, preferred);
+  return stableInstallMore(parts, preferred);
 }

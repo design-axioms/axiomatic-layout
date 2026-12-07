@@ -160,6 +160,7 @@ import {
   type Claimant,
   type Reliance,
 } from "./claims.ts";
+import { domDepth, subscribeContainerAncestors } from "./container-depth.ts";
 import { admit, type Requirements, type Retained } from "./more-admission.ts";
 import { watchInteraction, type Interaction } from "./more-interaction.ts";
 import {
@@ -203,11 +204,20 @@ export interface RowBaseParts {
    * parking surface. Their own boxes are measured.
    */
   members: readonly HTMLElement[];
-  /** An empty child of the row. Its inline size is the space offered. */
-  slot: HTMLElement;
-  /** A child of the row holding two empty boxes, with the row's gap
-   * between them. */
-  gapMeasure: HTMLElement;
+  /**
+   * Optional empty child of the row whose inline size is the space offered.
+   * When omitted, More appends an inert `aria-hidden="true"` `<div>` to `row`
+   * and removes it on disposal; supplied elements remain application-owned and
+   * are never removed on disposal.
+   */
+  slot?: HTMLElement;
+  /**
+   * Optional child of the row holding two empty boxes, with the row's gap
+   * between them. When omitted, More appends an inert `aria-hidden="true"`
+   * measurement `<div>` to `row` and removes it on disposal; supplied elements
+   * remain application-owned and are never removed on disposal.
+   */
+  gapMeasure?: HTMLElement;
 }
 
 export type RowParts = RowBaseParts &
@@ -332,13 +342,26 @@ const partsOf = (
     relies: ["children", "place"],
   },
   { part: "trigger", called: "trigger", element: trigger, relies: ["place"] },
-  { part: "slot", called: "slot", element: slot, relies: ["place"] },
-  {
-    part: "gap",
-    called: "gap measure",
-    element: gapMeasure,
-    relies: ["place"],
-  },
+  ...(slot !== undefined
+    ? [
+        {
+          part: "slot",
+          called: "slot",
+          element: slot,
+          relies: ["place"],
+        } as const,
+      ]
+    : []),
+  ...(gapMeasure !== undefined
+    ? [
+        {
+          part: "gap",
+          called: "gap measure",
+          element: gapMeasure,
+          relies: ["place"],
+        } as const,
+      ]
+    : []),
   ...members.map((element): Part => ({
     part: "member",
     called: "member",
@@ -428,7 +451,7 @@ export function installMore(
   ),
 ): More {
   const overflow = overflowSurface(parts);
-  const { row, trigger, slot, gapMeasure } = parts;
+  const { row, trigger } = parts;
   const panel = overflow.element;
   const isPopover = overflow.kind === "panel";
   const page = row.ownerDocument;
@@ -793,18 +816,75 @@ export function installMore(
     releases.push(interaction.dispose);
     releases.push(() => releaseRowFocus?.());
 
+    // Supply inert measurement boxes when the application omits `slot` or
+    // `gapMeasure`, and remove only the internally created boxes on disposal.
+    const createMechanical = (part: "slot" | "gap"): HTMLElement => {
+      const element = page.createElement("div");
+      element.setAttribute(partAttribute, part);
+      element.setAttribute(mechanicalAttribute, part);
+      element.setAttribute("aria-hidden", "true");
+      element.setAttribute("inert", "");
+      row.append(element);
+      releases.push(() => element.remove());
+      return element;
+    };
+    const slotHolder = parts.slot ?? createMechanical("slot");
+    let gapMeasure = parts.gapMeasure;
+    if (!gapMeasure) {
+      gapMeasure = createMechanical("gap");
+      gapMeasure.append(page.createElement("div"), page.createElement("div"));
+    }
+
     // The coordinator receives every report in a delivery before the row
     // concludes. A report that changes nothing asks for no decision.
-    releases.push(
-      coordinator.measure(slot, (entry) => {
-        // Its content box is the row's. No space at all means the row is
-        // not rendered.
-        const size = entry.contentBoxSize[0]?.inlineSize || undefined;
-        if (size === offered) return;
-        offered = size;
-        reconsider();
-      }),
-    );
+    const onSlot = (entry: ResizeObserverEntry) => {
+      // Its content box is the row's. No space at all means the row is
+      // not rendered.
+      const size = entry.contentBoxSize[0]?.inlineSize || undefined;
+      if (size === offered) return;
+      offered = size;
+      reconsider();
+    };
+    let slotBelow = 0;
+    let slotPadding: Element | undefined;
+    let stopSlot: (() => void) | undefined;
+    const releaseSlotObserver = () => {
+      stopSlot?.();
+      stopSlot = undefined;
+      slotPadding?.remove();
+      slotPadding = undefined;
+      slotBelow = 0;
+    };
+    const syncSlot = () => {
+      if (disposed) return;
+      const extFloor = ancestors.floor();
+      const holderDepth = domDepth(slotHolder);
+      const neededBelow =
+        extFloor > 0 ? Math.max(1, extFloor - holderDepth + 2) : 1;
+      if (slotBelow === neededBelow) return;
+      stopSlot?.();
+      stopSlot = undefined;
+      slotPadding?.remove();
+      slotPadding = undefined;
+      let target: Element = slotHolder;
+      for (let level = 1; level < neededBelow; level++) {
+        const next = page.createElement("div");
+        if (level === 1) {
+          next.setAttribute("aria-hidden", "true");
+          next.setAttribute("inert", "");
+          slotPadding = next;
+        }
+        target.append(next);
+        target = next;
+      }
+      slotBelow = neededBelow;
+      stopSlot = coordinator.measure(target, onSlot);
+    };
+    const ancestors = subscribeContainerAncestors(row, syncSlot);
+    ancestors.resubscribe();
+    releases.push(() => ancestors.dispose());
+    releases.push(releaseSlotObserver);
+    syncSlot();
     /** A box that is not rendered is reported as 0×0. That does not mean
      * it needs no room. */
     const rendered = (entry: ResizeObserverEntry): number | undefined => {

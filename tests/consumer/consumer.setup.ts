@@ -110,16 +110,33 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     ).sort();
   const module = fromConsumer(path.join(installed, "dist/index.js"));
   const stylesheet = fromConsumer(path.join(installed, "dist/style.css"));
-  const chunks = fs
-    .readdirSync(path.join(installed, "dist/chunks"))
-    .map((name) => fromConsumer(path.join(installed, "dist/chunks", name)));
+  const indexSource = fs.readFileSync(
+    path.join(installed, "dist/index.js"),
+    "utf8",
+  );
+  const indexChunks = [
+    ...new Set(
+      Array.from(
+        indexSource.matchAll(
+          /(?:from|import)\s+["']\.\/(chunks\/[^"']+\.js)["']/g,
+        ),
+        (match) => fromConsumer(path.join(installed, "dist", match[1]!)),
+      ),
+    ),
+  ];
+  expect(indexChunks.length).toBeGreaterThanOrEqual(1);
+  for (const chunk of indexChunks) {
+    expect(
+      fs.readFileSync(path.join(kit.directory, chunk), "utf8"),
+    ).not.toMatch(/data-axiomatic-more/);
+  }
   expect(read("dist/meta.json")).toEqual(
-    [module, ...chunks, stylesheet, "src/main.ts"].sort(),
+    [module, ...indexChunks, stylesheet, "src/main.ts"].sort(),
   );
   expect(read("qualification/dist/meta.json")).toEqual(
     [
       module,
-      ...chunks,
+      ...indexChunks,
       stylesheet,
       "qualification/fixture.ts",
       "qualification/layout.css",

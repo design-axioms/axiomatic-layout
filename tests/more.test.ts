@@ -1117,7 +1117,7 @@ test("a row that is not one row is refused before anything changes", () => {
   const stray = document.createElement("div") as unknown as HTMLElement;
 
   refused({}, [true]);
-  refused({ slot: parts.gapMeasure }, onlyOpen);
+  refused({ slot: parts.gapMeasure! }, onlyOpen);
   refused({ members: [...parts.members, parts.members[0]!] }, [
     ...onlyOpen,
     false,
@@ -2625,4 +2625,209 @@ test("parking surface: overflows, promotes via mark + whenDecided, blocks focus 
   assert.deepEqual(parked(), []);
   assert.equal(hidePopoverCalls, 0);
   assert.deepEqual(document.errors, []);
+});
+
+test("omitting slot and gapMeasure auto-creates inert measurement boxes and removes only created boxes on disposal", async () => {
+  const { document, observer, coordinator, named } = page();
+  const a = named("a", "a");
+  const b = named("a", "b");
+  const row = named("nav", "row");
+  const trigger = named("button", "trigger");
+  const panel = named("div", "panel");
+  panel.setAttribute("popover", "auto");
+  row.append(a, b, trigger, panel);
+  document.body.append(row);
+
+  const more = installMore(
+    { row, trigger, panel, members: [a, b] } as unknown as RowParts,
+    [true, false],
+    coordinator,
+  );
+  const autoSlot = row.children.find(
+    (child) => child.getAttribute(partAttribute) === "slot",
+  )!;
+  const autoGap = row.children.find(
+    (child) => child.getAttribute(partAttribute) === "gap",
+  )!;
+  assert.ok(autoSlot, "auto-created slot should be appended to row");
+  assert.ok(autoGap, "auto-created gap should be appended to row");
+  assert.equal(autoSlot.getAttribute(mechanical), "slot");
+  assert.equal(autoSlot.getAttribute("aria-hidden"), "true");
+  assert.equal(autoSlot.hasAttribute("inert"), true);
+  assert.equal(autoGap.getAttribute(mechanical), "gap");
+  assert.equal(autoGap.getAttribute("aria-hidden"), "true");
+  assert.equal(autoGap.hasAttribute("inert"), true);
+  assert.equal(autoGap.children.length, 2);
+
+  observer.deliver(
+    [autoSlot, 20, 0],
+    [autoGap, 2, 1],
+    [trigger, 8, 20],
+    [a, 10, 20],
+    [b, 12, 20],
+  );
+  assert.equal(a.parentNode === row, true);
+  assert.equal(b.parentNode === panel, true);
+  assert.equal(row.hasAttribute(disclosingAttribute), true);
+
+  observer.deliver([autoSlot, 30, 0]);
+  assert.equal(a.parentNode, row);
+  assert.equal(b.parentNode, row);
+  assert.equal(row.hasAttribute(disclosingAttribute), false);
+
+  more.dispose();
+  assert.deepEqual(row.children, [a, b, trigger, panel]);
+  assert.equal(observer.targets.size, 0);
+  assert.deepEqual(document.errors, []);
+
+  // Partial omission: app-supplied slot remains in DOM; omitted gapMeasure is removed.
+  const appSlot = named("span", "app-slot");
+  row.append(appSlot);
+  const partial = installMore(
+    {
+      row,
+      trigger,
+      panel,
+      members: [a, b],
+      slot: appSlot,
+    } as unknown as RowParts,
+    [false, false],
+    coordinator,
+  );
+  const partialGap = row.children.find(
+    (child) => child.getAttribute(partAttribute) === "gap",
+  )!;
+  assert.equal(appSlot.getAttribute(partAttribute), "slot");
+  assert.equal(partialGap.getAttribute(mechanical), "gap");
+  partial.dispose();
+  assert.deepEqual(row.children, [a, b, trigger, panel, appSlot]);
+  assert.equal(appSlot.hasAttribute(partAttribute), false);
+  assert.equal(observer.targets.size, 0);
+});
+
+test("invalid install with omitted slot and gapMeasure leaves row untouched", () => {
+  const { document, coordinator, named } = page();
+  const a = named("a", "a");
+  const row = named("nav", "row");
+  const trigger = named("button", "trigger");
+  const panel = named("div", "panel");
+  panel.setAttribute("popover", "auto");
+  row.append(a, trigger, panel);
+  document.body.append(row);
+
+  assert.throws(
+    () =>
+      installMore(
+        { row, trigger, panel, members: [a] } as unknown as RowParts,
+        [],
+        coordinator,
+      ),
+    /one mark for each member/,
+  );
+  assert.deepEqual(row.children, [a, trigger, panel]);
+});
+
+test("Switcher > Switcher > container > More pads More slot deeper than inner Switcher slot in both orders and for app-supplied slots", () => {
+  const domDepth = (el: FakeElement | null): number => {
+    let depth = 0;
+    for (let each = el?.parentElement ?? null; each; each = each.parentElement)
+      depth++;
+    return depth;
+  };
+
+  for (const outerFirst of [true, false]) {
+    for (const supplySlot of [false, true]) {
+      const { document, observer, coordinator, named } = page();
+      const outer = document.createElement("div");
+      outer.setAttribute("data-axiomatic", "Switcher");
+      const inner = document.createElement("div");
+      inner.setAttribute("data-axiomatic", "Switcher");
+      const container = document.createElement("div");
+      container.setAttribute("data-axiomatic-atom", "container");
+      // Deep Stack chain pushes `lastDeepest` past `moreSlotHolder`'s depth so `neededBelow > 1`.
+      let deepBranch: FakeElement = named("a", "sibling");
+      deepBranch.setAttribute("data-axiomatic-atom", "");
+      for (let i = 0; i < 4; i++) {
+        const stack = document.createElement("div");
+        stack.setAttribute("data-axiomatic", "Stack");
+        stack.append(deepBranch);
+        deepBranch = stack;
+      }
+
+      const row = named("nav", "row");
+      const a = named("a", "a");
+      const b = named("a", "b");
+      const trigger = named("button", "trigger");
+      const panel = document.createElement("div");
+      panel.setAttribute("popover", "auto");
+      const appSlot = supplySlot ? named("span", "app-slot") : undefined;
+      row.append(a, b, trigger, panel, ...(appSlot ? [appSlot] : []));
+      container.append(row);
+      inner.append(container);
+      outer.append(inner, deepBranch);
+      document.body.append(outer);
+
+      const parts = (appSlot
+        ? { row, trigger, panel, members: [a, b], slot: appSlot }
+        : { row, trigger, panel, members: [a, b] }) as unknown as RowParts;
+
+      let comp: ReturnType<typeof registerAuthoredComposition> | undefined;
+      let more: ReturnType<typeof installMore> | undefined;
+      if (outerFirst) {
+        comp = registerAuthoredComposition(
+          outer as unknown as HTMLElement,
+          coordinator,
+        );
+        more = installMore(parts, [true, false], coordinator);
+      } else {
+        more = installMore(parts, [true, false], coordinator);
+        comp = registerAuthoredComposition(
+          outer as unknown as HTMLElement,
+          coordinator,
+        );
+      }
+
+      const innerSlotHolder = inner.children.find(
+        (c) => c.getAttribute(mechanical) === "slot",
+      )!;
+      const innerSlotTarget =
+        innerSlotHolder.querySelectorAll("*").at(-1) ?? innerSlotHolder;
+      const moreSlotHolder =
+        appSlot ??
+        row.children.find((c) => c.getAttribute(partAttribute) === "slot")!;
+      const currentMoreTarget = () =>
+        [...observer.targets].find(
+          (t) => t === moreSlotHolder || moreSlotHolder.contains(t),
+        )!;
+
+      assert.equal(
+        moreSlotHolder.children.length,
+        1,
+        `expected More slot wrapper padding [outerFirst=${outerFirst}, supplySlot=${supplySlot}]`,
+      );
+      assert.ok(
+        domDepth(currentMoreTarget()) > domDepth(innerSlotTarget),
+        `expected More slot (${domDepth(currentMoreTarget())}) deeper than inner Switcher slot (${domDepth(innerSlotTarget)}) [outerFirst=${outerFirst}, supplySlot=${supplySlot}]`,
+      );
+
+      // refresh() preserves ordering.
+      comp.refresh();
+      assert.equal(moreSlotHolder.children.length, 1);
+      assert.ok(domDepth(currentMoreTarget()) > domDepth(innerSlotTarget));
+
+      // Disposing enclosing composition unpads More slot back to the holder itself.
+      comp.dispose();
+      assert.equal(moreSlotHolder.children.length, 0);
+      assert.equal(currentMoreTarget(), moreSlotHolder);
+
+      more.dispose();
+      assert.equal(observer.targets.size, 0);
+      assert.deepEqual(
+        row.children,
+        appSlot ? [a, b, trigger, panel, appSlot] : [a, b, trigger, panel],
+      );
+      if (appSlot) assert.equal(appSlot.hasAttribute(partAttribute), false);
+      assert.deepEqual(document.errors, []);
+    }
+  }
 });

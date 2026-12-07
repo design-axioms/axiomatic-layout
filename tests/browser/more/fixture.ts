@@ -839,6 +839,212 @@ async function containerHostedMore(): Promise<void> {
   }
 }
 
+/** Omitting `slot` and `gapMeasure` auto-creates inert measurement boxes for
+ *  both panel and parking rows and removes them on disposal. */
+async function autoMeasurementBoxes(): Promise<void> {
+  const host = document.createElement("div");
+  host.style.inlineSize = "190px";
+  stage.append(host);
+
+  for (const kind of ["panel", "parking"] as const) {
+    const row = document.createElement("nav");
+    row.className = "row";
+    const trigger = button("More");
+    trigger.className = "trigger";
+    const surface = document.createElement("div");
+    if (kind === "panel") {
+      surface.id = `panel-${++sequence}`;
+      surface.className = "panel";
+      surface.setAttribute("popover", "auto");
+      trigger.setAttribute("popovertarget", surface.id);
+    }
+    const members = [
+      button("Open session"),
+      button("Follow"),
+      button("Other runs"),
+    ];
+    row.append(...members, trigger, surface);
+    host.append(row);
+
+    const controller = installMore(
+      kind === "panel"
+        ? { row, trigger, panel: surface, members }
+        : { row, trigger, parking: surface, members },
+      [true, false, false],
+    );
+    try {
+      await settle();
+      const autoSlot = row.querySelector<HTMLElement>(
+        '[data-axiomatic-more="slot"]',
+      );
+      const autoGap = row.querySelector<HTMLElement>(
+        '[data-axiomatic-more="gap"]',
+      );
+      check(
+        `auto-created slot and gapMeasure settle overflow cleanly (${kind})`,
+        Boolean(autoSlot?.hasAttribute("inert")) &&
+          autoSlot?.getAttribute("aria-hidden") === "true" &&
+          Boolean(autoGap?.hasAttribute("inert")) &&
+          autoGap?.getAttribute("aria-hidden") === "true" &&
+          row.hasAttribute("data-axiomatic-more-disclosing") &&
+          members[0]!.parentNode === row &&
+          members[2]!.parentNode === surface,
+        {
+          slotInert: autoSlot?.hasAttribute("inert"),
+          gapInert: autoGap?.hasAttribute("inert"),
+          inSurface: members.filter((m) => m.parentNode === surface).length,
+        },
+      );
+      host.style.inlineSize = "600px";
+      await settle();
+      check(
+        `auto-created boxes return members when widened (${kind})`,
+        !row.hasAttribute("data-axiomatic-more-disclosing") &&
+          members.every((m) => m.parentNode === row),
+        { inRow: members.filter((m) => m.parentNode === row).length },
+      );
+    } finally {
+      controller.dispose();
+      check(
+        `disposing auto-created boxes removes them from DOM (${kind})`,
+        row.querySelector('[data-axiomatic-more="slot"]') === null &&
+          row.querySelector('[data-axiomatic-more="gap"]') === null &&
+          row.children.length === members.length + 2,
+        { childCount: row.children.length },
+      );
+      row.remove();
+      host.style.inlineSize = "190px";
+    }
+  }
+  host.remove();
+}
+
+/** Nested `Switcher > Switcher > Stack > container > More` in BOTH registration
+ *  orders settles cleanly across width transitions with zero observer loops. */
+async function nestedSwitcherContainerMore(): Promise<void> {
+  for (const outerFirst of [true, false]) {
+    const host = document.createElement("div");
+    host.style.inlineSize = "900px";
+    const outer = document.createElement("div");
+    outer.setAttribute("data-axiomatic", "Switcher");
+    outer.setAttribute("data-axiomatic-allocation", "grow");
+    const inner = document.createElement("div");
+    inner.setAttribute("data-axiomatic", "Switcher");
+    inner.setAttribute("data-axiomatic-allocation", "grow");
+    const card = document.createElement("div");
+    card.setAttribute("data-axiomatic", "Stack");
+    card.style.padding = "6px 10px";
+    card.style.setProperty("--axiomatic-measure", "18ch");
+    const cardBody = document.createElement("div");
+    cardBody.setAttribute("data-axiomatic-atom", "container");
+    const innerSibling = button("Inspect");
+    innerSibling.setAttribute("data-axiomatic-atom", "");
+    let outerSibling: HTMLElement = button("Continue");
+    outerSibling.setAttribute("data-axiomatic-atom", "");
+    for (let i = 0; i < 4; i++) {
+      const stack = document.createElement("div");
+      stack.setAttribute("data-axiomatic", "Stack");
+      stack.append(outerSibling);
+      outerSibling = stack;
+    }
+
+    const row = document.createElement("nav");
+    row.className = "row";
+    row.style.inlineSize = "100%";
+    const trigger = button("More");
+    trigger.className = "trigger";
+    const panel = document.createElement("div");
+    panel.id = `panel-${++sequence}`;
+    panel.className = "panel";
+    panel.setAttribute("popover", "auto");
+    trigger.setAttribute("popovertarget", panel.id);
+    const members = [
+      button("Source"),
+      button("Definitions"),
+      button("Examples"),
+    ];
+    row.append(...members, trigger, panel);
+
+    cardBody.append(row);
+    card.append(cardBody);
+    inner.append(card, innerSibling);
+    outer.append(inner, outerSibling);
+    host.append(outer);
+    stage.append(host);
+
+    const composition = outerFirst
+      ? registerAuthoredComposition(outer)
+      : undefined;
+    const controller = installMore({ row, trigger, panel, members }, [
+      true,
+      false,
+      false,
+    ]);
+    const activeComposition = composition ?? registerAuthoredComposition(outer);
+    try {
+      await settle();
+      check(
+        `nested Switcher > Switcher > container > More settles wide [outerFirst=${outerFirst}]`,
+        outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+          inner.getAttribute("data-axiomatic-arrangement") === "row" &&
+          members.every((m) => m.parentNode === row) &&
+          row.querySelector('[data-axiomatic-more="slot"]')?.children.length ===
+            1,
+        {
+          outer: outer.getAttribute("data-axiomatic-arrangement"),
+          inner: inner.getAttribute("data-axiomatic-arrangement"),
+          inRow: members.filter((m) => m.parentNode === row).length,
+          slotPaddingChildren: row.querySelector('[data-axiomatic-more="slot"]')
+            ?.children.length,
+        },
+      );
+
+      host.style.inlineSize = "380px";
+      await settle();
+      check(
+        `nested composition stacks outer Switcher at medium width [outerFirst=${outerFirst}]`,
+        outer.getAttribute("data-axiomatic-arrangement") === "column",
+        {
+          outer: outer.getAttribute("data-axiomatic-arrangement"),
+          inner: inner.getAttribute("data-axiomatic-arrangement"),
+        },
+      );
+
+      host.style.inlineSize = "210px";
+      await settle();
+      check(
+        `nested More discloses overflow at narrow width [outerFirst=${outerFirst}]`,
+        outer.getAttribute("data-axiomatic-arrangement") === "column" &&
+          inner.getAttribute("data-axiomatic-arrangement") === "column" &&
+          row.hasAttribute("data-axiomatic-more-disclosing") &&
+          members[0]!.parentNode === row &&
+          members[2]!.parentNode === panel,
+        {
+          outer: outer.getAttribute("data-axiomatic-arrangement"),
+          inner: inner.getAttribute("data-axiomatic-arrangement"),
+          inPanel: members.filter((m) => m.parentNode === panel).length,
+        },
+      );
+
+      host.style.inlineSize = "900px";
+      await settle();
+      check(
+        `nested Switcher + More recover at wide width [outerFirst=${outerFirst}]`,
+        outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+          members.every((m) => m.parentNode === row),
+        {
+          outer: outer.getAttribute("data-axiomatic-arrangement"),
+          inRow: members.filter((m) => m.parentNode === row).length,
+        },
+      );
+    } finally {
+      controller.dispose();
+      activeComposition.dispose();
+      host.remove();
+    }
+  }
+}
+
 async function run(): Promise<Result> {
   const result: Result = { checks: [], errors: [], geometryReads: [] };
   active = result;
@@ -858,6 +1064,8 @@ async function run(): Promise<Result> {
     await decidedReentry();
     await parkingSurface();
     await containerHostedMore();
+    await autoMeasurementBoxes();
+    await nestedSwitcherContainerMore();
     await settle();
     check(
       "one shared ResizeObserver",

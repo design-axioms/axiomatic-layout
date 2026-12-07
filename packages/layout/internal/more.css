@@ -5,15 +5,17 @@
    opens. It stands alone: it needs neither `primitives.css` nor a teaching
    page, and it is not part of the package's `style.css` entry.
 
-   The application supplies the parts, flat, and keeps them:
+   The application supplies the row, members, trigger, and overflow surface
+   (`panel` or `parking`), flat, and keeps them; `slot` and `gap` are
+   optional and auto-created as inert `aria-hidden` boxes when omitted:
 
      <nav>
        <a href="…">…</a>                          a member
        <div role="group" aria-label="…">…</div>   a group is one member
        <button popovertarget="more">More</button> the trigger
-       <div id="more" popover></div>              the panel
-       <span></span>                              the slot
-       <span><span></span><span></span></span>    the gap measure
+       <div id="more" popover></div>              the panel (or inert parking)
+       <span></span>                              optional slot
+       <span><span></span><span></span></span>    optional gap measure
      </nav>
 
    `more.ts` names each part with `data-axiomatic-more` when it is installed
@@ -183,6 +185,13 @@
   padding-inline: inherit;
   visibility: hidden;
   pointer-events: none;
+}
+[data-axiomatic-more="slot"] div {
+  display: block;
+  block-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* The gap measure: two empty boxes with the row's own gap between them, so
