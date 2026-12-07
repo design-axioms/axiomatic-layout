@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.2",
-      "newVersion": "0.1.0-alpha.3",
+      "oldVersion": "0.1.0-alpha.3",
+      "newVersion": "0.1.0-alpha.4",
       "tagName": "alpha",
       "constraints": [
         {
@@ -14,5 +14,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-06)\n\n* @design-axioms/layout 0.1.0-alpha.3 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#20](https://github.com/design-axioms/axiomatic-layout/pull/20) Add data-axiomatic-atom=\"wrap\" for wrapping native members ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-07)\n\n* @design-axioms/layout 0.1.0-alpha.4 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#22](https://github.com/design-axioms/axiomatic-layout/pull/22) Add container atoms, enclosed nested groups, and Switcher row allocation ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
