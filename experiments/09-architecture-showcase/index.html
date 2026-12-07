@@ -1,0 +1,1570 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Living Architecture Showcase · Axiomatic</title>
+    <!-- styles -->
+    <!-- script -->
+  </head>
+  <body class="surface-page">
+    <header class="showcase-header surface-workspace">
+      <div class="showcase-header-inner">
+        <div class="showcase-brand">
+          <h1>Axiomatic Layout — Living Architecture Showcase</h1>
+          <p>
+            Micro → meso → macro specimens · Shipped
+            <code>packages/layout/</code> + <code>/more</code> beside badged
+            Working Studies · <code>--axm-*</code> &amp;
+            <code>data-axm*</code>
+          </p>
+        </div>
+        <div class="showcase-toolbar">
+          <nav class="specimen-jump" aria-label="Scale bands">
+            <a href="#band-micro">Micro: Bars &amp; Inline</a>
+            <a href="#band-meso">Meso: Cards &amp; Pairs</a>
+            <a href="#band-macro">Macro: Page Shell</a>
+          </nav>
+          <div
+            class="theme-toggle surface-card"
+            role="group"
+            aria-label="Color theme"
+          >
+            <button
+              type="button"
+              data-theme-choice="system"
+              aria-pressed="true"
+            >
+              System
+            </button>
+            <button
+              type="button"
+              data-theme-choice="light"
+              aria-pressed="false"
+            >
+              Light
+            </button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false">
+              Dark
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="showcase-main">
+      <!-- ===================================================================
+           BAND 1: MICRO — BARS, OVERFLOW & INLINE
+           =================================================================== -->
+      <section
+        id="band-micro"
+        class="scale-band"
+        aria-labelledby="band-micro-title"
+      >
+        <div class="scale-band-head">
+          <h2 id="band-micro-title">
+            Micro Scale — Bars, Overflow &amp; Inline
+          </h2>
+          <p>
+            Heading split bars, More overflow rows, and proportional inline
+            breaking
+          </p>
+        </div>
+
+        <!-- Shipped 1: Split File Heading -->
+        <article
+          id="specimen-1"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s1-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">Micro · Split File Heading</p>
+              <span class="status-badge" data-status="shipped"
+                >Shipped · packages/layout</span
+              >
+            </div>
+            <h3 id="s1-title">
+              Arrangement-Invariant Split Bar &amp; Row-Only Divider
+            </h3>
+            <p>
+              Real <code>&lt;axiomatic-layout&gt;</code> boundary driving
+              <code>data-axm="Switcher"</code>,
+              <code>data-axm-attachment="distinct"</code>, and
+              <code>data-axm-divider="row-only"</code>. Registered
+              <code>@property --axm-divider-inset</code> centers the
+              <code>1px</code> <code>--axm-border-decorative</code> hairline at
+              <code>-gap / 2</code> even across nested
+              <code>related</code> actions with a smaller font size.
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s1-width">Slot width</label>
+              <input
+                id="s1-width"
+                type="range"
+                min="280"
+                max="1040"
+                value="860"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>860px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Split heading width presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="960"
+                  aria-pressed="false"
+                >
+                  960px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="860"
+                  aria-pressed="true"
+                >
+                  860px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="520"
+                  aria-pressed="false"
+                >
+                  520px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="340"
+                  aria-pressed="false"
+                >
+                  340px
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Base <code>--axm-space</code></label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Split heading spacing unit"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s1-space="6px"
+                  aria-pressed="false"
+                >
+                  6px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s1-space="8px"
+                  aria-pressed="true"
+                >
+                  8px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s1-space="11px"
+                  aria-pressed="false"
+                >
+                  11px
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <span class="telemetry-chip"
+              ><code>.file-heading</code>:
+              <strong id="s1-heading-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              ><code>columnGap</code>:
+              <strong id="s1-gap-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              ><code>::before</code> inset:
+              <strong id="s1-divider-telemetry">—</strong></span
+            >
+          </div>
+
+          <div class="stage-outer" id="s1-stage">
+            <div class="resizable-frame surface-card" data-resizable-frame>
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize Split File Heading frame"
+              ></button>
+              <axiomatic-layout id="s1-boundary">
+                <div
+                  id="s1-file-heading"
+                  class="file-heading"
+                  data-axm="Switcher"
+                  data-axm-attachment="distinct"
+                  data-axm-divider="row-only"
+                >
+                  <ol
+                    class="breadcrumb"
+                    aria-label="Breadcrumb"
+                    data-axm-atom="wrap"
+                  >
+                    <li><a href="#files" onclick="return false;">Files</a></li>
+                    <li>
+                      <a href="#packages" onclick="return false;">packages</a>
+                    </li>
+                    <li>
+                      <a href="#layout" onclick="return false;">layout</a>
+                    </li>
+                    <li>
+                      <a href="#internal" onclick="return false;">internal</a>
+                    </li>
+                    <li aria-current="page">
+                      <span>authored-elements.ts</span>
+                    </li>
+                  </ol>
+                  <nav
+                    id="s1-file-actions"
+                    class="file-actions"
+                    aria-label="File actions"
+                    data-axm="Switcher"
+                    data-axm-attachment="related"
+                  >
+                    <a
+                      href="#guide"
+                      data-axm-atom="wrap"
+                      onclick="return false;"
+                    >
+                      Authored composition guide
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                        />
+                      </svg>
+                    </a>
+                    <a
+                      href="#github"
+                      data-axm-atom="wrap"
+                      onclick="return false;"
+                    >
+                      GitHub
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                        />
+                      </svg>
+                    </a>
+                  </nav>
+                </div>
+              </axiomatic-layout>
+            </div>
+          </div>
+        </article>
+
+        <!-- Shipped 3: Overflow Tab Bar (More) -->
+        <article
+          id="specimen-3"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s3-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">Micro · Overflow Tab Bar (More)</p>
+              <span class="status-badge" data-status="shipped"
+                >Shipped · @design-axioms/layout/more</span
+              >
+            </div>
+            <h3 id="s3-title">
+              Source Explorer Overflow via <code>installMore</code>
+            </h3>
+            <p>
+              Real <code>installMore()</code> + <code>more.css</code> keeping
+              the selected file visible inline while overflowing tabs park
+              cleanly inside an anchored native
+              <code>popover="auto"</code> surface.
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s3-width">Tab strip width</label>
+              <input
+                id="s3-width"
+                type="range"
+                min="260"
+                max="1020"
+                value="680"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>680px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="More tab strip presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="960"
+                  aria-pressed="false"
+                >
+                  960px (all fit)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="680"
+                  aria-pressed="true"
+                >
+                  680px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="440"
+                  aria-pressed="false"
+                >
+                  440px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="300"
+                  aria-pressed="false"
+                >
+                  300px
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <span class="telemetry-chip"
+              >State: <strong id="s3-state-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Preferred file:
+              <strong id="s3-selected-telemetry">—</strong></span
+            >
+          </div>
+
+          <div class="stage-outer">
+            <div class="resizable-frame surface-card" data-resizable-frame>
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize More tab bar frame"
+              ></button>
+              <nav id="s3-more-row" class="more-row" aria-label="Source files">
+                <a class="more-tab" href="#file-0" aria-current="page"
+                  ><code>src/index.ts</code></a
+                >
+                <a class="more-tab" href="#file-1"
+                  ><code>docs/onboarding.md</code></a
+                >
+                <a class="more-tab" href="#file-2"><code>package.json</code></a>
+                <a class="more-tab" href="#file-3"
+                  ><code>src/reference.ts</code></a
+                >
+                <a class="more-tab" href="#file-4"
+                  ><code>examples/message.md</code></a
+                >
+                <button
+                  type="button"
+                  id="s3-more-trigger"
+                  class="more-trigger"
+                  popovertarget="s3-more-panel"
+                  aria-label="More files"
+                >
+                  More ▾
+                </button>
+                <div id="s3-more-panel" class="more-panel" popover="auto"></div>
+              </nav>
+            </div>
+          </div>
+        </article>
+
+        <!-- Working Study 6: Proportional InlineSwitcher -->
+        <article
+          id="specimen-6"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s6-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">
+                Micro · Proportional InlineSwitcher
+              </p>
+              <span class="status-badge" data-status="study"
+                >Working Study — target 0.1.0-alpha.8 (/inline)</span
+              >
+            </div>
+            <h3 id="s6-title">
+              Wadler-Lindig <code>suffixBeforeBreak</code> via
+              <code>Range.getBoundingClientRect()</code>
+            </h3>
+            <p>
+              Candidate subpath <code>@design-axioms/layout/inline</code> (per
+              <strong>D5</strong>). Breaks proportional breadcrumbs, signatures,
+              and metadata chains using CSS
+              <code>::before { content: "\A" }</code> with
+              <strong>zero DOM text mutation</strong>.
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s6-width">Slot width</label>
+              <input
+                id="s6-width"
+                type="range"
+                min="250"
+                max="1060"
+                value="760"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>760px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="InlineSwitcher width presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="1020"
+                  aria-pressed="false"
+                >
+                  1020px (flat)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="760"
+                  aria-pressed="true"
+                >
+                  760px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="460"
+                  aria-pressed="false"
+                >
+                  460px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="310"
+                  aria-pressed="false"
+                >
+                  310px
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Font size</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Proportional font size"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s6-size="14px"
+                  aria-pressed="false"
+                >
+                  14px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s6-size="16px"
+                  aria-pressed="true"
+                >
+                  16px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s6-size="20px"
+                  aria-pressed="false"
+                >
+                  20px
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-outer">
+            <div class="resizable-frame surface-card" data-resizable-frame>
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize InlineSwitcher frame"
+              ></button>
+              <div class="inline-examples">
+                <div class="inline-card surface-workspace">
+                  <div class="inline-card-head">
+                    <span class="inline-card-title"
+                      >Proportional Breadcrumb Chain</span
+                    >
+                    <span class="telemetry-chip"
+                      ><strong id="s6-crumbs-telemetry">—</strong></span
+                    >
+                  </div>
+                  <div
+                    id="s6-crumbs"
+                    class="inline-sample"
+                    data-axm="InlineSwitcher"
+                    style="font-size: 16px"
+                  >
+                    <span
+                      data-axm-inline="group"
+                      data-axm-group-label="crumbs"
+                      data-axm-indent="1"
+                      ><span>Axiomatic</span><span class="crumb-sep">/</span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span>Packages</span><span class="crumb-sep">/</span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span>@design-axioms/layout</span
+                      ><span class="crumb-sep">/</span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span
+                        data-axm-inline="group"
+                        data-axm-group-label="leaf"
+                        data-axm-indent="0"
+                        ><span>research</span><span class="crumb-sep">/</span
+                        ><span data-axm-inline="break"
+                          ><span data-axm-flat-space> </span></span
+                        ><strong>SIZING-AND-COMPOSITION.md</strong></span
+                      ></span
+                    >
+                  </div>
+                </div>
+
+                <div class="inline-card surface-workspace">
+                  <div class="inline-card-head">
+                    <span class="inline-card-title"
+                      >Proportional Signature (with trailing
+                      suffixBeforeBreak)</span
+                    >
+                    <span class="telemetry-chip"
+                      ><strong id="s6-sig-telemetry">—</strong></span
+                    >
+                  </div>
+                  <div
+                    id="s6-sig"
+                    class="inline-sample"
+                    data-axm="InlineSwitcher"
+                    style="font-size: 16px"
+                  >
+                    <span
+                      data-axm-inline="group"
+                      data-axm-group-label="fn"
+                      data-axm-indent="1"
+                      ><span class="token-kw">export function</span>
+                      <span class="token-fn">registerComposition</span>(<span
+                        data-axm-inline="break"
+                      ></span
+                      ><span
+                        data-axm-inline="group"
+                        data-axm-group-label="params"
+                        data-axm-indent="0"
+                        ><span
+                          >root:
+                          <span class="token-type">HTMLElement</span>,</span
+                        ><span data-axm-inline="break"
+                          ><span data-axm-flat-space> </span></span
+                        ><span>options?: </span
+                        ><span
+                          data-axm-inline="group"
+                          data-axm-group-label="opts"
+                          data-axm-indent="1"
+                          >{<span data-axm-inline="break"
+                            ><span data-axm-flat-space> </span></span
+                          ><span
+                            >signal?:
+                            <span class="token-type">AbortSignal</span>;</span
+                          ><span data-axm-inline="break"
+                            ><span data-axm-flat-space> </span></span
+                          ><span
+                            >measure?:
+                            <span class="token-type">Length</span></span
+                          ><span data-axm-inline="break"
+                            ><span data-axm-flat-space> </span></span
+                          >}</span
+                        ></span
+                      >): <span class="token-type">Registration</span></span
+                    >
+                  </div>
+                  <div class="copy-check-box">
+                    DOM <code>textContent</code> (invariant across breaks):
+                    <span id="s6-copy-preview"></span>
+                  </div>
+                </div>
+
+                <div class="inline-card surface-workspace">
+                  <div class="inline-card-head">
+                    <span class="inline-card-title"
+                      >Proportional Metadata Chain</span
+                    >
+                    <span class="telemetry-chip"
+                      ><strong id="s6-meta-telemetry">—</strong></span
+                    >
+                  </div>
+                  <div
+                    id="s6-meta"
+                    class="inline-sample"
+                    data-axm="InlineSwitcher"
+                    style="font-size: 16px"
+                  >
+                    <span
+                      data-axm-inline="group"
+                      data-axm-group-label="meta"
+                      data-axm-indent="1"
+                      ><span
+                        ><span class="meta-key">Package:</span>
+                        <span class="meta-val">@design-axioms/layout</span
+                        ><span class="meta-dot">·</span></span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span
+                        ><span class="meta-key">Release:</span>
+                        <span class="meta-val">0.1.0-alpha.6</span
+                        ><span class="meta-dot">·</span></span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span
+                        ><span class="meta-key">Target:</span>
+                        <span class="meta-val">Baseline Newly 2026</span
+                        ><span class="meta-dot">·</span></span
+                      ><span data-axm-inline="break"
+                        ><span data-axm-flat-space> </span></span
+                      ><span
+                        ><span class="meta-key">License:</span>
+                        <span class="meta-val">MIT OR Apache-2.0</span></span
+                      ></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===================================================================
+           BAND 2: MESO — ENCLOSED CARDS & ALIGNED LISTS
+           =================================================================== -->
+      <section
+        id="band-meso"
+        class="scale-band"
+        aria-labelledby="band-meso-title"
+      >
+        <div class="scale-band-head">
+          <h2 id="band-meso-title">
+            Meso Scale — Enclosed Cards &amp; Aligned Pairs
+          </h2>
+          <p>
+            Separated start/readable measures inside equal cards, and
+            content-driven subgrid lists
+          </p>
+        </div>
+
+        <!-- Shipped 2: Chapter Navigation Cards -->
+        <article
+          id="specimen-2"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s2-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">Meso · Chapter Navigation Cards</p>
+              <span class="status-badge" data-status="shipped"
+                >Shipped · packages/layout</span
+              >
+            </div>
+            <h3 id="s2-title">
+              Enclosed Equal Cards with Independent Start &amp; Readable
+              Measures
+            </h3>
+            <p>
+              Real <code>&lt;axiomatic-layout&gt;</code> boundary driving
+              <code>data-axm-allocation="equal"</code>,
+              <code>data-axm-enclosure="card"</code>, and
+              <code>data-axm-attachment="tight"</code> stacks. Varying
+              <code>--axm-readable-measure</code> bounds the inner
+              <code>[data-axm-readable-box]</code> while outer equal-track cards
+              stay invariant.
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s2-width">Slot width</label>
+              <input
+                id="s2-width"
+                type="range"
+                min="280"
+                max="1040"
+                value="860"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>860px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Chapter nav width presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="960"
+                  aria-pressed="false"
+                >
+                  960px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="860"
+                  aria-pressed="true"
+                >
+                  860px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="520"
+                  aria-pressed="false"
+                >
+                  520px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="340"
+                  aria-pressed="false"
+                >
+                  340px
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Start width</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Chapter start measure"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-start="16ch"
+                  aria-pressed="false"
+                >
+                  16ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-start="22ch"
+                  aria-pressed="true"
+                >
+                  22ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-start="28ch"
+                  aria-pressed="false"
+                >
+                  28ch
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Readable ceiling</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Chapter title ceiling"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-ceiling="24ch"
+                  aria-pressed="false"
+                >
+                  24ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-ceiling="36ch"
+                  aria-pressed="true"
+                >
+                  36ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s2-ceiling="65ch"
+                  aria-pressed="false"
+                >
+                  65ch
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <span class="telemetry-chip"
+              ><code>.chapter-nav</code>:
+              <strong id="s2-chapter-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >start: <strong id="s2-start-telemetry">22ch</strong></span
+            >
+            <span class="telemetry-chip"
+              >ceiling: <strong id="s2-ceiling-telemetry">36ch</strong></span
+            >
+            <span class="telemetry-chip"
+              >inner title box:
+              <strong id="s2-titlebox-telemetry">—</strong></span
+            >
+          </div>
+
+          <div class="stage-outer">
+            <div class="resizable-frame surface-card" data-resizable-frame>
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize Chapter Navigation frame"
+              ></button>
+              <axiomatic-layout id="s2-boundary">
+                <nav
+                  id="s2-chapter-nav"
+                  class="chapter-nav"
+                  aria-label="Chapter navigation"
+                  data-axm="Switcher"
+                  data-axm-allocation="equal"
+                  data-axm-attachment="distinct"
+                >
+                  <a
+                    rel="prev"
+                    href="#prev"
+                    class="surface-card surface-card-interactive"
+                    data-axm="Stack"
+                    data-axm-attachment="tight"
+                    data-axm-enclosure="card"
+                    onclick="return false;"
+                  >
+                    <small data-axm-atom>← Previous</small>
+                    <span class="chapter-title-wrap" data-axm-atom="container">
+                      <span class="chapter-title" data-axm-readable-box>
+                        Sizing without erasing hierarchy across nested groups
+                      </span>
+                    </span>
+                  </a>
+                  <a
+                    rel="next"
+                    href="#next"
+                    class="surface-card surface-card-interactive"
+                    data-axm="Stack"
+                    data-axm-attachment="tight"
+                    data-axm-enclosure="card"
+                    onclick="return false;"
+                  >
+                    <small data-axm-atom>Continue →</small>
+                    <span class="chapter-title-wrap" data-axm-atom="container">
+                      <span class="chapter-title" data-axm-readable-box>
+                        Unified inline-vs-disclosed adaptation up to page shells
+                      </span>
+                    </span>
+                  </a>
+                </nav>
+              </axiomatic-layout>
+            </div>
+          </div>
+        </article>
+
+        <!-- Working Study 5: Aligned Multi-Row Pairs (PairList) -->
+        <article
+          id="specimen-5"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s5-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">
+                Meso · Aligned Multi-Row Pairs (<code>PairList</code>)
+              </p>
+              <span class="status-badge" data-status="study"
+                >Working Study — target 0.1.0-alpha.7</span
+              >
+            </div>
+            <h3 id="s5-title">
+              Content-Driven CSS Grid <code>subgrid</code> vs. Atomic Stack
+            </h3>
+            <p>
+              Replaces hardcoded <code>@container (min-width: 46rem)</code>
+              (<code>736px</code>) with measured key track +
+              <code>--axm-value-min-measure</code>. Per <strong>D4</strong>,
+              oversized keys trigger an all-or-nothing atomic stack by default,
+              with an opt-in <code>data-axm-key-wrap="allow"</code> toggle.
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s5-width">Index width</label>
+              <input
+                id="s5-width"
+                type="range"
+                min="300"
+                max="960"
+                value="720"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>720px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="PairList width presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="860"
+                  aria-pressed="false"
+                >
+                  860px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="720"
+                  aria-pressed="true"
+                >
+                  720px (&lt;46rem!)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="560"
+                  aria-pressed="false"
+                >
+                  560px
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="360"
+                  aria-pressed="false"
+                >
+                  360px
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Key set</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="PairList key set"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-preset="short"
+                  aria-pressed="true"
+                >
+                  Short symbols
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-preset="long"
+                  aria-pressed="false"
+                >
+                  Long TypeScript names
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Min value measure</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Minimum value measure"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-vmin="20ch"
+                  aria-pressed="false"
+                >
+                  20ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-vmin="26ch"
+                  aria-pressed="true"
+                >
+                  26ch
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-vmin="34ch"
+                  aria-pressed="false"
+                >
+                  34ch
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Long-key policy (D4)</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Long key wrap policy"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-wrap="atomic"
+                  aria-pressed="true"
+                >
+                  Atomic stack
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s5-wrap="allow"
+                  aria-pressed="false"
+                >
+                  Allow key wrap
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <span class="telemetry-chip"
+              >Mode: <strong id="s5-mode-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Max key: <strong id="s5-key-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Min value: <strong id="s5-vmin-telemetry">26ch</strong></span
+            >
+            <span class="telemetry-chip"
+              >Fit check: <strong id="s5-req-telemetry">—</strong></span
+            >
+          </div>
+
+          <div class="stage-outer">
+            <div class="resizable-frame surface-card" data-resizable-frame>
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize PairList frame"
+              ></button>
+              <dl id="s5-api-index" class="api-index" data-axm="PairList"></dl>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ===================================================================
+           BAND 3: MACRO — UNIFIED PAGE SHELL
+           =================================================================== -->
+      <section
+        id="band-macro"
+        class="scale-band"
+        aria-labelledby="band-macro-title"
+      >
+        <div class="scale-band-head">
+          <h2 id="band-macro-title">Macro Scale — Unified Page Shell</h2>
+          <p>
+            Docked sticky rails transitioning cleanly to native popover="auto"
+            without DOM cloning
+          </p>
+        </div>
+
+        <!-- Working Study 4: Unified 1/2/3-Region Page Shell -->
+        <article
+          id="specimen-4"
+          class="specimen-section surface-workspace"
+          aria-labelledby="s4-title"
+        >
+          <div class="specimen-head">
+            <div class="specimen-head-row">
+              <p class="specimen-eyebrow">
+                Macro · Unified 1/2/3-Region Page Shell
+              </p>
+              <span class="status-badge" data-status="study"
+                >Working Study — target 0.1.0-alpha.7</span
+              >
+            </div>
+            <h3 id="s4-title">
+              Sticky Docked Rails ↔ <code>popover="auto"</code> +
+              <code>commandfor</code> / <code>popovertarget</code>
+            </h3>
+            <p>
+              Transitions the exact same
+              <code>&lt;aside popover="auto"&gt;</code> nodes between sticky
+              grid rails and anchored top-layer popovers using container width +
+              <code>--axm-prose-min</code> (zero
+              <code>700px</code>/<code>1000px</code>/<code>1190px</code> media
+              queries, <code>sameDomNode: true</code>). Supports both
+              <code>commandfor</code> and <code>popovertarget</code>
+              (<strong>D3</strong>) and agnostic header navigation via real
+              <code>Switcher</code> or <code>More</code> (<strong>D6</strong>).
+            </p>
+          </div>
+
+          <div class="control-bar surface-card">
+            <div class="control-group">
+              <label for="s4-width">Shell width</label>
+              <input
+                id="s4-width"
+                type="range"
+                min="340"
+                max="1260"
+                value="1120"
+                data-width-slider
+              />
+              <span class="width-readout" data-width-readout>1120px</span>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Shell width presets"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="1120"
+                  aria-pressed="true"
+                >
+                  1120px (3-col)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="820"
+                  aria-pressed="false"
+                >
+                  820px (2-col)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="560"
+                  aria-pressed="false"
+                >
+                  560px (1-col)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-width-preset="360"
+                  aria-pressed="false"
+                >
+                  360px (Mobile)
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Page type</label>
+              <div class="pill-group" role="group" aria-label="Shell page type">
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s4-section="getting-started"
+                  aria-pressed="true"
+                >
+                  Getting started (3 regions)
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s4-section="api"
+                  aria-pressed="false"
+                >
+                  API reference (2 regions)
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Header nav (D6)</label>
+              <div
+                class="pill-group"
+                role="group"
+                aria-label="Header navigation composition"
+              >
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s4-header="switcher"
+                  aria-pressed="true"
+                >
+                  Switcher
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  data-s4-header="more"
+                  aria-pressed="false"
+                >
+                  More
+                </button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <button
+                type="button"
+                id="s4-collapse-toggle"
+                class="ctrl-btn"
+                aria-pressed="false"
+              >
+                Collapse nav
+              </button>
+            </div>
+          </div>
+
+          <div class="telemetry-strip">
+            <span class="telemetry-chip"
+              >Layout: <strong id="s4-regions-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Nav rail: <strong id="s4-primary-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Outline rail:
+              <strong id="s4-secondary-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Thresholds: <strong id="s4-thresholds-telemetry">—</strong></span
+            >
+            <span class="telemetry-chip"
+              >Header nav:
+              <strong id="s4-header-telemetry"
+                >Switcher (&lt;axiomatic-layout&gt;)</strong
+              ></span
+            >
+            <span class="telemetry-chip"
+              >sameDomNode:
+              <strong id="s4-identity-telemetry">true</strong></span
+            >
+          </div>
+
+          <div class="stage-outer">
+            <div
+              class="resizable-frame surface-card shell-preview-frame"
+              data-resizable-frame
+            >
+              <button
+                type="button"
+                class="resize-handle"
+                data-resize-handle
+                aria-label="Resize Shell frame"
+              ></button>
+
+              <header class="shell-topbar surface-workspace">
+                <div class="shell-topbar-row">
+                  <div class="shell-topbar-left">
+                    <button
+                      type="button"
+                      id="s4-nav-trigger"
+                      class="shell-icon-btn"
+                      aria-controls="s4-shell-nav"
+                      aria-expanded="true"
+                    >
+                      ☰ Navigation
+                    </button>
+                    <a
+                      href="#shell-home"
+                      class="shell-brand"
+                      onclick="return false;"
+                      >ts-docs reader</a
+                    >
+                  </div>
+
+                  <div class="shell-topbar-right">
+                    <div
+                      id="s4-header-switcher-wrap"
+                      class="shell-sections-wrap"
+                    >
+                      <axiomatic-layout>
+                        <nav
+                          class="shell-sections"
+                          aria-label="Documentation sections (Switcher)"
+                          data-axm="Switcher"
+                          data-axm-attachment="related"
+                        >
+                          <a
+                            href="#gs"
+                            class="shell-sections-link"
+                            aria-current="page"
+                            data-axm-atom
+                            onclick="return false;"
+                            >Getting started</a
+                          >
+                          <a
+                            href="#api"
+                            class="shell-sections-link"
+                            data-axm-atom
+                            onclick="return false;"
+                            >API reference</a
+                          >
+                          <a
+                            href="#files"
+                            class="shell-sections-link"
+                            data-axm-atom
+                            onclick="return false;"
+                            >Files</a
+                          >
+                        </nav>
+                      </axiomatic-layout>
+                    </div>
+
+                    <div
+                      id="s4-header-more-wrap"
+                      class="shell-sections-wrap"
+                      hidden
+                    >
+                      <nav
+                        id="s4-header-more-row"
+                        class="shell-sections-more"
+                        aria-label="Documentation sections (More)"
+                      >
+                        <a
+                          href="#gs"
+                          class="shell-sections-link"
+                          aria-current="page"
+                          onclick="return false;"
+                          >Getting started</a
+                        >
+                        <a
+                          href="#api"
+                          class="shell-sections-link"
+                          onclick="return false;"
+                          >API reference</a
+                        >
+                        <a
+                          href="#files"
+                          class="shell-sections-link"
+                          onclick="return false;"
+                          >Files</a
+                        >
+                        <button
+                          type="button"
+                          id="s4-header-more-trigger"
+                          class="more-trigger"
+                          popovertarget="s4-header-more-panel"
+                          aria-label="More sections"
+                        >
+                          Sections ▾
+                        </button>
+                        <div
+                          id="s4-header-more-panel"
+                          class="more-panel"
+                          popover="auto"
+                        ></div>
+                      </nav>
+                    </div>
+
+                    <button
+                      type="button"
+                      id="s4-outline-trigger"
+                      class="shell-icon-btn"
+                      aria-controls="s4-shell-outline"
+                      aria-expanded="false"
+                      hidden
+                    >
+                      On this page
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              <div class="shell-viewport">
+                <div id="s4-shell" data-axm="Shell">
+                  <aside
+                    id="s4-shell-nav"
+                    class="surface-card"
+                    popover="auto"
+                    data-axm-shell-region="primary"
+                    aria-label="Documentation chapters"
+                  >
+                    <div class="shell-popover-header">
+                      <span class="shell-nav-heading" style="margin: 0"
+                        >Chapters</span
+                      >
+                      <button
+                        type="button"
+                        class="ctrl-btn shell-popover-close"
+                        command="hide-popover"
+                        commandfor="s4-shell-nav"
+                        popovertarget="s4-shell-nav"
+                        popovertargetaction="hide"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <ul class="shell-nav-list">
+                      <li>
+                        <a href="#intro" onclick="return false;"
+                          >1. Composition &amp; axioms</a
+                        >
+                      </li>
+                      <li>
+                        <a
+                          href="#measures"
+                          aria-current="page"
+                          onclick="return false;"
+                          >2. Measures &amp; ceilings</a
+                        >
+                      </li>
+                      <li>
+                        <a href="#shells" onclick="return false;"
+                          >3. Inline vs. disclosed rails</a
+                        >
+                      </li>
+                      <li>
+                        <a href="#pairs" onclick="return false;"
+                          >4. Aligned subgrid pairs</a
+                        >
+                      </li>
+                      <li>
+                        <a href="#inline" onclick="return false;"
+                          >5. Proportional inline breaking</a
+                        >
+                      </li>
+                    </ul>
+                  </aside>
+
+                  <main class="shell-prose" data-axm-shell-region="main">
+                    <h4>2. Measures &amp; Unified Shell Adaptation</h4>
+                    <p>
+                      Scroll inside this preview pane to observe sticky docked
+                      rails at wide widths. Narrow the frame below the derived
+                      threshold and the exact same
+                      <code>&lt;aside popover="auto"&gt;</code> elements
+                      transition into disclosed top-layer panels without moving
+                      or cloning a single DOM node.
+                    </p>
+                    <h5 id="s4-sec-a">Why viewport media queries break</h5>
+                    <p>
+                      Hardcoding <code>1000px</code> and <code>1190px</code>
+                      ignores container nesting, font scaling, and section rail
+                      presence. Computing docking priority from
+                      <code>--axm-prose-min</code> + rail widths keeps prose
+                      legible at every zoom level.
+                    </p>
+                    <pre
+                      class="surface-workspace"
+                    ><code>&lt;div data-axm="Shell"&gt;
+  &lt;aside id="nav" popover="auto" data-axm-shell-region="primary"&gt;...&lt;/aside&gt;
+  &lt;main data-axm-shell-region="main"&gt;...&lt;/main&gt;
+  &lt;aside id="outline" popover="auto" data-axm-shell-region="secondary"&gt;...&lt;/aside&gt;
+&lt;/div&gt;</code></pre>
+                    <h5 id="s4-sec-b">Native close-request &amp; focus</h5>
+                    <p>
+                      When disclosed, each rail opens via
+                      <code>command="toggle-popover"</code> (with
+                      <code>popovertarget</code> fallback) and dismisses via
+                      light-dismiss, <code>Escape</code>, Xbox <code>B</code>,
+                      or VoiceOver escape scrub.
+                    </p>
+                  </main>
+
+                  <aside
+                    id="s4-shell-outline"
+                    class="surface-card"
+                    popover="auto"
+                    data-axm-shell-region="secondary"
+                    aria-label="On this page"
+                  >
+                    <div class="shell-popover-header">
+                      <span class="shell-nav-heading" style="margin: 0"
+                        >On this page</span
+                      >
+                      <button
+                        type="button"
+                        class="ctrl-btn shell-popover-close"
+                        command="hide-popover"
+                        commandfor="s4-shell-outline"
+                        popovertarget="s4-shell-outline"
+                        popovertargetaction="hide"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <ul class="shell-nav-list">
+                      <li>
+                        <a href="#s4-sec-a">Why viewport media queries break</a>
+                      </li>
+                      <li>
+                        <a href="#s4-sec-b">Native close-request &amp; focus</a>
+                      </li>
+                    </ul>
+                  </aside>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

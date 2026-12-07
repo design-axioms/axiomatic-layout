@@ -1,0 +1,218 @@
+/* Pillar 1: Axiomatic Color (--axm-*) surface, text, and border tokens.
+   Derived from @design-axioms/color bicone OKLCH solver + light-dark(). */
+
+:root {
+  color-scheme: light dark;
+  --axm-hue: 245;
+  --axm-chroma: 0.012;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@property --axm-hue {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 245;
+}
+
+@property --axm-chroma {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.012;
+}
+
+.surface-page {
+  --axm-hue: 245;
+  --axm-chroma: 0.01;
+  --axm-surface: light-dark(
+    oklch(
+      0.98 calc(var(--axm-chroma) * (1 - abs(2 * 0.98 - 1))) var(--axm-hue)
+    ),
+    oklch(0.13 calc(var(--axm-chroma) * (1 - abs(2 * 0.13 - 1))) var(--axm-hue))
+  );
+  --axm-text-high: light-dark(
+    oklch(
+      0.18 calc(var(--axm-chroma) * (1 - abs(2 * 0.18 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9657 calc(var(--axm-chroma) * (1 - abs(2 * 0.9657 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-strong: light-dark(
+    oklch(
+      0.26 calc(var(--axm-chroma) * (1 - abs(2 * 0.26 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9416 calc(var(--axm-chroma) * (1 - abs(2 * 0.9416 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-subtle: light-dark(
+    oklch(
+      0.39 calc(var(--axm-chroma) * (1 - abs(2 * 0.39 - 1))) var(--axm-hue)
+    ),
+    oklch(0.87 calc(var(--axm-chroma) * (1 - abs(2 * 0.87 - 1))) var(--axm-hue))
+  );
+  --axm-text-subtlest: light-dark(
+    oklch(0.5 calc(var(--axm-chroma) * (1 - abs(2 * 0.5 - 1))) var(--axm-hue)),
+    oklch(0.76 calc(var(--axm-chroma) * (1 - abs(2 * 0.76 - 1))) var(--axm-hue))
+  );
+  --axm-border-decorative: light-dark(
+    oklch(
+      0.895 calc(var(--axm-chroma) * (1 - abs(2 * 0.895 - 1))) var(--axm-hue)
+    ),
+    oklch(0.32 calc(var(--axm-chroma) * (1 - abs(2 * 0.32 - 1))) var(--axm-hue))
+  );
+  --axm-border-interactive: light-dark(
+    oklch(
+      0.75 calc(var(--axm-chroma) * (1 - abs(2 * 0.75 - 1))) var(--axm-hue)
+    ),
+    oklch(0.54 calc(var(--axm-chroma) * (1 - abs(2 * 0.54 - 1))) var(--axm-hue))
+  );
+  --axm-accent: light-dark(oklch(0.51 0.17 252), oklch(0.74 0.15 248));
+  --axm-accent-surface: light-dark(oklch(0.94 0.03 252), oklch(0.24 0.05 250));
+  --axm-badge-shipped-bg: light-dark(
+    oklch(0.93 0.05 152),
+    oklch(0.24 0.06 152)
+  );
+  --axm-badge-shipped-fg: light-dark(oklch(0.32 0.11 152), oklch(0.85 0.1 152));
+  --axm-badge-study-bg: light-dark(oklch(0.94 0.05 72), oklch(0.26 0.06 72));
+  --axm-badge-study-fg: light-dark(oklch(0.38 0.12 58), oklch(0.86 0.1 72));
+  background: var(--axm-surface);
+  color: var(--axm-text-high);
+}
+
+.surface-workspace {
+  --axm-hue: 245;
+  --axm-chroma: 0.012;
+  --axm-surface: light-dark(
+    oklch(
+      0.958 calc(var(--axm-chroma) * (1 - abs(2 * 0.958 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.175 calc(var(--axm-chroma) * (1 - abs(2 * 0.175 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-high: light-dark(
+    oklch(
+      0.1661 calc(var(--axm-chroma) * (1 - abs(2 * 0.1661 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9657 calc(var(--axm-chroma) * (1 - abs(2 * 0.9657 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-strong: light-dark(
+    oklch(
+      0.2286 calc(var(--axm-chroma) * (1 - abs(2 * 0.2286 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9416 calc(var(--axm-chroma) * (1 - abs(2 * 0.9416 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-subtle: light-dark(
+    oklch(
+      0.365 calc(var(--axm-chroma) * (1 - abs(2 * 0.365 - 1))) var(--axm-hue)
+    ),
+    oklch(0.88 calc(var(--axm-chroma) * (1 - abs(2 * 0.88 - 1))) var(--axm-hue))
+  );
+  --axm-text-subtlest: light-dark(
+    oklch(
+      0.485 calc(var(--axm-chroma) * (1 - abs(2 * 0.485 - 1))) var(--axm-hue)
+    ),
+    oklch(0.77 calc(var(--axm-chroma) * (1 - abs(2 * 0.77 - 1))) var(--axm-hue))
+  );
+  --axm-border-decorative: light-dark(
+    oklch(
+      0.885 calc(var(--axm-chroma) * (1 - abs(2 * 0.885 - 1))) var(--axm-hue)
+    ),
+    oklch(0.34 calc(var(--axm-chroma) * (1 - abs(2 * 0.34 - 1))) var(--axm-hue))
+  );
+  --axm-border-interactive: light-dark(
+    oklch(
+      0.75 calc(var(--axm-chroma) * (1 - abs(2 * 0.75 - 1))) var(--axm-hue)
+    ),
+    oklch(0.55 calc(var(--axm-chroma) * (1 - abs(2 * 0.55 - 1))) var(--axm-hue))
+  );
+  background: var(--axm-surface);
+  color: var(--axm-text-high);
+}
+
+.surface-card {
+  --axm-hue: 245;
+  --axm-chroma: 0.012;
+  --axm-surface: light-dark(
+    oklch(
+      0.992 calc(var(--axm-chroma) * (1 - abs(2 * 0.992 - 1))) var(--axm-hue)
+    ),
+    oklch(0.21 calc(var(--axm-chroma) * (1 - abs(2 * 0.21 - 1))) var(--axm-hue))
+  );
+  --axm-text-high: light-dark(
+    oklch(
+      0.1661 calc(var(--axm-chroma) * (1 - abs(2 * 0.1661 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9716 calc(var(--axm-chroma) * (1 - abs(2 * 0.9716 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-strong: light-dark(
+    oklch(
+      0.22 calc(var(--axm-chroma) * (1 - abs(2 * 0.22 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.9476 calc(var(--axm-chroma) * (1 - abs(2 * 0.9476 - 1))) var(--axm-hue)
+    )
+  );
+  --axm-text-subtle: light-dark(
+    oklch(
+      0.38 calc(var(--axm-chroma) * (1 - abs(2 * 0.38 - 1))) var(--axm-hue)
+    ),
+    oklch(0.86 calc(var(--axm-chroma) * (1 - abs(2 * 0.86 - 1))) var(--axm-hue))
+  );
+  --axm-text-subtlest: light-dark(
+    oklch(
+      0.49 calc(var(--axm-chroma) * (1 - abs(2 * 0.49 - 1))) var(--axm-hue)
+    ),
+    oklch(0.76 calc(var(--axm-chroma) * (1 - abs(2 * 0.76 - 1))) var(--axm-hue))
+  );
+  --axm-border-decorative: light-dark(
+    oklch(
+      0.87 calc(var(--axm-chroma) * (1 - abs(2 * 0.87 - 1))) var(--axm-hue)
+    ),
+    oklch(0.36 calc(var(--axm-chroma) * (1 - abs(2 * 0.36 - 1))) var(--axm-hue))
+  );
+  --axm-border-interactive: light-dark(
+    oklch(0.62 0.13 252),
+    oklch(0.66 0.13 248)
+  );
+  background: var(--axm-surface);
+  color: var(--axm-text-high);
+}
+
+.surface-card-interactive {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.surface-card-interactive:hover {
+  --axm-surface: light-dark(
+    oklch(
+      0.965 calc(var(--axm-chroma) * (1 - abs(2 * 0.965 - 1))) var(--axm-hue)
+    ),
+    oklch(
+      0.255 calc(var(--axm-chroma) * (1 - abs(2 * 0.255 - 1))) var(--axm-hue)
+    )
+  );
+  border-color: var(--axm-border-interactive);
+}
+
+.surface-card-interactive:focus-visible {
+  outline: 2px solid var(--axm-accent);
+  outline-offset: 2px;
+  border-color: var(--axm-border-interactive);
+}
