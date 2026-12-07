@@ -108,9 +108,9 @@ class Deliveries {
   }
 }
 
-const mechanical = "data-axiomatic-mechanical";
-const arrangement = "data-axiomatic-arrangement";
-const level = "data-axiomatic-level";
+const mechanical = "data-axm-mechanical";
+const arrangement = "data-axm-arrangement";
+const level = "data-axm-level";
 
 function setup() {
   const document = new FakeDocument();
@@ -120,13 +120,13 @@ function setup() {
   const observer = Deliveries.created.at(-1)!;
   const group = (kind: string, ...members: FakeElement[]) => {
     const element = document.createElement("div");
-    element.setAttribute("data-axiomatic", kind);
+    element.setAttribute("data-axm", kind);
     element.append(...members);
     return element;
   };
   const atom = (tagName = "button") => {
     const element = document.createElement(tagName);
-    element.setAttribute("data-axiomatic-atom", "");
+    element.setAttribute("data-axm-atom", "");
     return element;
   };
   const register = (root: FakeElement) =>
@@ -480,7 +480,7 @@ test("a nested slot is deeper than every box that can change a decision above it
 
   observer.deliver(
     ...[...authored(outer), first, second]
-      .filter((element) => element.hasAttribute("data-axiomatic-atom"))
+      .filter((element) => element.hasAttribute("data-axm-atom"))
       .map((element) => wide(element, 100)),
     gap(outer, 10),
     gap(inner, 10),
@@ -525,7 +525,7 @@ test("disposal removes what was added, and the composition can be registered aga
   assert.equal(observer.targets.size, 0);
   for (const element of [root, outer, inner]) {
     assert.deepEqual(element.children, authored(element));
-    assert.deepEqual([...element.attributes.keys()], ["data-axiomatic"]);
+    assert.deepEqual([...element.attributes.keys()], ["data-axm"]);
   }
   assert.deepEqual(
     [root, outer, inner, open, runs].map((element) => element.detached),
@@ -551,13 +551,13 @@ test("a member that is neither a group nor an atom is refused before any change"
   const actions = group("Switcher", atom(), stray);
   assert.throws(() => register(actions), /group or an atom.*<p>/);
   assert.throws(() => register(stray), /starts at a group/);
-  assert.deepEqual([...actions.attributes.keys()], ["data-axiomatic"]);
+  assert.deepEqual([...actions.attributes.keys()], ["data-axm"]);
   assert.equal(actions.children.length, 2);
   assert.equal(coordinator.size, 0);
   assert.equal(observer.targets.size, 0);
 
   // A refresh that fails leaves the registration as it was.
-  stray.setAttribute("data-axiomatic-atom", "");
+  stray.setAttribute("data-axm-atom", "");
   const composition = register(actions);
   const targets = [...observer.targets];
   actions.append(document.createElement("p"));
@@ -577,7 +577,7 @@ test("a group that stops being a Switcher is no longer decided", () => {
     slot(actions, 300),
   );
   assert.equal(mode(actions), "row");
-  actions.setAttribute("data-axiomatic", "Stack");
+  actions.setAttribute("data-axm", "Stack");
   composition.refresh();
   assert.equal(mode(actions), null);
   assert.equal(coordinator.size, 0);
@@ -765,7 +765,7 @@ test("text placed directly in a group is refused; white space and comments are n
   const nested = group("Stack", group("Shelf", atom()));
   nested.children[0]!.others.push({ nodeType: 3, nodeValue: "Related" });
   assert.throws(() => register(nested), /authored Shelf .* not text/);
-  assert.deepEqual([...nested.attributes.keys()], ["data-axiomatic"]);
+  assert.deepEqual([...nested.attributes.keys()], ["data-axm"]);
 });
 
 test("a member inserted while hidden does not hold back a removal", () => {
@@ -808,8 +808,8 @@ test("an element that changes between atom and group stays in its composition", 
   );
 
   // The atom becomes a group of two.
-  more.removeAttribute("data-axiomatic-atom");
-  more.setAttribute("data-axiomatic", "Shelf");
+  more.removeAttribute("data-axm-atom");
+  more.setAttribute("data-axm", "Shelf");
   const [first, second] = [atom(), atom()];
   more.append(first, second);
   composition.refresh();
@@ -827,8 +827,8 @@ test("an element that changes between atom and group stays in its composition", 
   // And back.
   first.remove();
   second.remove();
-  more.setAttribute("data-axiomatic", "");
-  more.setAttribute("data-axiomatic-atom", "");
+  more.setAttribute("data-axm", "");
+  more.setAttribute("data-axm-atom", "");
   composition.refresh();
   assert.deepEqual(more.children, [], "its mechanical boxes are gone");
   assert.equal(more.getAttribute(level), null);
@@ -841,11 +841,11 @@ test("an element that changes between atom and group stays in its composition", 
 test("wrapping atoms share Switcher fit measurement and invalid atom values refuse cleanly", () => {
   const { observer, group, atom, register } = setup();
   const breadcrumb = atom("ol");
-  breadcrumb.setAttribute("data-axiomatic-atom", "wrap");
+  breadcrumb.setAttribute("data-axm-atom", "wrap");
   const primary = atom("a");
-  primary.setAttribute("data-axiomatic-atom", "wrap");
+  primary.setAttribute("data-axm-atom", "wrap");
   const secondary = atom("a");
-  secondary.setAttribute("data-axiomatic-atom", "wrap");
+  secondary.setAttribute("data-axm-atom", "wrap");
   const inner = group("Switcher", primary, secondary);
   const outer = group("Switcher", breadcrumb, inner);
   const composition = register(outer);
@@ -878,17 +878,17 @@ test("wrapping atoms share Switcher fit measurement and invalid atom values refu
   assert.equal(mode(inner), "column");
 
   composition.dispose();
-  assert.deepEqual([...outer.attributes.keys()], ["data-axiomatic"]);
+  assert.deepEqual([...outer.attributes.keys()], ["data-axm"]);
 
-  // Invalid data-axiomatic-atom values throw before mutating the composition.
+  // Invalid data-axm-atom values throw before mutating the composition.
   const bad = atom("a");
-  bad.setAttribute("data-axiomatic-atom", "warp");
+  bad.setAttribute("data-axm-atom", "warp");
   const rejected = group("Switcher", bad);
   assert.throws(
     () => register(rejected),
     /empty, "wrap" or "container", not "warp"/,
   );
-  assert.deepEqual([...rejected.attributes.keys()], ["data-axiomatic"]);
+  assert.deepEqual([...rejected.attributes.keys()], ["data-axm"]);
 });
 
 test("equal allocation, nested enclosure, and container measure decide Switchers without observing container atoms", () => {
@@ -896,13 +896,13 @@ test("equal allocation, nested enclosure, and container measure decide Switchers
   const prevLabel = atom("small");
   const nextLabel = atom("small");
   const prevTitle = atom("span");
-  prevTitle.setAttribute("data-axiomatic-atom", "container");
+  prevTitle.setAttribute("data-axm-atom", "container");
   const nextTitle = atom("span");
-  nextTitle.setAttribute("data-axiomatic-atom", "container");
+  nextTitle.setAttribute("data-axm-atom", "container");
   const prevCard = group("Stack", prevLabel, prevTitle);
   const nextCard = group("Stack", nextLabel, nextTitle);
   const nav = group("Switcher", prevCard, nextCard);
-  nav.setAttribute("data-axiomatic-allocation", "equal");
+  nav.setAttribute("data-axm-allocation", "equal");
 
   const composition = register(nav);
   assert.ok(
@@ -916,7 +916,7 @@ test("equal allocation, nested enclosure, and container measure decide Switchers
 
   const measureOf = (g: FakeElement) =>
     added(g, "ruler")!.children.find(
-      (c) => c.getAttribute("data-axiomatic-ruler") === "measure",
+      (c) => c.getAttribute("data-axm-ruler") === "measure",
     )!;
   const enclosureOf = (g: FakeElement) => added(g, "enclosure")!;
 
@@ -945,7 +945,7 @@ test("equal allocation, nested enclosure, and container measure decide Switchers
 
   // Direct hidden on a container atom updates requirement on refresh (prevCard becomes max(70, 0) + 34 = 104, equal max still 224).
   nextTitle.setAttribute("hidden", "");
-  nextLabel.setAttribute("data-axiomatic-atom", "");
+  nextLabel.setAttribute("data-axm-atom", "");
   observer.deliver(wide(nextLabel, 250));
   // Equal now needs 2 * (250 + 34) + 16 = 584, because nextTitle is hidden -> excluded after refresh.
   composition.refresh();
@@ -964,19 +964,19 @@ test("equal allocation, nested enclosure, and container measure decide Switchers
 test("container atoms permit an independent composition inside without claim conflicts, and invalid allocations refuse cleanly", () => {
   const { observer, group, atom, register } = setup();
   const card = atom("div");
-  card.setAttribute("data-axiomatic-atom", "container");
+  card.setAttribute("data-axm-atom", "container");
   const innerA = atom("a");
   const innerB = atom("a");
   const innerSwitcher = group("Switcher", innerA, innerB);
   card.append(innerSwitcher);
 
   const outer = group("Switcher", card);
-  outer.setAttribute("data-axiomatic-allocation", "grow");
+  outer.setAttribute("data-axm-allocation", "grow");
 
   const outerReg = register(outer);
   const innerReg = register(innerSwitcher);
   const outerMeasure = added(outer, "ruler")!.children.find(
-    (c) => c.getAttribute("data-axiomatic-ruler") === "measure",
+    (c) => c.getAttribute("data-axm-ruler") === "measure",
   )!;
   observer.deliver(
     gap(outer, 16),
@@ -1000,7 +1000,7 @@ test("container atoms permit an independent composition inside without claim con
 
   // Invalid allocation values throw before touching DOM.
   const badStack = group("Stack", atom());
-  badStack.setAttribute("data-axiomatic-allocation", "equal");
+  badStack.setAttribute("data-axm-allocation", "equal");
   assert.throws(
     () => register(badStack),
     /only supported on Switcher, not Stack/,
@@ -1008,7 +1008,7 @@ test("container atoms permit an independent composition inside without claim con
   assert.equal(badStack.getAttribute(level), null);
 
   const badSwitcher = group("Switcher", atom());
-  badSwitcher.setAttribute("data-axiomatic-allocation", "stretch");
+  badSwitcher.setAttribute("data-axm-allocation", "stretch");
   assert.throws(
     () => register(badSwitcher),
     /"equal" or "grow", not "stretch"/,
@@ -1020,7 +1020,7 @@ test("container-hosted independent Switcher keeps slot deeper than enclosing nes
   for (const order of ["outer-first", "inner-first"] as const) {
     const { observer, group, atom, register } = setup();
     const container = atom("div");
-    container.setAttribute("data-axiomatic-atom", "container");
+    container.setAttribute("data-axm-atom", "container");
     const indepA = atom("a");
     const indepB = atom("a");
     const indep = group("Switcher", indepA, indepB);
@@ -1063,4 +1063,51 @@ test("container-hosted independent Switcher keeps slot deeper than enclosing nes
     indepReg.dispose();
     assert.equal(observer.targets.size, 0);
   }
+});
+
+test("D2 semantic attributes (attachment, divider, enclosure, readable-box) compose with enclosure probes and preserve authored marks on dispose", () => {
+  const { document, observer, group, atom, register } = setup();
+  const eyebrow = atom("small");
+  const containerAtom = document.createElement("span");
+  containerAtom.setAttribute("data-axm-atom", "container");
+  const readableBox = document.createElement("span");
+  readableBox.setAttribute("data-axm-readable-box", "");
+  containerAtom.append(readableBox);
+
+  const card = group("Stack", eyebrow, containerAtom);
+  card.setAttribute("data-axm-enclosure", "card");
+  card.setAttribute("data-axm-attachment", "tight");
+
+  const lead = atom("span");
+  const heading = group("Switcher", lead, card);
+  heading.setAttribute("data-axm-attachment", "distinct");
+  heading.setAttribute("data-axm-divider", "row-only");
+
+  const registration = register(heading);
+  const measureProbe = added(card, "ruler")!.children[1]!;
+  const enclosureProbe = added(card, "enclosure")!;
+
+  // lead(100) + card(eyebrow 60 vs start-measure 200 -> 200, plus enclosure 34) + row gap 36 = 370.
+  observer.deliver(
+    wide(lead, 100),
+    wide(eyebrow, 60),
+    [measureProbe, [200, 1], [200, 1]],
+    [enclosureProbe, [34, 1], [34, 1]],
+    gap(heading, 36),
+    gap(card, 4),
+    slot(heading, 370),
+  );
+  assert.equal(mode(heading), "row");
+  observer.deliver(slot(heading, 369));
+  assert.equal(mode(heading), "column");
+
+  registration.dispose();
+  assert.equal(heading.getAttribute("data-axm-attachment"), "distinct");
+  assert.equal(heading.getAttribute("data-axm-divider"), "row-only");
+  assert.equal(card.getAttribute("data-axm-enclosure"), "card");
+  assert.equal(card.getAttribute("data-axm-attachment"), "tight");
+  assert.equal(readableBox.hasAttribute("data-axm-readable-box"), true);
+  assert.equal(heading.hasAttribute(level), false);
+  assert.equal(heading.hasAttribute(arrangement), false);
+  assert.equal(observer.targets.size, 0);
 });

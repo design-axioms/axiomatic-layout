@@ -1,5 +1,5 @@
 /**
- * Tracks observer depth floors published onto `data-axiomatic-atom="container"`
+ * Tracks observer depth floors published onto `data-axm-atom="container"`
  * elements so any independently registered Switcher or `More` row inside a
  * container sits strictly deeper in the DOM than any enclosing Switcher slot
  * or measurement probe that can resize it.
@@ -8,7 +8,7 @@
  * the package entry.
  */
 
-const containerAtomAttribute = "data-axiomatic-atom";
+const containerAtomAttribute = "data-axm-atom";
 
 interface ContainerHost {
   floor: number;
@@ -78,7 +78,7 @@ export interface ContainerSubscription {
 }
 
 /**
- * Tracks all enclosing `data-axiomatic-atom="container"` ancestors of `root`
+ * Tracks all enclosing `data-axm-atom="container"` ancestors of `root`
  * and invokes `onChange` whenever any of their depth floors changes.
  */
 export function subscribeContainerAncestors(

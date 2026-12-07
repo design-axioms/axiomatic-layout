@@ -171,7 +171,7 @@ test("refresh() takes up an added and a removed member, and refuses an unmarked 
     added.id = "added";
     added.href = "#added";
     added.textContent = "Added later";
-    added.setAttribute("data-axiomatic-atom", "");
+    added.setAttribute("data-axm-atom", "");
     document.querySelector("#inner")!.append(added);
     window.qualification.nested.refresh();
   });
@@ -216,7 +216,7 @@ test("dispose() returns the elements as authored, and the same elements register
   const need = await rowWidth(nested);
   const same = await keep(
     page,
-    "#nested, #nested :is([data-axiomatic], [data-axiomatic-atom])",
+    "#nested, #nested :is([data-axm], [data-axm-atom])",
   );
 
   const disposed = await page.evaluate(() => {
@@ -255,10 +255,10 @@ test("registrations share one observer and one record of ownership, and stay ind
   const owned = await page.evaluate(() => {
     const later = document.createElement("div");
     later.id = "later";
-    later.setAttribute("data-axiomatic", "Switcher");
+    later.setAttribute("data-axm", "Switcher");
     for (const label of ["One", "Two"]) {
       const button = document.createElement("button");
-      button.setAttribute("data-axiomatic-atom", "");
+      button.setAttribute("data-axm-atom", "");
       button.textContent = label;
       later.append(button);
     }
@@ -343,7 +343,7 @@ test("a Switcher of a Stack, a Shelf, an empty group and a single-member group a
   const hidden = page.locator("#mixed-hidden");
   const same = await keep(
     page,
-    "#mixed, #mixed :is([data-axiomatic], [data-axiomatic-atom])",
+    "#mixed, #mixed :is([data-axm], [data-axm-atom])",
   );
   const show = async (member: Locator, shown: boolean) => {
     await member.evaluate(
@@ -423,10 +423,10 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
       window.qualification[name].dispose();
     const later = document.createElement("div");
     later.id = "later";
-    later.setAttribute("data-axiomatic", "Stack");
+    later.setAttribute("data-axm", "Stack");
     for (const label of ["One", "Two"]) {
       const button = document.createElement("button");
-      button.setAttribute("data-axiomatic-atom", "");
+      button.setAttribute("data-axm-atom", "");
       button.textContent = label;
       later.append(button);
     }
@@ -520,7 +520,7 @@ test("wrapping atoms adapt cleanly in nested Switchers without hysteresis or ove
   expect(await arrangement(heading)).toBe("row");
   expect(await arrangement(actions)).toBe("row");
 
-  // A Shelf keeps data-axiomatic-atom="wrap" unwrapped and scrollable.
+  // A Shelf keeps data-axm-atom="wrap" unwrapped and scrollable.
   const wrapShelfHost = page.locator("#wrap-shelf-host");
   const wrapShelf = page.locator("#wrap-shelf");
   const shelfNeed = await rowWidth(wrapShelf);
@@ -564,7 +564,7 @@ test("wrapping atoms inside singleton nested Stack and Switcher settle without o
           new Promise<(string | null)[]>((resolve) => {
             const seen: (string | null)[] = [];
             const tick = () => {
-              seen.push(el.getAttribute("data-axiomatic-arrangement"));
+              seen.push(el.getAttribute("data-axm-arrangement"));
               if (seen.length === 6) resolve(seen);
               else requestAnimationFrame(tick);
             };
@@ -672,17 +672,17 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     const eqNeed = await eq.evaluate((el) => {
       const measure = el
         .querySelector<HTMLElement>(
-          "[data-axiomatic='Stack'] [data-axiomatic-ruler='measure']",
+          "[data-axm='Stack'] [data-axm-ruler='measure']",
         )!
         .getBoundingClientRect().width;
       const enc = el
         .querySelector<HTMLElement>(
-          "[data-axiomatic='Stack'] [data-axiomatic-mechanical='enclosure']",
+          "[data-axm='Stack'] [data-axm-mechanical='enclosure']",
         )!
         .getBoundingClientRect().width;
       const gap = el
         .querySelector<HTMLElement>(
-          ":scope > [data-axiomatic-mechanical='ruler'] > :first-child",
+          ":scope > [data-axm-mechanical='ruler'] > :first-child",
         )!
         .getBoundingClientRect().width;
       return 2 * (measure + enc) + gap;
@@ -752,18 +752,18 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     const outer = page.locator("#nested-container-outer");
     const inner = page.locator("#nested-container-inner");
     await offer(nestedHost, outer, 860);
-    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
-    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(outer).toHaveAttribute("data-axm-arrangement", "row");
+    await expect(inner).toHaveAttribute("data-axm-arrangement", "row");
 
     // Outer stays row while each equal track (~302px - 34px = 268px) is narrower than inner row (~325px):
     await offer(nestedHost, outer, 620);
-    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
-    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "column");
+    await expect(outer).toHaveAttribute("data-axm-arrangement", "row");
+    await expect(inner).toHaveAttribute("data-axm-arrangement", "column");
 
     // Outer stacks at 440px, freeing the whole card width (~406px) so inner returns to row inside column!
     await offer(nestedHost, outer, 440);
-    await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "column");
-    await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(outer).toHaveAttribute("data-axm-arrangement", "column");
+    await expect(inner).toHaveAttribute("data-axm-arrangement", "row");
 
     // 5. Equal allocation inside a fitting parent Switcher row still renders equal Grid tracks.
     const neqHost = page.locator("#nested-equal-row-host");
@@ -780,7 +780,7 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
       );
     });
     await offer(neqHost, neqOuter, 420);
-    await expect(neqOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(neqOuter).toHaveAttribute("data-axm-arrangement", "row");
     await expect
       .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
       .toBe("grid");
@@ -793,24 +793,15 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     expect(neqBoxes[2]!.x - neqBoxes[0]!.x).toBeGreaterThanOrEqual(115);
 
     await offer(neqHost, neqOuter, 280);
-    await expect(neqOuter).toHaveAttribute(
-      "data-axiomatic-arrangement",
-      "column",
-    );
-    await expect(neqInner).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(neqOuter).toHaveAttribute("data-axm-arrangement", "column");
+    await expect(neqInner).toHaveAttribute("data-axm-arrangement", "row");
     await expect
       .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
       .toBe("grid");
 
     await offer(neqHost, neqOuter, 180);
-    await expect(neqOuter).toHaveAttribute(
-      "data-axiomatic-arrangement",
-      "column",
-    );
-    await expect(neqInner).toHaveAttribute(
-      "data-axiomatic-arrangement",
-      "column",
-    );
+    await expect(neqOuter).toHaveAttribute("data-axm-arrangement", "column");
+    await expect(neqInner).toHaveAttribute("data-axm-arrangement", "column");
     await expect
       .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
       .toBe("flex");
@@ -836,15 +827,12 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
       (await deepShelfContainer.boundingBox())!.width,
     ).toBeGreaterThanOrEqual(179.5);
     await offer(deepHost, deepSw, 500);
-    await expect(deepSw).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(deepSw).toHaveAttribute("data-axm-arrangement", "row");
     expect((await deepSwContainer.boundingBox())!.width).toBeGreaterThanOrEqual(
       179.5,
     );
     await offer(deepHost, deepSw, 140);
-    await expect(deepSw).toHaveAttribute(
-      "data-axiomatic-arrangement",
-      "column",
-    );
+    await expect(deepSw).toHaveAttribute("data-axm-arrangement", "column");
     expect((await deepSwContainer.boundingBox())!.width).toBeLessThanOrEqual(
       140.5,
     );
@@ -881,42 +869,18 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
               ];
       }, order);
 
-      await expect(nswOuter).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "row",
-      );
-      await expect(nswMiddle).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "row",
-      );
-      await expect(nswIndep).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "column",
-      );
+      await expect(nswOuter).toHaveAttribute("data-axm-arrangement", "row");
+      await expect(nswMiddle).toHaveAttribute("data-axm-arrangement", "row");
+      await expect(nswIndep).toHaveAttribute("data-axm-arrangement", "column");
 
       await offer(nswHost, nswOuter, 280);
-      await expect(nswOuter).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "column",
-      );
-      await expect(nswMiddle).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "column",
-      );
-      await expect(nswIndep).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "row",
-      );
+      await expect(nswOuter).toHaveAttribute("data-axm-arrangement", "column");
+      await expect(nswMiddle).toHaveAttribute("data-axm-arrangement", "column");
+      await expect(nswIndep).toHaveAttribute("data-axm-arrangement", "row");
 
       await offer(nswHost, nswOuter, 440);
-      await expect(nswOuter).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "row",
-      );
-      await expect(nswIndep).toHaveAttribute(
-        "data-axiomatic-arrangement",
-        "column",
-      );
+      await expect(nswOuter).toHaveAttribute("data-axm-arrangement", "row");
+      await expect(nswIndep).toHaveAttribute("data-axm-arrangement", "column");
 
       await page.evaluate(() => {
         const w = window as typeof window & { nswRegs?: Registration[] };
@@ -925,7 +889,7 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
       });
     }
 
-    // 8. Font-relative --axiomatic-measure resolves in the enclosing group's font context even when the container atom changes font-size.
+    // 8. Font-relative --axm-start-measure resolves in the enclosing group's font context even when the container atom changes font-size.
     const fmHost = page.locator("#font-mismatch-measure-host");
     const fmOuter = page.locator("#font-mismatch-outer");
     const fmCard = page.locator("#font-mismatch-card");
@@ -939,7 +903,7 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     });
     await painted(fmOuter);
     await offer(fmHost, fmOuter, 360);
-    await expect(fmOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(fmOuter).toHaveAttribute("data-axm-arrangement", "row");
     expect(Math.abs((await fmCard.boundingBox())!.width - 240)).toBeLessThan(2);
     expect(
       await fmHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -949,7 +913,7 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
       el.style.fontSize = "48px";
     });
     await painted(fmOuter);
-    await expect(fmOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect(fmOuter).toHaveAttribute("data-axm-arrangement", "row");
     expect(Math.abs((await fmCard.boundingBox())!.width - 240)).toBeLessThan(2);
     expect(
       await fmHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -958,10 +922,7 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     await fmOuter.evaluate((el) => {
       el.style.fontSize = "24px";
     });
-    await expect(fmOuter).toHaveAttribute(
-      "data-axiomatic-arrangement",
-      "column",
-    );
+    await expect(fmOuter).toHaveAttribute("data-axm-arrangement", "column");
     expect((await fmCard.boundingBox())!.width).toBeLessThanOrEqual(360.5);
   } finally {
     await page.evaluate(() => {

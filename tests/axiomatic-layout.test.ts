@@ -96,12 +96,12 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
 
     const makeAtom = (tag = "button") => {
       const el = doc.createElement(tag);
-      el.setAttribute("data-axiomatic-atom", "");
+      el.setAttribute("data-axm-atom", "");
       return el;
     };
     const makeGroup = (kind: string, ...children: FakeElement[]) => {
       const el = doc.createElement("div");
-      el.setAttribute("data-axiomatic", kind);
+      el.setAttribute("data-axm", kind);
       el.append(...children);
       return el;
     };
@@ -112,11 +112,11 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
     ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
     const switcher = makeGroup("Switcher", makeAtom("a"), makeAtom("button"));
     boundary.append(switcher as unknown as FakeElement);
-    assert.equal(switcher.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(switcher.hasAttribute("data-axm-level"), false);
 
     doc.body.append(boundary);
     const observer = Deliveries.created.at(-1)!;
-    assert.equal(switcher.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(switcher.getAttribute("data-axm-level"), "1");
     assert.ok(observer.targets.size > 0);
 
     // Imperative registration of the same child throws while boundary owns it.
@@ -127,23 +127,21 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
 
     // Disconnect disposes everything cleanly.
     boundary.remove();
-    assert.equal(switcher.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(switcher.hasAttribute("data-axm-level"), false);
     assert.equal(
-      switcher.children.some((c) =>
-        c.hasAttribute("data-axiomatic-mechanical"),
-      ),
+      switcher.children.some((c) => c.hasAttribute("data-axm-mechanical")),
       false,
     );
     assert.equal(observer.targets.size, 0);
 
     // 2. Detached refresh() does not leak observers.
     boundary.refresh();
-    assert.equal(switcher.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(switcher.hasAttribute("data-axm-level"), false);
     assert.equal(observer.targets.size, 0);
 
     // 3. Reconnecting re-registers cleanly.
     doc.body.append(boundary);
-    assert.equal(switcher.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(switcher.getAttribute("data-axm-level"), "1");
     assert.ok(observer.targets.size > 0);
 
     // 4. Replacing the root child (even reusing an atom from the old root) + refresh().
@@ -152,8 +150,8 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
     switcher.remove();
     boundary.append(replacement as unknown as FakeElement);
     boundary.refresh();
-    assert.equal(switcher.hasAttribute("data-axiomatic-level"), false);
-    assert.equal(replacement.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(switcher.hasAttribute("data-axm-level"), false);
+    assert.equal(replacement.getAttribute("data-axm-level"), "1");
 
     // 5. Empty boundary is idle on connect, then activates when populated + refresh().
     const empty = doc.createElement(
@@ -162,12 +160,12 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
     doc.body.append(empty);
     const lazyRoot = makeGroup("Shelf", makeAtom("a"), makeAtom("a"));
     empty.append(lazyRoot as unknown as FakeElement);
-    assert.equal(lazyRoot.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(lazyRoot.hasAttribute("data-axm-level"), false);
     empty.refresh();
-    assert.equal(lazyRoot.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(lazyRoot.getAttribute("data-axm-level"), "1");
     lazyRoot.remove();
     empty.refresh();
-    assert.equal(lazyRoot.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(lazyRoot.hasAttribute("data-axm-level"), false);
     empty.remove();
 
     // 6. Contract validation errors throw before mutating the DOM:
@@ -182,8 +180,8 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
       () => doc.body.append(multi),
       /takes a single root group.*found 2 child elements/,
     );
-    assert.equal(g1.hasAttribute("data-axiomatic-level"), false);
-    assert.equal(g2.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(g1.hasAttribute("data-axm-level"), false);
+    assert.equal(g2.hasAttribute("data-axm-level"), false);
     multi.remove();
 
     // 6b. Non-group single child rejected.
@@ -209,7 +207,7 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
       { nodeType: 8, nodeValue: "comment" },
     );
     doc.body.append(withWhitespaceAndComment);
-    assert.equal(validForText.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(validForText.getAttribute("data-axm-level"), "1");
     withWhitespaceAndComment.remove();
 
     const withText = doc.createElement(
@@ -222,23 +220,23 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
       nodeValue: "stray text",
     });
     assert.throws(() => doc.body.append(withText), /not text of its own/);
-    assert.equal(validGroup.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(validGroup.hasAttribute("data-axm-level"), false);
     withText.remove();
 
-    // 6d. data-axiomatic on <axiomatic-layout> itself rejected.
+    // 6d. data-axm on <axiomatic-layout> itself rejected.
     const selfGroup = doc.createElement(
       "axiomatic-layout",
     ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
-    selfGroup.setAttribute("data-axiomatic", "Switcher");
+    selfGroup.setAttribute("data-axm", "Switcher");
     assert.throws(
       () => doc.body.append(selfGroup),
       /container boundary, not a group/,
     );
     selfGroup.remove();
 
-    // 7. Nested <axiomatic-layout> inside data-axiomatic-atom="container" maintains depth order.
+    // 7. Nested <axiomatic-layout> inside data-axm-atom="container" maintains depth order.
     const outerContainer = doc.createElement("div");
-    outerContainer.setAttribute("data-axiomatic-atom", "container");
+    outerContainer.setAttribute("data-axm-atom", "container");
     const innerBoundary = doc.createElement(
       "axiomatic-layout",
     ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
@@ -259,7 +257,7 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
     };
     const slotHolder = (el: FakeElement) =>
       el.children.find(
-        (c) => c.getAttribute("data-axiomatic-mechanical") === "slot",
+        (c) => c.getAttribute("data-axm-mechanical") === "slot",
       )!;
     const deepestTarget = (el: FakeElement): FakeElement =>
       el.children.length ? deepestTarget(el.children.at(-1)!) : el;
@@ -299,8 +297,8 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
       throw err;
     });
     assert.equal(doc.listening, 0);
-    assert.equal(streamedSwitcher.getAttribute("data-axiomatic-level"), "1");
-    assert.equal(abandonedSwitcher.hasAttribute("data-axiomatic-level"), false);
+    assert.equal(streamedSwitcher.getAttribute("data-axm-level"), "1");
+    assert.equal(abandonedSwitcher.hasAttribute("data-axm-level"), false);
 
     streamed.remove();
     assert.equal(observer.targets.size, 0);

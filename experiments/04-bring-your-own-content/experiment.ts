@@ -17,7 +17,7 @@ function action(text: string, href: string) {
   const element = document.createElement("a");
   element.textContent = text;
   element.href = href;
-  element.setAttribute("data-axiomatic-atom", "");
+  element.setAttribute("data-axm-atom", "");
   return element;
 }
 function updateFollowing() {
@@ -55,7 +55,7 @@ class InvestigationView {
       <p class="mode" aria-live="off"></p>`;
     this.primary.dataset.primary = "";
     this.follow.type = "button";
-    this.follow.setAttribute("data-axiomatic-atom", "");
+    this.follow.setAttribute("data-axm-atom", "");
     this.follow.setAttribute("aria-pressed", String(following));
     this.follow.textContent = following
       ? "Following investigation"
@@ -159,7 +159,7 @@ class InvestigationView {
     this.#modeObserver.observe(this.root, {
       subtree: true,
       attributes: true,
-      attributeFilter: ["data-axiomatic-arrangement"],
+      attributeFilter: ["data-axm-arrangement"],
     });
     applyWidth();
     updateMode();

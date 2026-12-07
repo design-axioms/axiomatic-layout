@@ -90,7 +90,7 @@ function render(value: Composition) {
   };
 }
 const mechanical = (element: FakeElement) =>
-  element.getAttribute("data-axiomatic-mechanical");
+  element.getAttribute("data-axm-mechanical");
 const descendants = (element: FakeElement): FakeElement[] =>
   element.children.flatMap((child) => [child, ...descendants(child)]);
 const depth = (element: FakeElement): number =>
@@ -100,9 +100,9 @@ const within = (element: FakeElement, ancestor: FakeElement): boolean =>
   (element.parent === ancestor || within(element.parent, ancestor));
 /** The composition a tree of boxes states, ignoring measurement boxes. */
 function stated(element: FakeElement): unknown {
-  const kind = element.getAttribute("data-axiomatic");
+  const kind = element.getAttribute("data-axm");
   const members = element.children.filter((child) => !mechanical(child));
-  return element.getAttribute("data-axiomatic-level") === null
+  return element.getAttribute("data-axm-level") === null
     ? { kind, text: element.textContent }
     : { kind, children: members.map(stated) };
 }
@@ -167,7 +167,7 @@ test("a group with one member or none keeps its box, level and Switcher decision
   assert.deepEqual(
     root.children.map((child) => [
       child.getAttribute("data-path"),
-      child.getAttribute("data-axiomatic-level"),
+      child.getAttribute("data-axm-level"),
     ]),
     [
       ["0.0", "1"],
@@ -177,7 +177,7 @@ test("a group with one member or none keeps its box, level and Switcher decision
     ],
   );
   // A parent spaces its members as groups, whatever those groups hold.
-  assert.equal(root.getAttribute("data-axiomatic-level"), "2");
+  assert.equal(root.getAttribute("data-axm-level"), "2");
   assert.deepEqual(spacingLevels(Stack(Stack())).level, 2);
   // Each Switcher is still decided: its requirement copy states what it
   // holds, and nothing stands in for missing content.
@@ -201,8 +201,8 @@ test("a group with one member or none keeps its box, level and Switcher decision
 test("a boundary cue names the spacing level of the group it divides", () => {
   const { root } = render(Stack(Stack(Stack(Stack(a, b), c), d), e));
   const cues = (element: FakeElement) =>
-    element.children.map((child) => child.getAttribute("data-axiomatic-cue"));
-  assert.equal(root.getAttribute("data-axiomatic-level"), "3");
+    element.children.map((child) => child.getAttribute("data-axm-cue"));
+  assert.equal(root.getAttribute("data-axm-level"), "3");
   assert.deepEqual(cues(root), [null, "3"]);
   assert.deepEqual(cues(root.children[0]!), [null, null], "below the ceiling");
 });
@@ -256,12 +256,7 @@ test("measurement boxes are hidden from assistive technology and carry no author
     element,
     ...descendants(element),
   ])) {
-    for (const hook of [
-      "class",
-      "data-kind",
-      "data-path",
-      "data-axiomatic-cue",
-    ])
+    for (const hook of ["class", "data-kind", "data-path", "data-axm-cue"])
       assert.equal(element.getAttribute(hook), null, hook);
   }
   // Real members are exactly the children that are not mechanical.

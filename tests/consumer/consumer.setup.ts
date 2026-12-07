@@ -148,7 +148,7 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
   for (const chunk of indexChunks) {
     expect(
       fs.readFileSync(path.join(kit.directory, chunk), "utf8"),
-    ).not.toMatch(/data-axiomatic-more/);
+    ).not.toMatch(/data-axm-more/);
   }
   expect(read("dist/meta.json")).toEqual(
     [module, ...indexChunks, stylesheet, "src/main.ts"].sort(),

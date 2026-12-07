@@ -10,88 +10,80 @@
 
    Inputs added here, all inherited, so a Switcher's measurement copy receives
    them exactly as its real members do:
-     --axiomatic-text-size      Text (14px)
-     --axiomatic-heading-size   Heading (22px)
-     --axiomatic-meta-size      Meta (12px)
-     --axiomatic-cue-color      boundary cue line
+     --axm-text-size      Text (14px)
+     --axm-heading-size   Heading (22px)
+     --axm-meta-size      Meta (12px)
+     --axm-cue-color      boundary cue line
    Font family, weight, letter spacing and the like inherit as usual. */
 @import "../../../packages/layout/internal/primitives.css";
 
 /* The package's row context ("Under a row, a row") also hides the cue: this
-   selector is the one that sets `--axiomatic-unbounded-direction` there. */
-:where(
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"][data-axiomatic-arrangement="row"]
-  )
+   selector is the one that sets `--axm-unbounded-direction` there. */
+:where([data-axm="Shelf"], [data-axm="Switcher"][data-axm-arrangement="row"])
   > * {
-  --axiomatic-unbounded-cue: none;
+  --axm-unbounded-cue: none;
 }
 /* The row context stops at a member that bounds its own inline size.
-   `data-axiomatic-bounded` is reserved for fixture ablation, not a supported
+   `data-axm-bounded` is reserved for fixture ablation, not a supported
    child contract: no controlled kind emits it, and a future bound would also
    have to reach the independent requirement copy. */
-[data-axiomatic-bounded] {
-  --axiomatic-unbounded-direction: initial;
-  --axiomatic-unbounded-cue: initial;
+[data-axm-bounded] {
+  --axm-unbounded-direction: initial;
+  --axm-unbounded-cue: initial;
 }
 
 /* Boundary cue: a line in the middle of the gap before a member, where a
    group's spacing has reached the ceiling. It appears in columns only. */
-[data-axiomatic-cue="1"] {
-  --axiomatic-cue-gap: var(--axiomatic-space, 8px);
+[data-axm-cue="1"] {
+  --axm-cue-gap: var(--axm-space, 8px);
 }
-[data-axiomatic-cue="2"] {
-  --axiomatic-cue-gap: calc(2 * var(--axiomatic-space, 8px));
+[data-axm-cue="2"] {
+  --axm-cue-gap: calc(2 * var(--axm-space, 8px));
 }
-[data-axiomatic-cue="3"] {
-  --axiomatic-cue-gap: calc(4 * var(--axiomatic-space, 8px));
+[data-axm-cue="3"] {
+  --axm-cue-gap: calc(4 * var(--axm-space, 8px));
 }
-:is([data-axiomatic="Stack"], [data-axiomatic="Switcher"])
-  > [data-axiomatic-cue] {
+:is([data-axm="Stack"], [data-axm="Switcher"]) > [data-axm-cue] {
   position: relative;
 }
-:is([data-axiomatic="Stack"], [data-axiomatic="Switcher"])
-  > [data-axiomatic-cue]::before {
+:is([data-axm="Stack"], [data-axm="Switcher"]) > [data-axm-cue]::before {
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block-start: calc(var(--axiomatic-cue-gap) / -2);
+  inset-block-start: calc(var(--axm-cue-gap) / -2);
   border-block-start: 1px solid
-    var(
-      --axiomatic-cue-color,
-      color-mix(in srgb, currentColor 20%, transparent)
-    );
+    var(--axm-cue-color, color-mix(in srgb, currentColor 20%, transparent));
 }
-[data-axiomatic="Switcher"] > [data-axiomatic-cue]::before {
-  display: var(--axiomatic-unbounded-cue, block);
+[data-axm="Switcher"] > [data-axm-cue]::before {
+  display: var(--axm-unbounded-cue, block);
 }
 
 /* Controlled teaching leaves. Only declarations that affect size live here,
    because the measurement copy must share them. */
-[data-axiomatic="Text"],
-[data-axiomatic="Heading"],
-[data-axiomatic="Meta"] {
+[data-axm="Text"],
+[data-axm="Heading"],
+[data-axm="Meta"] {
   margin: 0;
-  font-size: var(--axiomatic-text-size, 14px);
+  font-size: var(--axm-text-size, 14px);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-[data-axiomatic="Heading"] {
-  font-size: var(--axiomatic-heading-size, 22px);
+[data-axm="Heading"] {
+  font-size: var(--axm-heading-size, 22px);
   line-height: 1.25;
   font-weight: 650;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-[data-axiomatic="Meta"] {
-  font-size: var(--axiomatic-meta-size, 12px);
+[data-axm="Meta"] {
+  font-size: var(--axm-meta-size, 12px);
 }
 
 /* The requirement: a copy of the Switcher's content on one line. Containment
    is this subtree's proven boundary. Its layout never reaches the real boxes,
    and its overflow never becomes scrollable extent. The package's rule for
    every measurement box takes it out of flow and hides it. */
-[data-axiomatic-mechanical="requirement"] {
+[data-axm-mechanical="requirement"] {
   inline-size: 0;
   block-size: 0;
   contain: strict;
@@ -99,19 +91,15 @@
 /* Every Switcher in the copy is a row at its max-content size, whatever its
    real counterpart is doing. A rendered copy is never 0x0, which is how the
    coordinator tells "hidden" from "needs no room". */
-[data-axiomatic-mechanical="requirement"] [data-axiomatic="Switcher"] {
+[data-axm-mechanical="requirement"] [data-axm="Switcher"] {
   flex-direction: row;
   inline-size: max-content;
   min-block-size: 1px;
 }
-[data-axiomatic-mechanical="requirement"] [data-axiomatic="Shelf"] {
+[data-axm-mechanical="requirement"] [data-axm="Shelf"] {
   overflow: visible;
 }
-[data-axiomatic-mechanical="requirement"]
-  :is(
-    [data-axiomatic="Text"],
-    [data-axiomatic="Heading"],
-    [data-axiomatic="Meta"]
-  ) {
+[data-axm-mechanical="requirement"]
+  :is([data-axm="Text"], [data-axm="Heading"], [data-axm="Meta"]) {
   white-space: nowrap;
 }

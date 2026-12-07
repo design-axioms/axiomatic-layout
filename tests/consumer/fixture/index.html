@@ -13,14 +13,12 @@
 
       <h2>Nested action groups</h2>
       <div class="host" id="nested-host">
-        <nav id="nested" data-axiomatic="Switcher" aria-label="Nested">
-          <a data-axiomatic-atom href="#session">Open session</a>
-          <div id="inner" data-axiomatic="Switcher">
-            <button data-axiomatic-atom id="follow" type="button">
-              Follow
-            </button>
-            <a data-axiomatic-atom id="runs" href="#runs">Other runs</a>
-            <a data-axiomatic-atom id="alert" href="#alert">Alert</a>
+        <nav id="nested" data-axm="Switcher" aria-label="Nested">
+          <a data-axm-atom href="#session">Open session</a>
+          <div id="inner" data-axm="Switcher">
+            <button data-axm-atom id="follow" type="button">Follow</button>
+            <a data-axm-atom id="runs" href="#runs">Other runs</a>
+            <a data-axm-atom id="alert" href="#alert">Alert</a>
           </div>
         </nav>
       </div>
@@ -31,54 +29,50 @@
           <!-- A shadow root needs its own copy of the package stylesheet. -->
           <link rel="stylesheet" href="./dist/layout.css" />
           <link rel="stylesheet" href="./page.css" />
-          <nav id="shadowed" data-axiomatic="Switcher" aria-label="Shadowed">
-            <a data-axiomatic-atom href="#session">Open session</a>
-            <button data-axiomatic-atom id="shadowed-follow" type="button">
+          <nav id="shadowed" data-axm="Switcher" aria-label="Shadowed">
+            <a data-axm-atom href="#session">Open session</a>
+            <button data-axm-atom id="shadowed-follow" type="button">
               Follow
             </button>
-            <a data-axiomatic-atom href="#runs">Other runs</a>
+            <a data-axm-atom href="#runs">Other runs</a>
           </nav>
         </template>
       </div>
 
       <h2>Every kind of group</h2>
       <div class="host" id="mixed-host">
-        <div id="mixed" data-axiomatic="Switcher">
-          <div id="mixed-stack" data-axiomatic="Stack">
-            <a data-axiomatic-atom href="#one">First of a Stack</a>
-            <a data-axiomatic-atom href="#two">Second</a>
+        <div id="mixed" data-axm="Switcher">
+          <div id="mixed-stack" data-axm="Stack">
+            <a data-axm-atom href="#one">First of a Stack</a>
+            <a data-axm-atom href="#two">Second</a>
           </div>
-          <div id="mixed-shelf" data-axiomatic="Shelf">
-            <a data-axiomatic-atom href="#three">Shelf member</a>
-            <button data-axiomatic-atom id="mixed-hidden" type="button" hidden>
+          <div id="mixed-shelf" data-axm="Shelf">
+            <a data-axm-atom href="#three">Shelf member</a>
+            <button data-axm-atom id="mixed-hidden" type="button" hidden>
               Hidden from the start
             </button>
-            <a data-axiomatic-atom href="#four">Another</a>
+            <a data-axm-atom href="#four">Another</a>
           </div>
-          <div id="mixed-empty" data-axiomatic="Stack"></div>
-          <div id="mixed-single" data-axiomatic="Switcher">
-            <button data-axiomatic-atom type="button">Only member</button>
+          <div id="mixed-empty" data-axm="Stack"></div>
+          <div id="mixed-single" data-axm="Switcher">
+            <button data-axm-atom type="button">Only member</button>
           </div>
         </div>
       </div>
 
       <h2>A Shelf with no Switcher</h2>
       <div class="host" id="shelf-host">
-        <div id="shelf" data-axiomatic="Shelf">
-          <a data-axiomatic-atom href="#session">Open session</a>
-          <a data-axiomatic-atom href="#runs">Other runs</a>
-          <a data-axiomatic-atom href="#alert">Alert</a>
+        <div id="shelf" data-axm="Shelf">
+          <a data-axm-atom href="#session">Open session</a>
+          <a data-axm-atom href="#runs">Other runs</a>
+          <a data-axm-atom href="#alert">Alert</a>
         </div>
       </div>
 
       <h2>Wrapping atoms in nested Switchers and Shelf</h2>
       <div class="host" id="heading-host">
-        <div id="heading" data-axiomatic="Switcher">
-          <ol
-            id="heading-crumbs"
-            data-axiomatic-atom="wrap"
-            aria-label="Breadcrumb"
-          >
+        <div id="heading" data-axm="Switcher">
+          <ol id="heading-crumbs" data-axm-atom="wrap" aria-label="Breadcrumb">
             <li><a href="#files">Files</a></li>
             <li><span>/</span></li>
             <li><span>documentation</span></li>
@@ -89,46 +83,41 @@
           </ol>
           <nav
             id="heading-actions"
-            data-axiomatic="Switcher"
+            data-axm="Switcher"
             aria-label="Heading actions"
           >
-            <a id="heading-doc" data-axiomatic-atom="wrap" href="#guide"
+            <a id="heading-doc" data-axm-atom="wrap" href="#guide"
               >Select declarations from a source tree</a
             >
-            <a id="heading-gh" data-axiomatic-atom="wrap" href="#github"
-              >GitHub</a
-            >
+            <a id="heading-gh" data-axm-atom="wrap" href="#github">GitHub</a>
           </nav>
         </div>
       </div>
       <div class="host" id="wrap-shelf-host">
-        <div id="wrap-shelf" data-axiomatic="Shelf">
-          <a data-axiomatic-atom="wrap" href="#wide-one"
+        <div id="wrap-shelf" data-axm="Shelf">
+          <a data-axm-atom="wrap" href="#wide-one"
             >Select declarations from a source tree</a
           >
-          <a data-axiomatic-atom="wrap" href="#wide-two"
+          <a data-axm-atom="wrap" href="#wide-two"
             >Inspect the published module surface</a
           >
         </div>
       </div>
       <div class="host" id="wrap-stack-host">
-        <div id="wrap-stack" data-axiomatic="Switcher">
-          <div data-axiomatic="Stack">
-            <a
-              id="wrap-stack-link"
-              data-axiomatic-atom="wrap"
-              href="#stack-wrap"
+        <div id="wrap-stack" data-axm="Switcher">
+          <div data-axm="Stack">
+            <a id="wrap-stack-link" data-axm-atom="wrap" href="#stack-wrap"
               >Select declarations and overload families from a source tree</a
             >
           </div>
         </div>
       </div>
       <div class="host" id="wrap-singleton-host">
-        <div id="wrap-singleton" data-axiomatic="Switcher">
-          <div data-axiomatic="Switcher">
+        <div id="wrap-singleton" data-axm="Switcher">
+          <div data-axm="Switcher">
             <a
               id="wrap-singleton-link"
-              data-axiomatic-atom="wrap"
+              data-axm-atom="wrap"
               href="#singleton-wrap"
               >Select declarations and overload families from a source tree</a
             >
@@ -138,19 +127,19 @@
       <div class="host" id="chapters-equal-host">
         <nav
           id="chapters-equal"
-          data-axiomatic="Switcher"
-          data-axiomatic-allocation="equal"
+          data-axm="Switcher"
+          data-axm-allocation="equal"
           aria-label="Chapter cards equal"
         >
-          <a id="chapters-prev" data-axiomatic="Stack" href="#prev">
-            <small data-axiomatic-atom>Previous</small>
-            <span data-axiomatic-atom="container"
+          <a id="chapters-prev" data-axm="Stack" href="#prev">
+            <small data-axm-atom>Previous</small>
+            <span data-axm-atom="container"
               >Make the plugin understand the workspace</span
             >
           </a>
-          <a id="chapters-next" data-axiomatic="Stack" href="#next">
-            <small data-axiomatic-atom>Continue</small>
-            <span data-axiomatic-atom="container"
+          <a id="chapters-next" data-axm="Stack" href="#next">
+            <small data-axm-atom>Continue</small>
+            <span data-axm-atom="container"
               >Read the authentication configuration</span
             >
           </a>
@@ -159,38 +148,32 @@
       <div class="host" id="chapters-three-host">
         <nav
           id="chapters-three"
-          data-axiomatic="Switcher"
-          data-axiomatic-allocation="equal"
+          data-axm="Switcher"
+          data-axm-allocation="equal"
           aria-label="Three equal cards"
         >
-          <a data-axiomatic="Stack" href="#one">
-            <small data-axiomatic-atom>Step 1</small>
-            <span data-axiomatic-atom="container">Short</span>
+          <a data-axm="Stack" href="#one">
+            <small data-axm-atom>Step 1</small>
+            <span data-axm-atom="container">Short</span>
           </a>
-          <a data-axiomatic="Stack" href="#two">
-            <small data-axiomatic-atom>Step 2 · Extended</small>
-            <span data-axiomatic-atom="container"
+          <a data-axm="Stack" href="#two">
+            <small data-axm-atom>Step 2 · Extended</small>
+            <span data-axm-atom="container"
               >Moderate card title across lines</span
             >
           </a>
-          <a data-axiomatic="Stack" href="#three">
-            <small data-axiomatic-atom>Step 3</small>
-            <span data-axiomatic-atom="container">Another enclosed card</span>
+          <a data-axm="Stack" href="#three">
+            <small data-axm-atom>Step 3</small>
+            <span data-axm-atom="container">Another enclosed card</span>
           </a>
         </nav>
       </div>
       <div class="host" id="grow-asym-host">
-        <div
-          id="grow-asym"
-          data-axiomatic="Switcher"
-          data-axiomatic-allocation="grow"
-        >
-          <button id="grow-asym-btn" data-axiomatic-atom type="button">
-            Action
-          </button>
-          <div id="grow-asym-card" data-axiomatic="Stack">
-            <small data-axiomatic-atom>Details</small>
-            <span data-axiomatic-atom="container"
+        <div id="grow-asym" data-axm="Switcher" data-axm-allocation="grow">
+          <button id="grow-asym-btn" data-axm-atom type="button">Action</button>
+          <div id="grow-asym-card" data-axm="Stack">
+            <small data-axm-atom>Details</small>
+            <span data-axm-atom="container"
               >Enclosed summary containing
               <code class="unbroken-code"
                 >VeryLongUnbrokenSymbolIdentifierNameHere</code
@@ -201,101 +184,97 @@
         </div>
       </div>
       <div class="host" id="grow-diff-host">
-        <div
-          id="grow-diff"
-          data-axiomatic="Switcher"
-          data-axiomatic-allocation="grow"
-        >
-          <div id="grow-diff-narrow" data-axiomatic="Stack">
-            <span data-axiomatic-atom="container">Narrower measure card</span>
+        <div id="grow-diff" data-axm="Switcher" data-axm-allocation="grow">
+          <div id="grow-diff-narrow" data-axm="Stack">
+            <span data-axm-atom="container">Narrower measure card</span>
           </div>
-          <div id="grow-diff-wide" data-axiomatic="Stack">
-            <span data-axiomatic-atom="container">Wider measure card</span>
+          <div id="grow-diff-wide" data-axm="Stack">
+            <span data-axm-atom="container">Wider measure card</span>
           </div>
         </div>
       </div>
       <div class="host" id="nested-container-host">
         <div
           id="nested-container-outer"
-          data-axiomatic="Switcher"
-          data-axiomatic-allocation="equal"
+          data-axm="Switcher"
+          data-axm-allocation="equal"
         >
-          <div id="nested-container-card" data-axiomatic="Stack">
-            <small data-axiomatic-atom>Card</small>
-            <div id="nested-container-body" data-axiomatic-atom="container">
-              <div id="nested-container-inner" data-axiomatic="Switcher">
-                <a data-axiomatic-atom href="#alpha">Alpha documented</a>
-                <a data-axiomatic-atom href="#beta">Beta documented</a>
+          <div id="nested-container-card" data-axm="Stack">
+            <small data-axm-atom>Card</small>
+            <div id="nested-container-body" data-axm-atom="container">
+              <div id="nested-container-inner" data-axm="Switcher">
+                <a data-axm-atom href="#alpha">Alpha documented</a>
+                <a data-axm-atom href="#beta">Beta documented</a>
               </div>
             </div>
           </div>
-          <a id="nested-container-peer" data-axiomatic="Stack" href="#peer">
-            <small data-axiomatic-atom>Peer</small>
-            <span data-axiomatic-atom="container">Adjacent chapter link</span>
+          <a id="nested-container-peer" data-axm="Stack" href="#peer">
+            <small data-axm-atom>Peer</small>
+            <span data-axm-atom="container">Adjacent chapter link</span>
           </a>
         </div>
       </div>
       <div class="host" id="nested-equal-row-host">
-        <div id="nested-equal-outer" data-axiomatic="Switcher">
-          <span class="fixed-100" data-axiomatic-atom>Lead</span>
+        <div id="nested-equal-outer" data-axm="Switcher">
+          <span class="fixed-100" data-axm-atom>Lead</span>
           <div
             id="nested-equal-inner"
-            data-axiomatic="Switcher"
-            data-axiomatic-allocation="equal"
+            data-axm="Switcher"
+            data-axm-allocation="equal"
           >
-            <span id="nested-equal-small" class="fixed-50" data-axiomatic-atom
+            <span id="nested-equal-small" class="fixed-50" data-axm-atom
               >Small</span
             >
-            <span id="nested-equal-wide" class="fixed-100" data-axiomatic-atom
+            <span id="nested-equal-wide" class="fixed-100" data-axm-atom
               >Wide</span
             >
           </div>
         </div>
       </div>
       <div class="host" id="deep-stack-container-host">
-        <div id="deep-shelf" data-axiomatic="Shelf">
-          <div data-axiomatic="Stack">
-            <div data-axiomatic="Stack">
-              <div id="deep-shelf-container" data-axiomatic-atom="container">
+        <div id="deep-shelf" data-axm="Shelf">
+          <div data-axm="Stack">
+            <div data-axm="Stack">
+              <div id="deep-shelf-container" data-axm-atom="container">
                 Deeply nested Shelf container
               </div>
             </div>
           </div>
-          <span class="fixed-80" data-axiomatic-atom>Tail</span>
+          <span class="fixed-80" data-axm-atom>Tail</span>
         </div>
-        <div id="deep-switcher" data-axiomatic="Switcher">
-          <div data-axiomatic="Stack">
-            <div data-axiomatic="Stack">
-              <div id="deep-switcher-container" data-axiomatic-atom="container">
+        <div id="deep-switcher" data-axm="Switcher">
+          <div data-axm="Stack">
+            <div data-axm="Stack">
+              <div id="deep-switcher-container" data-axm-atom="container">
                 Deeply nested Switcher container
               </div>
             </div>
           </div>
-          <span class="fixed-80" data-axiomatic-atom>Tail</span>
+          <span class="fixed-80" data-axm-atom>Tail</span>
         </div>
       </div>
       <div class="host" id="nested-switcher-container-host">
-        <div id="nested-sw-outer" data-axiomatic="Switcher">
-          <div data-axiomatic="Stack">
-            <div data-axiomatic="Stack">
-              <span class="fixed-60" data-axiomatic-atom>Deep</span>
+        <div id="nested-sw-outer" data-axm="Switcher">
+          <div data-axm="Stack">
+            <div data-axm="Stack">
+              <span class="fixed-60" data-axm-atom>Deep</span>
             </div>
           </div>
-          <div id="nested-sw-middle" data-axiomatic="Switcher">
-            <span class="fixed-60" data-axiomatic-atom>Tag</span>
-            <div id="nested-sw-body" data-axiomatic-atom="container">
-              <div id="nested-sw-indep" data-axiomatic="Switcher">
-                <a class="fixed-120" data-axiomatic-atom href="#a">Alpha</a>
-                <a class="fixed-120" data-axiomatic-atom href="#b">Beta</a>
+          <div id="nested-sw-middle" data-axm="Switcher">
+            <span class="fixed-60" data-axm-atom>Tag</span>
+            <div id="nested-sw-body" data-axm-atom="container">
+              <div id="nested-sw-indep" data-axm="Switcher">
+                <a class="fixed-120" data-axm-atom href="#a">Alpha</a>
+                <a class="fixed-120" data-axm-atom href="#b">Beta</a>
               </div>
             </div>
           </div>
         </div>
       </div>
       <div class="host" id="font-mismatch-measure-host">
-        <div id="font-mismatch-outer" data-axiomatic="Switcher">
-          <span class="fixed-60" data-axiomatic-atom>Label</span>
-          <div id="font-mismatch-card" data-axiomatic-atom="container">
+        <div id="font-mismatch-outer" data-axm="Switcher">
+          <span class="fixed-60" data-axm-atom>Label</span>
+          <div id="font-mismatch-card" data-axm-atom="container">
             Large text body
           </div>
         </div>

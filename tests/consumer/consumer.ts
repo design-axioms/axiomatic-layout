@@ -91,7 +91,7 @@ export async function keep(page: Page, selector: string) {
 }
 
 /** A group's members: the groups and atoms the application authored. */
-export const members = ":scope > :is([data-axiomatic], [data-axiomatic-atom])";
+export const members = ":scope > :is([data-axm], [data-axm-atom])";
 
 export interface Box {
   readonly left: number;

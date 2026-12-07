@@ -68,7 +68,7 @@ export type Arrangement = "row" | "column";
 
 /** Where the decision is published. CSS may still derive a row from the host
  * (see `primitives.css`), so read `flex-direction` for the effective mode. */
-export const arrangementAttribute = "data-axiomatic-arrangement";
+export const arrangementAttribute = "data-axm-arrangement";
 
 /**
  * A row that exactly fits is a row. Engines keep layout sizes in fixed-point

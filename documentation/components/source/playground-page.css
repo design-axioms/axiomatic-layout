@@ -163,7 +163,7 @@ select {
 .snapshot-surface :is(h3, p) {
   margin: 0;
 }
-.snapshot-surface [data-axiomatic="Meta"] {
+.snapshot-surface [data-axm="Meta"] {
   color: var(--quiet);
 }
 .snapshot-note {

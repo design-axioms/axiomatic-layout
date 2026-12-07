@@ -54,13 +54,13 @@ test("the guide's path and the package entry are one adapter, with one observer 
   const document = new FakeDocument();
   const group = (...members: FakeElement[]) => {
     const element = document.createElement("div");
-    element.setAttribute("data-axiomatic", "Switcher");
+    element.setAttribute("data-axm", "Switcher");
     element.append(...members);
     return element;
   };
   const atom = () => {
     const element = document.createElement("button");
-    element.setAttribute("data-axiomatic-atom", "");
+    element.setAttribute("data-axm-atom", "");
     return element;
   };
   const nested = group(atom(), atom());
@@ -103,10 +103,10 @@ test("a guide stylesheet embedded as text carries the package geometry it import
   // The embedded stylesheet carries its imported rules.
   assert.doesNotMatch(styles, /@import/);
   // The package's: a Switcher's published arrangement.
-  assert.match(styles, /\[data-axiomatic-arrangement="?row"?\]/);
+  assert.match(styles, /\[data-axm-arrangement="?row"?\]/);
   // The guide's: the controlled leaves and the requirement copy.
-  assert.match(styles, /\[data-axiomatic="?Heading"?\]/);
-  assert.match(styles, /\[data-axiomatic-mechanical="?requirement"?\]/);
+  assert.match(styles, /\[data-axm="?Heading"?\]/);
+  assert.match(styles, /\[data-axm-mechanical="?requirement"?\]/);
 });
 
 // ---- The archive, as an independent application receives it ----------------
@@ -236,24 +236,43 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     // Core entries keep More out: neither carries its controller or rules,
     // and the runtime never creates a MutationObserver.
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
-      assert.doesNotMatch(read(entry), /data-axiomatic-more/);
+      assert.doesNotMatch(read(entry), /data-axm-more/);
     assert.doesNotMatch(read("@design-axioms/layout"), /MutationObserver/);
     const styleCss = read("@design-axioms/layout/style.css");
     assert.match(styleCss, /axiomatic-layout\\s*\\{/);
     assert.match(styleCss, /container-type:\\s*inline-size/);
-    assert.match(styleCss, /var\\(--axiomatic-gap,\\s*var\\(--axiomatic-space,\\s*8px\\)\\)/);
+    assert.match(styleCss, /var\\(--axm-gap,\\s*var\\(--axm-space,\\s*8px\\)\\)/);
     assert.match(
       styleCss,
-      /:where\\(axiomatic-layout,\\s*\\[data-axiomatic-atom="?container"?\\]\\)\\s*>\\s*\\*/,
+      /:where\\(axiomatic-layout,\\s*\\[data-axm-atom="?container"?\\]\\)\\s*>\\s*\\*/,
     );
     assert.doesNotMatch(
       styleCss,
-      /(?:^|[\\s}])axiomatic-layout\\s*\\{[^}]*--axiomatic-measure-resolved/,
+      /(?:^|[\\s}])axiomatic-layout\\s*\\{[^}]*--axm-start-measure-resolved/,
     );
+    assert.match(styleCss, /@property\\s+--axm-divider-inset/);
+    assert.match(styleCss, /:where\\(\\[data-axm-level="?1"?\\]\\)/);
+    assert.match(styleCss, /\\[data-axm-attachment="?tight"?\\]/);
+    assert.match(styleCss, /\\[data-axm-attachment="?related"?\\]/);
+    assert.match(styleCss, /\\[data-axm-attachment="?distinct"?\\]/);
+    assert.match(styleCss, /\\[data-axm-attachment="?section"?\\]/);
+    assert.match(styleCss, /\\[data-axm-divider="?row-only"?\\]/);
+    assert.match(styleCss, /\\[data-axm-enclosure="?card"?\\]/);
+    assert.match(styleCss, /\\[data-axm-readable-box\\]/);
+    assert.match(styleCss, /--axm-start-measure/);
+    assert.match(styleCss, /--axm-readable-measure/);
+    for (const entry of [
+      "@design-axioms/layout",
+      "@design-axioms/layout/style.css",
+      "@design-axioms/layout/more",
+      "@design-axioms/layout/more.css",
+    ]) {
+      assert.doesNotMatch(read(entry), /data-axiomatic|--axiomatic-/);
+    }
     const moreCss = read("@design-axioms/layout/more.css");
     assert.doesNotMatch(moreCss, /@import/);
-    assert.match(moreCss, /\\[data-axiomatic-more="?parking"?\\]/);
-    assert.match(moreCss, /\\[data-axiomatic-more="?slot"?\\]\\s+div/);
+    assert.match(moreCss, /\\[data-axm-more="?parking"?\\]/);
+    assert.match(moreCss, /\\[data-axm-more="?slot"?\\]\\s+div/);
   `);
 });
 
@@ -389,9 +408,9 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
       made.append(...members);
       return made;
     };
-    const atom = (tag) => element(tag, "data-axiomatic-atom", "");
+    const atom = (tag) => element(tag, "data-axm-atom", "");
     const group = (kind, ...members) =>
-      element("div", "data-axiomatic", kind, ...members);
+      element("div", "data-axm", kind, ...members);
     // Every kind of group, at every spacing level, with a nested Switcher.
     const actions = group(
       "Switcher",
@@ -404,7 +423,7 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     const marks = () =>
       tree(actions).flatMap((each) =>
         [...each.attributes]
-          .filter(([name]) => name.startsWith("data-axiomatic"))
+          .filter(([name]) => name.startsWith("data-axm"))
           .map(([name, value]) => [name, value]),
       );
     const authored = JSON.stringify(marks());
@@ -415,12 +434,12 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     // Small actions, a 16px gap and a wide slot: every Switcher is a row.
     const within = (target, role) => {
       for (let each = target; each; each = each.parentElement)
-        if (each.getAttribute("data-axiomatic-mechanical") === role) return true;
+        if (each.getAttribute("data-axm-mechanical") === role) return true;
       return false;
     };
     observer.deliver(
       ...[...observer.targets].map((target) =>
-        target.hasAttribute("data-axiomatic-atom")
+        target.hasAttribute("data-axm-atom")
           ? [target, 50, 20]
           : within(target, "ruler")
             ? [target, 16, 1]
@@ -429,14 +448,14 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
               : [target, 1000, 0],
       ),
     );
-    assert.equal(actions.getAttribute("data-axiomatic-arrangement"), "row");
+    assert.equal(actions.getAttribute("data-axm-arrangement"), "row");
 
     const added = new Set(marks().map(([name, value]) => name + "=" + value));
     for (const expected of [
-      "data-axiomatic-level=3",
-      "data-axiomatic-mechanical=slot",
-      "data-axiomatic-mechanical=ruler",
-      "data-axiomatic-mechanical=enclosure",
+      "data-axm-level=3",
+      "data-axm-mechanical=slot",
+      "data-axm-mechanical=ruler",
+      "data-axm-mechanical=enclosure",
     ])
       assert.ok(added.has(expected), expected);
     for (const mark of added) {
@@ -469,11 +488,11 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
 
     const document = new FakeDocument();
     const switcher = document.createElement("div");
-    switcher.setAttribute("data-axiomatic", "Switcher");
+    switcher.setAttribute("data-axm", "Switcher");
     const s1 = document.createElement("a");
-    s1.setAttribute("data-axiomatic-atom", "");
+    s1.setAttribute("data-axm-atom", "");
     const s2 = document.createElement("button");
-    s2.setAttribute("data-axiomatic-atom", "");
+    s2.setAttribute("data-axm-atom", "");
     switcher.append(s1, s2);
 
     const row = document.createElement("nav");
@@ -506,16 +525,16 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
     assert.throws(
       () => {
         for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
-          child.setAttribute("data-axiomatic-atom", "");
-        row.setAttribute("data-axiomatic", "Shelf");
+          child.setAttribute("data-axm-atom", "");
+        row.setAttribute("data-axm", "Shelf");
         registerAuthoredComposition(row);
       },
       /already belongs to a More row/,
     );
     more.dispose();
-    row.setAttribute("data-axiomatic", "Shelf");
+    row.setAttribute("data-axm", "Shelf");
     for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
-      child.setAttribute("data-axiomatic-atom", "");
+      child.setAttribute("data-axm-atom", "");
     const shelf = registerAuthoredComposition(row);
     assert.throws(
       () =>
@@ -535,16 +554,16 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
 
     // Shared ContainerHost depth registry across packed core and More entrypoints:
     const outer = document.createElement("div");
-    outer.setAttribute("data-axiomatic", "Switcher");
+    outer.setAttribute("data-axm", "Switcher");
     const inner = document.createElement("div");
-    inner.setAttribute("data-axiomatic", "Switcher");
+    inner.setAttribute("data-axm", "Switcher");
     const container = document.createElement("div");
-    container.setAttribute("data-axiomatic-atom", "container");
+    container.setAttribute("data-axm-atom", "container");
     let deepBranch = document.createElement("a");
-    deepBranch.setAttribute("data-axiomatic-atom", "");
+    deepBranch.setAttribute("data-axm-atom", "");
     for (let i = 0; i < 4; i++) {
       const stack = document.createElement("div");
-      stack.setAttribute("data-axiomatic", "Stack");
+      stack.setAttribute("data-axm", "Stack");
       stack.append(deepBranch);
       deepBranch = stack;
     }
@@ -570,7 +589,7 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
     });
     const observer = Deliveries.created.at(-1);
     const innerSlotHolder = inner.children.find(
-      (c) => c.getAttribute("data-axiomatic-mechanical") === "slot",
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
     );
     const innerSlotTarget = innerSlotHolder.querySelectorAll("*").at(-1) ?? innerSlotHolder;
     const moreSlotHolder = nestedRow.children.find(

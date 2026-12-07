@@ -18,7 +18,7 @@
        <span><span></span><span></span></span>    optional gap measure
      </nav>
 
-   `more.ts` names each part with `data-axiomatic-more` when it is installed
+   `more.ts` names each part with `data-axm-more` when it is installed
    and removes the names when it is disposed. Nothing here applies before or
    after: the row is then whatever the application's own styles make it.
    While installed it also appends one inert box to each group, the group's
@@ -57,26 +57,26 @@
    fit. `center` matters as much as the direction: a stretched member would
    be taller in the row than in the panel. One anchor name serves every row.
    Its scope is the row, so a panel finds its own row's trigger. */
-[data-axiomatic-more="row"] {
+[data-axm-more="row"] {
   display: flex;
   flex-direction: row;
   align-items: center;
   min-inline-size: 0;
   position: relative;
   overflow-x: auto;
-  anchor-scope: --axiomatic-more;
+  anchor-scope: --axm-more;
 }
 
 /* The last focus destination when no action can take focus. This does not
    add the row to sequential navigation or invent a role for the container. */
-[data-axiomatic-more="row"]:focus-visible {
+[data-axm-more="row"]:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
 /* A member's size is its own on every surface, and nothing here adds to
    it: a rendered group with nothing in it has no size at all. */
-[data-axiomatic-more="member"] {
+[data-axm-more="member"] {
   flex: none;
   inline-size: max-content;
   max-inline-size: none;
@@ -91,7 +91,7 @@
    scrollable extent. The box inside it is 1px tall, and is what script
    observes. `primitives.css` positions its own mechanical boxes the same
    way; the declarations are repeated because this file stands alone. */
-[data-axiomatic-mechanical="rendered"] {
+[data-axm-mechanical="rendered"] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -101,16 +101,16 @@
   visibility: hidden;
   pointer-events: none;
 }
-[data-axiomatic-mechanical="rendered"] > * {
+[data-axm-mechanical="rendered"] > * {
   block-size: 1px;
 }
 
 /* Separation between members is the row's gap, and nothing else. */
-[data-axiomatic-more="trigger"] {
+[data-axm-more="trigger"] {
   flex: none;
   inline-size: max-content;
   margin: 0;
-  anchor-name: --axiomatic-more;
+  anchor-name: --axm-more;
 }
 
 /* The trigger is in the row exactly while a rendered member is behind it.
@@ -118,8 +118,8 @@
    exposed, but it keeps its box. That box sits before the row's start,
    which is the one side a scrolling row cannot be scrolled towards, so it
    adds no scrollable extent in either writing direction. */
-[data-axiomatic-more="row"]:not([data-axiomatic-more-disclosing])
-  > [data-axiomatic-more="trigger"] {
+[data-axm-more="row"]:not([data-axm-more-disclosing])
+  > [data-axm-more="trigger"] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 100%;
@@ -130,10 +130,10 @@
    anchor alignment keeps the panel by its trigger inside viewport insets,
    even when the trigger is partly clipped by the scrolling row, and can
    flip it above the trigger when there is no room below. */
-[data-axiomatic-more="panel"] {
-  position-anchor: --axiomatic-more;
+[data-axm-more="panel"] {
+  position-anchor: --axm-more;
 }
-[data-axiomatic-more="panel"]:popover-open {
+[data-axm-more="panel"]:popover-open {
   display: flex;
   flex-direction: column;
   align-items: start;
@@ -153,8 +153,8 @@
    contained box so parked members stay laid out at their natural size for
    measurement while nothing of them is seen, reached by the keyboard, exposed
    to assistive technology or added to the row's extent. */
-[data-axiomatic-more="panel"]:not(:popover-open),
-[data-axiomatic-more="parking"] {
+[data-axm-more="panel"]:not(:popover-open),
+[data-axm-more="parking"] {
   display: flex;
   align-items: start;
   position: absolute;
@@ -177,7 +177,7 @@
 /* The slot: the row's content-box inline size at zero height, so nothing
    the row holds, and no change of its height, can resize it. It spans the
    row's padding box and takes the row's own padding. */
-[data-axiomatic-more="slot"] {
+[data-axm-more="slot"] {
   position: absolute;
   inset-inline: 0;
   inset-block-start: 0;
@@ -186,7 +186,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-[data-axiomatic-more="slot"] div {
+[data-axm-more="slot"] div {
   display: block;
   block-size: 0;
   margin: 0;
@@ -197,7 +197,7 @@
 /* The gap measure: two empty boxes with the row's own gap between them, so
    its width is that gap, whatever set it. It is 1px tall, so a gap of zero
    is still reported, and no report means the row is not rendered. */
-[data-axiomatic-more="gap"] {
+[data-axm-more="gap"] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -208,7 +208,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-[data-axiomatic-more="gap"] > * {
+[data-axm-more="gap"] > * {
   flex: none;
   inline-size: 0;
 }

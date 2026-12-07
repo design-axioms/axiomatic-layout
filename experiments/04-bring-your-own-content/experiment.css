@@ -170,7 +170,7 @@ main > section {
   font-weight: 600;
 }
 [data-show-groups] .actions,
-[data-show-groups] .actions [data-axiomatic] {
+[data-show-groups] .actions [data-axm] {
   outline: 1px solid color-mix(in srgb, var(--blue) 40%, transparent);
   outline-offset: 5px;
   background: color-mix(in srgb, var(--blue) 4%, transparent);
