@@ -19,9 +19,9 @@
  *   or Stack (keeping `max-inline-size: none` inside a Shelf);
  * - `data-axiomatic-atom="container"` isolates its interior with
  *   `container-type: inline-size`, fills its parent's slot, and contributes the
- *   enclosing group's `--axiomatic-measure` length (without live box
- *   observation, so inner contents or independent compositions nested inside
- *   it cannot create feedback loops).
+ *   enclosing group's `--axiomatic-measure` length (published in px as
+ *   `--axiomatic-measure-resolved` so font-relative units resolve in the group's
+ *   typography without live box observation on the container itself).
  *
  * Nested groups inside a Stack or Switcher stay bounded by
  * `max-inline-size: 100%`, and measured nested groups report their inline padding
@@ -103,6 +103,54 @@ export const atomAttribute = "data-axiomatic-atom";
 /** Marks the boxes this module adds. Skip them when listing members. */
 export const mechanicalAttribute = "data-axiomatic-mechanical";
 const levelAttribute = "data-axiomatic-level";
+const resolvedMeasureProperty = "--axiomatic-measure-resolved";
+
+/** Tracks observer depth floors published onto `container` atoms so an
+ *  independently registered Switcher inside a container sits strictly deeper
+ *  than any enclosing Switcher slot or probe that can resize it. */
+interface ContainerHost {
+  floor: number;
+  readonly children: Set<() => void>;
+}
+
+const containerHosts = new WeakMap<Element, ContainerHost>();
+
+function containerHost(element: Element): ContainerHost {
+  let host = containerHosts.get(element);
+  if (!host) {
+    host = { floor: 0, children: new Set() };
+    containerHosts.set(element, host);
+  }
+  return host;
+}
+
+function pruneContainerHost(element: Element) {
+  const host = containerHosts.get(element);
+  if (host && host.floor === 0 && host.children.size === 0)
+    containerHosts.delete(element);
+}
+
+function domDepth(element: Element): number {
+  let depth = 0;
+  for (
+    let each: Element | null = element.parentElement;
+    each;
+    each = each.parentElement
+  )
+    depth++;
+  return depth;
+}
+
+function setResolvedMeasure(element: Element, value: number | undefined) {
+  const style = (element as Partial<HTMLElement>).style;
+  if (!style) return;
+  if (value !== undefined)
+    style.setProperty(resolvedMeasureProperty, `${value}px`);
+  else {
+    style.removeProperty(resolvedMeasureProperty);
+    if (element.getAttribute("style") === "") element.removeAttribute("style");
+  }
+}
 
 type Kind = "Stack" | "Shelf" | "Switcher";
 type Allocation = "equal" | "grow" | undefined;
@@ -240,6 +288,92 @@ export function registerAuthoredComposition(
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
   let disposed = false;
+  let lastSwitchers: { group: Group; own: number; enclosing: number }[] = [];
+  let lastDeepest = 0;
+  let ownedContainers = new Map<
+    Element,
+    { readonly enclosing: number; readonly ancestors: readonly Group[] }
+  >();
+  const subscribedContainers = new Set<Element>();
+
+  function enclosingFloor(): number {
+    let floor = 0;
+    for (const containerEl of subscribedContainers) {
+      const candidate = containerHosts.get(containerEl)?.floor ?? 0;
+      if (candidate > floor) floor = candidate;
+    }
+    return floor;
+  }
+
+  function resyncFromAncestor() {
+    if (disposed) return;
+    syncSlots();
+  }
+
+  function unsubscribeAncestors() {
+    for (const containerEl of subscribedContainers) {
+      containerHosts.get(containerEl)?.children.delete(resyncFromAncestor);
+      pruneContainerHost(containerEl);
+    }
+    subscribedContainers.clear();
+  }
+
+  function resubscribeAncestors() {
+    unsubscribeAncestors();
+    for (
+      let each: Element | null = root.parentElement;
+      each;
+      each = each.parentElement
+    ) {
+      if (each.getAttribute(atomAttribute) !== "container") continue;
+      subscribedContainers.add(each);
+      containerHost(each).children.add(resyncFromAncestor);
+    }
+  }
+
+  function updateContainerFloor(containerEl: Element, floor: number) {
+    if (floor === 0) {
+      const host = containerHosts.get(containerEl);
+      if (!host) return;
+      const changed = host.floor !== 0;
+      host.floor = 0;
+      if (changed) for (const child of Array.from(host.children)) child();
+      pruneContainerHost(containerEl);
+      return;
+    }
+    const host = containerHost(containerEl);
+    if (host.floor === floor) return;
+    host.floor = floor;
+    for (const child of Array.from(host.children)) child();
+  }
+
+  function syncSlots(): Group[] {
+    const kept: Group[] = [];
+    const rootDepth = domDepth(root);
+    const extFloor = enclosingFloor();
+    const minSlotDepth = extFloor > 0 ? extFloor - rootDepth + 1 : 0;
+    const slotDomDepth = new Map<Group, number>();
+    for (const { group, own, enclosing } of lastSwitchers) {
+      const targetDepth =
+        enclosing === 0
+          ? Math.max(own + 1, minSlotDepth)
+          : Math.max(lastDeepest, minSlotDepth) + enclosing;
+      if (!placeSlot(group, own, targetDepth)) kept.push(group);
+      slotDomDepth.set(group, rootDepth + targetDepth);
+    }
+    for (const [containerEl, { enclosing, ancestors }] of ownedContainers) {
+      let floor = extFloor;
+      if (enclosing > 0) {
+        floor = Math.max(floor, rootDepth + lastDeepest);
+        for (const switcher of ancestors) {
+          const depth = slotDomDepth.get(switcher);
+          if (depth !== undefined && depth > floor) floor = depth;
+        }
+      }
+      updateContainerFloor(containerEl, floor);
+    }
+    return kept;
+  }
 
   /** Throws if another registration relies on what this one needs. */
   function refuse(
@@ -404,6 +538,7 @@ export function registerAuthoredComposition(
       group.ruler = undefined;
       group.gap = undefined;
       group.measure = undefined;
+      setResolvedMeasure(group.element, undefined);
       group.enclosureProbe?.stop();
       group.enclosureProbe?.holder.remove();
       group.enclosureProbe = undefined;
@@ -438,6 +573,7 @@ export function registerAuthoredComposition(
           const next = rendered ? size.inlineSize : undefined;
           if (next === group.measure) return;
           group.measure = next;
+          setResolvedMeasure(group.element, next);
           invalidate(group);
         });
         group.ruler.measure = { probe, stop };
@@ -451,6 +587,7 @@ export function registerAuthoredComposition(
       group.ruler.measure.probe.remove();
       group.ruler.measure = undefined;
       group.measure = undefined;
+      setResolvedMeasure(group.element, undefined);
     }
     if (hasEnclosure) {
       if (!group.enclosureProbe) {
@@ -542,8 +679,13 @@ export function registerAuthoredComposition(
   function refresh() {
     if (disposed) return;
     const outline = read(root);
+    resubscribeAncestors();
     const current = new Set<Atom | Group>();
     const switchers: { group: Group; own: number; enclosing: number }[] = [];
+    const nextContainers = new Map<
+      Element,
+      { readonly enclosing: number; readonly ancestors: readonly Group[] }
+    >();
     // The depth, below the root, of the deepest measured atom or ruler.
     let deepest = 0;
 
@@ -554,6 +696,7 @@ export function registerAuthoredComposition(
       parent: Group | undefined,
       own: number,
       enclosing: number,
+      ancestors: readonly Group[],
     ): { group: Group; level: number } {
       const { element, kind, allocation } = outline;
       let group = groups.get(element);
@@ -580,6 +723,9 @@ export function registerAuthoredComposition(
       placed.allocation = allocation;
       placed.parent = parent;
       const measured = enclosing > 0 || kind === "Switcher";
+      const childEnclosing = enclosing + (kind === "Switcher" ? 1 : 0);
+      const childAncestors =
+        kind === "Switcher" ? [...ancestors, placed] : ancestors;
       let inner = 0;
       let needsMeasure = false;
       placed.members = outline.members.map((member) => {
@@ -588,12 +734,19 @@ export function registerAuthoredComposition(
             member,
             placed,
             own + 1,
-            enclosing + (kind === "Switcher" ? 1 : 0),
+            childEnclosing,
+            childAncestors,
           );
           inner = Math.max(inner, below.level);
           return below.group;
         }
-        if (member.atom === "container") needsMeasure = true;
+        if (member.atom === "container") {
+          needsMeasure = true;
+          nextContainers.set(member.element, {
+            enclosing: childEnclosing,
+            ancestors: childAncestors,
+          });
+        }
         let atom = atoms.get(member.element);
         if (!atom) {
           atom = {
@@ -629,7 +782,7 @@ export function registerAuthoredComposition(
       }
       return { group: placed, level };
     }
-    place(outline, undefined, 0, 0);
+    place(outline, undefined, 0, 0, []);
 
     for (const [element, atom] of atoms)
       if (!current.has(atom)) {
@@ -642,6 +795,10 @@ export function registerAuthoredComposition(
         release(group);
         groups.delete(element);
       }
+    for (const containerEl of ownedContainers.keys())
+      if (!nextContainers.has(containerEl))
+        updateContainerFloor(containerEl, 0);
+    ownedContainers = nextContainers;
     // After the releases: an element may have changed from atom to group.
     for (const member of current)
       claim(
@@ -656,12 +813,9 @@ export function registerAuthoredComposition(
             : outermost,
       );
 
-    const kept: Group[] = [];
-    for (const { group, own, enclosing } of switchers)
-      if (
-        !placeSlot(group, own, enclosing === 0 ? own + 1 : deepest + enclosing)
-      )
-        kept.push(group);
+    lastSwitchers = switchers;
+    lastDeepest = deepest;
+    const kept = syncSlots();
 
     // Membership may have changed under any group. A Switcher that keeps its
     // slot is decided now from the sizes already held, because removing a
@@ -676,6 +830,10 @@ export function registerAuthoredComposition(
     dispose() {
       if (disposed) return;
       disposed = true;
+      unsubscribeAncestors();
+      for (const containerEl of ownedContainers.keys())
+        updateContainerFloor(containerEl, 0);
+      ownedContainers.clear();
       for (const atom of atoms.values()) {
         measureAtom(atom, false);
         releaseClaim(owner, atom.element);

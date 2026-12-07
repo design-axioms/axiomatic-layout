@@ -764,10 +764,213 @@ test("equal allocation, enclosed cards, asymmetric grow, and container containme
     await offer(nestedHost, outer, 440);
     await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "column");
     await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
-  } finally {
+
+    // 5. Equal allocation inside a fitting parent Switcher row still renders equal Grid tracks.
+    const neqHost = page.locator("#nested-equal-row-host");
+    const neqOuter = page.locator("#nested-equal-outer");
+    const neqInner = page.locator("#nested-equal-inner");
+    const neqSmall = page.locator("#nested-equal-small");
+    const neqWide = page.locator("#nested-equal-wide");
     await page.evaluate(() => {
       const w = window as typeof window & { phase4b?: Registration[] };
+      w.phase4b!.push(
+        window.qualification.register(
+          document.querySelector("#nested-equal-outer")!,
+        ),
+      );
+    });
+    await offer(neqHost, neqOuter, 420);
+    await expect(neqOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect
+      .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
+      .toBe("grid");
+    const neqBoxes = await Promise.all([
+      neqInner.boundingBox(),
+      neqSmall.boundingBox(),
+      neqWide.boundingBox(),
+    ]);
+    expect(neqBoxes[0]!.width).toBeGreaterThanOrEqual(215);
+    expect(neqBoxes[2]!.x - neqBoxes[0]!.x).toBeGreaterThanOrEqual(115);
+
+    await offer(neqHost, neqOuter, 280);
+    await expect(neqOuter).toHaveAttribute(
+      "data-axiomatic-arrangement",
+      "column",
+    );
+    await expect(neqInner).toHaveAttribute("data-axiomatic-arrangement", "row");
+    await expect
+      .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
+      .toBe("grid");
+
+    await offer(neqHost, neqOuter, 180);
+    await expect(neqOuter).toHaveAttribute(
+      "data-axiomatic-arrangement",
+      "column",
+    );
+    await expect(neqInner).toHaveAttribute(
+      "data-axiomatic-arrangement",
+      "column",
+    );
+    await expect
+      .poll(() => neqInner.evaluate((el) => getComputedStyle(el).display))
+      .toBe("flex");
+
+    // 6. Deeply nested container atoms inside Shelf / Switcher > Stack > Stack preserve their starting measure.
+    const deepHost = page.locator("#deep-stack-container-host");
+    const deepShelf = page.locator("#deep-shelf");
+    const deepShelfContainer = page.locator("#deep-shelf-container");
+    const deepSw = page.locator("#deep-switcher");
+    const deepSwContainer = page.locator("#deep-switcher-container");
+    await page.evaluate(() => {
+      const w = window as typeof window & { phase4b?: Registration[] };
+      w.phase4b!.push(
+        window.qualification.register(document.querySelector("#deep-shelf")!),
+        window.qualification.register(
+          document.querySelector("#deep-switcher")!,
+        ),
+      );
+    });
+    await painted(deepSw);
+    await offer(deepHost, deepShelf, 180);
+    expect(
+      (await deepShelfContainer.boundingBox())!.width,
+    ).toBeGreaterThanOrEqual(179.5);
+    await offer(deepHost, deepSw, 500);
+    await expect(deepSw).toHaveAttribute("data-axiomatic-arrangement", "row");
+    expect((await deepSwContainer.boundingBox())!.width).toBeGreaterThanOrEqual(
+      179.5,
+    );
+    await offer(deepHost, deepSw, 140);
+    await expect(deepSw).toHaveAttribute(
+      "data-axiomatic-arrangement",
+      "column",
+    );
+    expect((await deepSwContainer.boundingBox())!.width).toBeLessThanOrEqual(
+      140.5,
+    );
+    expect(
+      await deepHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+
+    // 7. Nested Switcher > Switcher > container > independent Switcher settles without ResizeObserver loop errors in both registration orders.
+    const nswHost = page.locator("#nested-switcher-container-host");
+    const nswOuter = page.locator("#nested-sw-outer");
+    const nswMiddle = page.locator("#nested-sw-middle");
+    const nswIndep = page.locator("#nested-sw-indep");
+    for (const order of ["outer-first", "inner-first"] as const) {
+      await nswHost.evaluate((el) => {
+        el.style.inlineSize = "440px";
+      });
+      await page.evaluate((registrationOrder) => {
+        const outerEl =
+          document.querySelector<HTMLElement>("#nested-sw-outer")!;
+        const indepEl =
+          document.querySelector<HTMLElement>("#nested-sw-indep")!;
+        const w = window as typeof window & {
+          nswRegs?: Registration[];
+        };
+        w.nswRegs =
+          registrationOrder === "outer-first"
+            ? [
+                window.qualification.register(outerEl),
+                window.qualification.register(indepEl),
+              ]
+            : [
+                window.qualification.register(indepEl),
+                window.qualification.register(outerEl),
+              ];
+      }, order);
+
+      await expect(nswOuter).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "row",
+      );
+      await expect(nswMiddle).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "row",
+      );
+      await expect(nswIndep).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "column",
+      );
+
+      await offer(nswHost, nswOuter, 280);
+      await expect(nswOuter).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "column",
+      );
+      await expect(nswMiddle).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "column",
+      );
+      await expect(nswIndep).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "row",
+      );
+
+      await offer(nswHost, nswOuter, 440);
+      await expect(nswOuter).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "row",
+      );
+      await expect(nswIndep).toHaveAttribute(
+        "data-axiomatic-arrangement",
+        "column",
+      );
+
+      await page.evaluate(() => {
+        const w = window as typeof window & { nswRegs?: Registration[] };
+        for (const r of w.nswRegs ?? []) r.dispose();
+        w.nswRegs = [];
+      });
+    }
+
+    // 8. Font-relative --axiomatic-measure resolves in the enclosing group's font context even when the container atom changes font-size.
+    const fmHost = page.locator("#font-mismatch-measure-host");
+    const fmOuter = page.locator("#font-mismatch-outer");
+    const fmCard = page.locator("#font-mismatch-card");
+    await page.evaluate(() => {
+      const w = window as typeof window & { phase4b?: Registration[] };
+      w.phase4b!.push(
+        window.qualification.register(
+          document.querySelector("#font-mismatch-outer")!,
+        ),
+      );
+    });
+    await painted(fmOuter);
+    await offer(fmHost, fmOuter, 360);
+    await expect(fmOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    expect(Math.abs((await fmCard.boundingBox())!.width - 240)).toBeLessThan(2);
+    expect(
+      await fmHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+
+    await fmCard.evaluate((el) => {
+      el.style.fontSize = "48px";
+    });
+    await painted(fmOuter);
+    await expect(fmOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+    expect(Math.abs((await fmCard.boundingBox())!.width - 240)).toBeLessThan(2);
+    expect(
+      await fmHost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+
+    await fmOuter.evaluate((el) => {
+      el.style.fontSize = "24px";
+    });
+    await expect(fmOuter).toHaveAttribute(
+      "data-axiomatic-arrangement",
+      "column",
+    );
+    expect((await fmCard.boundingBox())!.width).toBeLessThanOrEqual(360.5);
+  } finally {
+    await page.evaluate(() => {
+      const w = window as typeof window & {
+        phase4b?: Registration[];
+        nswRegs?: Registration[];
+      };
       for (const reg of w.phase4b ?? []) reg.dispose();
+      for (const reg of w.nswRegs ?? []) reg.dispose();
     });
   }
 });

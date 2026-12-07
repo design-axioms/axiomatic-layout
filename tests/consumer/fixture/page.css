@@ -82,3 +82,41 @@ body {
 .unbroken-code {
   white-space: nowrap;
 }
+.fixed-50,
+.fixed-60,
+.fixed-80,
+.fixed-100,
+.fixed-120 {
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  text-align: center;
+}
+.fixed-50 {
+  inline-size: 50px;
+}
+.fixed-60 {
+  inline-size: 60px;
+}
+.fixed-80 {
+  inline-size: 80px;
+}
+.fixed-100 {
+  inline-size: 100px;
+}
+.fixed-120 {
+  inline-size: 120px;
+}
+:is(#deep-shelf, #deep-switcher) {
+  --axiomatic-measure: 180px;
+}
+#nested-sw-middle {
+  --axiomatic-measure: 240px;
+}
+#font-mismatch-outer {
+  font-size: 16px;
+  --axiomatic-measure: 15em;
+}
+#font-mismatch-card {
+  font-size: 32px;
+}

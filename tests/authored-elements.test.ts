@@ -1015,3 +1015,52 @@ test("container atoms permit an independent composition inside without claim con
   );
   assert.equal(badSwitcher.getAttribute(level), null);
 });
+
+test("container-hosted independent Switcher keeps slot deeper than enclosing nested Switcher in both registration orders", () => {
+  for (const order of ["outer-first", "inner-first"] as const) {
+    const { observer, group, atom, register } = setup();
+    const container = atom("div");
+    container.setAttribute("data-axiomatic-atom", "container");
+    const indepA = atom("a");
+    const indepB = atom("a");
+    const indep = group("Switcher", indepA, indepB);
+    container.append(indep);
+
+    const nested = group("Switcher", atom("span"), container);
+    const deepSibling = group("Stack", group("Stack", atom("span")));
+    const outer = group("Switcher", nested, deepSibling);
+
+    const checkDepthOrder = () => {
+      const slots = new Set([slotOf(outer), slotOf(nested), slotOf(indep)]);
+      const outerMeasured = [...observer.targets].filter(
+        (box) =>
+          !slots.has(box) &&
+          box !== indepA &&
+          box !== indepB &&
+          box !== added(indep, "ruler")!.children[0]!,
+      );
+      const deepestOuter = Math.max(...outerMeasured.map((b) => b.depth));
+      assert.ok(slotOf(nested).depth > deepestOuter);
+      assert.ok(
+        slotOf(indep).depth > slotOf(nested).depth,
+        `${order}: indep slot (${slotOf(indep).depth}) must sit deeper than nested slot (${slotOf(nested).depth})`,
+      );
+    };
+
+    const outerReg = order === "outer-first" ? register(outer) : undefined;
+    const indepReg = register(indep);
+    const lateOuter = outerReg ?? register(outer);
+    checkDepthOrder();
+
+    // Growing the outer composition deeper propagates automatically into indep's slot.
+    deepSibling.append(group("Stack", group("Stack", atom("span"))));
+    lateOuter.refresh();
+    checkDepthOrder();
+
+    // Disposing the enclosing composition releases its depth floor so indep returns to shallow placement.
+    lateOuter.dispose();
+    assert.equal(slotOf(indep).depth, indep.depth + 1);
+    indepReg.dispose();
+    assert.equal(observer.targets.size, 0);
+  }
+});

@@ -235,6 +235,71 @@
           </a>
         </div>
       </div>
+      <div class="host" id="nested-equal-row-host">
+        <div id="nested-equal-outer" data-axiomatic="Switcher">
+          <span class="fixed-100" data-axiomatic-atom>Lead</span>
+          <div
+            id="nested-equal-inner"
+            data-axiomatic="Switcher"
+            data-axiomatic-allocation="equal"
+          >
+            <span id="nested-equal-small" class="fixed-50" data-axiomatic-atom
+              >Small</span
+            >
+            <span id="nested-equal-wide" class="fixed-100" data-axiomatic-atom
+              >Wide</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="host" id="deep-stack-container-host">
+        <div id="deep-shelf" data-axiomatic="Shelf">
+          <div data-axiomatic="Stack">
+            <div data-axiomatic="Stack">
+              <div id="deep-shelf-container" data-axiomatic-atom="container">
+                Deeply nested Shelf container
+              </div>
+            </div>
+          </div>
+          <span class="fixed-80" data-axiomatic-atom>Tail</span>
+        </div>
+        <div id="deep-switcher" data-axiomatic="Switcher">
+          <div data-axiomatic="Stack">
+            <div data-axiomatic="Stack">
+              <div id="deep-switcher-container" data-axiomatic-atom="container">
+                Deeply nested Switcher container
+              </div>
+            </div>
+          </div>
+          <span class="fixed-80" data-axiomatic-atom>Tail</span>
+        </div>
+      </div>
+      <div class="host" id="nested-switcher-container-host">
+        <div id="nested-sw-outer" data-axiomatic="Switcher">
+          <div data-axiomatic="Stack">
+            <div data-axiomatic="Stack">
+              <span class="fixed-60" data-axiomatic-atom>Deep</span>
+            </div>
+          </div>
+          <div id="nested-sw-middle" data-axiomatic="Switcher">
+            <span class="fixed-60" data-axiomatic-atom>Tag</span>
+            <div id="nested-sw-body" data-axiomatic-atom="container">
+              <div id="nested-sw-indep" data-axiomatic="Switcher">
+                <a class="fixed-120" data-axiomatic-atom href="#a">Alpha</a>
+                <a class="fixed-120" data-axiomatic-atom href="#b">Beta</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="host" id="font-mismatch-measure-host">
+        <div id="font-mismatch-outer" data-axiomatic="Switcher">
+          <span class="fixed-60" data-axiomatic-atom>Label</span>
+          <div id="font-mismatch-card" data-axiomatic-atom="container">
+            Large text body
+          </div>
+        </div>
+      </div>
     </main>
     <script type="module" src="./dist/fixture.js"></script>
   </body>
