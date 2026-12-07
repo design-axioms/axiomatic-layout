@@ -1111,3 +1111,94 @@ test("D2 semantic attributes (attachment, divider, enclosure, readable-box) comp
   assert.equal(heading.hasAttribute(arrangement), false);
   assert.equal(observer.targets.size, 0);
 });
+
+test("nested Switchers publish --axm-divider-inset to direct members across arbitrary depth and clean up on move or dispose", () => {
+  const { observer, group, atom, register } = setup();
+  const trackStyle = (el: ReturnType<typeof atom>) => {
+    const props = new Map<string, string>();
+    const syncAttr = () => {
+      if (props.size === 0) el.setAttribute("style", "");
+      else {
+        el.setAttribute(
+          "style",
+          [...props.entries()].map(([k, v]) => `${k}: ${v}`).join("; "),
+        );
+      }
+    };
+    Object.assign(el, {
+      style: {
+        setProperty(name: string, value: string) {
+          props.set(name, value);
+          syncAttr();
+        },
+        removeProperty(name: string) {
+          props.delete(name);
+          syncAttr();
+        },
+        getPropertyValue(name: string) {
+          return props.get(name) ?? "";
+        },
+      },
+    });
+    return {
+      el,
+      inset: () => props.get("--axm-divider-inset") ?? "",
+    };
+  };
+
+  const innerLead = trackStyle(atom("a"));
+  const innerEnd = trackStyle(atom("a"));
+  const inner = trackStyle(group("Switcher", innerLead.el, innerEnd.el));
+
+  const midLead = trackStyle(atom("a"));
+  const middle = trackStyle(group("Switcher", midLead.el, inner.el));
+
+  const outerLead = trackStyle(atom("span"));
+  const outer = trackStyle(group("Switcher", outerLead.el, middle.el));
+
+  const registration = register(outer.el);
+  observer.deliver(
+    gap(outer.el, 36),
+    gap(middle.el, 27),
+    gap(inner.el, 45),
+    wide(outerLead.el, 50),
+    wide(midLead.el, 40),
+    wide(innerLead.el, 30),
+    wide(innerEnd.el, 30),
+    slot(outer.el, 500),
+    slot(middle.el, 400),
+    slot(inner.el, 200),
+  );
+
+  assert.equal(outerLead.inset(), "-18px");
+  assert.equal(middle.inset(), "-18px");
+  assert.equal(midLead.inset(), "-13.5px");
+  assert.equal(inner.inset(), "-13.5px");
+  assert.equal(innerLead.inset(), "-22.5px");
+  assert.equal(innerEnd.inset(), "-22.5px");
+
+  // Gap resize on outer updates middle without disturbing deeper levels.
+  observer.deliver(gap(outer.el, 48));
+  assert.equal(outerLead.inset(), "-24px");
+  assert.equal(middle.inset(), "-24px");
+  assert.equal(inner.inset(), "-13.5px");
+  assert.equal(innerEnd.inset(), "-22.5px");
+
+  // Moving a member from inner to outer updates its inset owner cleanly,
+  // and moving a member into a non-Switcher Stack clears its inset.
+  const stackMember = trackStyle(atom("span"));
+  const holder = trackStyle(group("Stack", stackMember.el));
+  outer.el.append(innerEnd.el, holder.el);
+  holder.el.append(midLead.el);
+  registration.refresh();
+  assert.equal(innerEnd.inset(), "-24px");
+  assert.equal(holder.inset(), "-24px");
+  assert.equal(midLead.inset(), "");
+  assert.equal(midLead.el.hasAttribute("style"), false);
+
+  registration.dispose();
+  for (const item of [outerLead, middle, inner, innerLead, innerEnd, holder]) {
+    assert.equal(item.inset(), "");
+    assert.equal(item.el.hasAttribute("style"), false);
+  }
+});

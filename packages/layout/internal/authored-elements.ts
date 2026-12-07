@@ -111,16 +111,28 @@ export const atomAttribute = "data-axm-atom";
 export const mechanicalAttribute = "data-axm-mechanical";
 const levelAttribute = "data-axm-level";
 const resolvedMeasureProperty = "--axm-start-measure-resolved";
+const dividerInsetProperty = "--axm-divider-inset";
 
-function setResolvedMeasure(element: Element, value: number | undefined) {
+function setStyleProperty(
+  element: Element,
+  name: string,
+  value: string | undefined,
+) {
   const style = (element as Partial<HTMLElement>).style;
   if (!style) return;
-  if (value !== undefined)
-    style.setProperty(resolvedMeasureProperty, `${value}px`);
+  if (value !== undefined) style.setProperty(name, value);
   else {
-    style.removeProperty(resolvedMeasureProperty);
+    style.removeProperty(name);
     if (element.getAttribute("style") === "") element.removeAttribute("style");
   }
+}
+
+function setResolvedMeasure(element: Element, value: number | undefined) {
+  setStyleProperty(
+    element,
+    resolvedMeasureProperty,
+    value !== undefined ? `${value}px` : undefined,
+  );
 }
 
 type Kind = "Stack" | "Shelf" | "Switcher";
@@ -258,7 +270,32 @@ export function registerAuthoredComposition(
   const document = root.ownerDocument;
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
+  const dividerInsetOwners = new Map<Element, Group>();
   let disposed = false;
+
+  function syncDividerInsets(group: Group) {
+    if (group.kind !== "Switcher" || group.gap === undefined) {
+      for (const [el, holder] of dividerInsetOwners) {
+        if (holder !== group) continue;
+        setStyleProperty(el, dividerInsetProperty, undefined);
+        dividerInsetOwners.delete(el);
+      }
+      return;
+    }
+    const inset = `${-0.5 * group.gap}px`;
+    const currentMembers = new Set<Element>();
+    for (const member of group.members) {
+      currentMembers.add(member.element);
+      setStyleProperty(member.element, dividerInsetProperty, inset);
+      dividerInsetOwners.set(member.element, group);
+    }
+    for (const [el, holder] of dividerInsetOwners) {
+      if (holder === group && !currentMembers.has(el)) {
+        setStyleProperty(el, dividerInsetProperty, undefined);
+        dividerInsetOwners.delete(el);
+      }
+    }
+  }
   let lastSwitchers: { group: Group; own: number; enclosing: number }[] = [];
   let lastDeepest = 0;
   let ownedContainers = new Map<
@@ -460,6 +497,7 @@ export function registerAuthoredComposition(
       group.ruler?.holder.remove();
       group.ruler = undefined;
       group.gap = undefined;
+      syncDividerInsets(group);
       group.measure = undefined;
       setResolvedMeasure(group.element, undefined);
       group.enclosureProbe?.stop();
@@ -480,6 +518,7 @@ export function registerAuthoredComposition(
         const gap = rendered ? size.inlineSize : undefined;
         if (gap === group.gap) return;
         group.gap = gap;
+        syncDividerInsets(group);
         invalidate(group);
       });
       group.ruler = { holder, stop };
@@ -696,6 +735,7 @@ export function registerAuthoredComposition(
       if (element.getAttribute(levelAttribute) !== `${level}`)
         element.setAttribute(levelAttribute, `${level}`);
       rule(placed, measured, needsMeasure, measured && parent !== undefined);
+      syncDividerInsets(placed);
       if (measured) deepest = Math.max(deepest, own + 2);
       if (kind === "Switcher")
         switchers.push({ group: placed, own, enclosing });
@@ -762,6 +802,9 @@ export function registerAuthoredComposition(
         releaseClaim(owner, atom.element);
       }
       for (const group of groups.values()) release(group);
+      for (const el of dividerInsetOwners.keys())
+        setStyleProperty(el, dividerInsetProperty, undefined);
+      dividerInsetOwners.clear();
       atoms.clear();
       groups.clear();
     },

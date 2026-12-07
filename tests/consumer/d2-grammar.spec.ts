@@ -59,36 +59,42 @@ test("data-axm-attachment overrides data-axm-level and never leaks into child gr
   });
 });
 
-test("data-axm-divider='row-only' centers -gap/2 on child Switcher with different font-size and passes 1px zero-flap sweep", async ({
+test("data-axm-divider='row-only' centers -gap/2 across three nested differently sized Switchers and passes 1px zero-flap sweep", async ({
   page,
 }) => {
   await page.goto("/qualification/d2-grammar.html");
   const host = page.locator("#d2-divider-host");
   const heading = page.locator("#d2-heading");
+  const deep = page.locator("#d2-deep");
   await painted(heading);
 
   expect(await arrangement(heading)).toBe("row");
+  expect(await arrangement(page.locator("#d2-actions"))).toBe("row");
+  expect(await arrangement(deep)).toBe("row");
   const rowNeed = await rowWidth(heading);
 
   const rowDivider = await page.evaluate(() => {
     const headingEl = document.querySelector("#d2-heading")!;
     const actionsEl = document.querySelector("#d2-actions")!;
+    const deepEl = document.querySelector("#d2-deep")!;
+    const deepSpecEl = document.querySelector("#d2-deep-spec")!;
     const mech = [...headingEl.children].filter((c) =>
       c.hasAttribute("data-axm-mechanical"),
     );
     const beforeActions = getComputedStyle(actionsEl, "::before");
-    const beforeSrc = getComputedStyle(
-      document.querySelector("#d2-actions-src")!,
-      "::before",
-    );
+    const beforeDeep = getComputedStyle(deepEl, "::before");
+    const beforeDeepSpec = getComputedStyle(deepSpecEl, "::before");
     return {
       headingGap: getComputedStyle(headingEl).columnGap,
       actionsGap: getComputedStyle(actionsEl).columnGap,
+      deepGap: getComputedStyle(deepEl).columnGap,
       beforeContent: beforeActions.content,
       beforeInset: beforeActions.insetInlineStart,
       beforeWidth: beforeActions.width,
-      nestedBeforeContent: beforeSrc.content,
-      nestedBeforeInset: beforeSrc.insetInlineStart,
+      nestedBeforeContent: beforeDeep.content,
+      nestedBeforeInset: beforeDeep.insetInlineStart,
+      deepestBeforeContent: beforeDeepSpec.content,
+      deepestBeforeInset: beforeDeepSpec.insetInlineStart,
       mechanicalHaveBefore: mech.some(
         (m) => getComputedStyle(m, "::before").content !== "none",
       ),
@@ -96,11 +102,14 @@ test("data-axm-divider='row-only' centers -gap/2 on child Switcher with differen
   });
   expect(rowDivider.headingGap).toBe("36px");
   expect(rowDivider.actionsGap).toBe("27px");
+  expect(rowDivider.deepGap).toBe("45px");
   expect(rowDivider.beforeContent).not.toBe("none");
   expect(rowDivider.beforeInset).toBe("-18px");
   expect(rowDivider.beforeWidth).toBe("1px");
   expect(rowDivider.nestedBeforeContent).not.toBe("none");
   expect(rowDivider.nestedBeforeInset).toBe("-13.5px");
+  expect(rowDivider.deepestBeforeContent).not.toBe("none");
+  expect(rowDivider.deepestBeforeInset).toBe("-22.5px");
   expect(rowDivider.mechanicalHaveBefore).toBe(false);
 
   // Hiding the first member removes any leading divider before the first visible member.

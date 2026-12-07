@@ -43,6 +43,9 @@
       #d2-actions {
         font-size: 12px;
       }
+      #d2-deep {
+        font-size: 20px;
+      }
       #d2-chapters {
         --axm-start-measure: 20ch;
       }
@@ -127,8 +130,17 @@
               data-axm-divider="row-only"
               aria-label="Actions"
             >
-              <a data-axm-atom href="#doc">Documentation</a>
-              <a id="d2-actions-src" data-axm-atom href="#src">Source</a>
+              <a data-axm-atom href="#doc">Docs</a>
+              <nav
+                id="d2-deep"
+                data-axm="Switcher"
+                data-axm-attachment="related"
+                data-axm-divider="row-only"
+                aria-label="References"
+              >
+                <a data-axm-atom href="#api">API</a>
+                <a id="d2-deep-spec" data-axm-atom href="#spec">Spec</a>
+              </nav>
             </nav>
           </div>
         </axiomatic-layout>
