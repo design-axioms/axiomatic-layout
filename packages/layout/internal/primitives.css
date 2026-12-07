@@ -14,12 +14,17 @@
    Input, inherited:
      --axiomatic-space          spacing unit; levels 1/2/3 are 1x/2x/4x (8px) */
 
-/* Groups. Script states a structural level; these rules give it a length. */
-[data-axiomatic-level] {
+/* Groups. Authored markup starts with safe flex geometry and base spacing;
+   registration refines `--axiomatic-gap` via `data-axiomatic-level`. */
+:is(
+  [data-axiomatic="Stack"],
+  [data-axiomatic="Shelf"],
+  [data-axiomatic="Switcher"]
+) {
   display: flex;
   align-items: stretch;
   min-inline-size: 0;
-  gap: var(--axiomatic-gap);
+  gap: var(--axiomatic-gap, var(--axiomatic-space, 8px));
 }
 [data-axiomatic-level="1"] {
   --axiomatic-gap: var(--axiomatic-space, 8px);
@@ -37,7 +42,7 @@
    declaration is inert. */
 [data-axiomatic="Shelf"],
 [data-axiomatic="Switcher"] {
-  column-gap: max(1em, var(--axiomatic-gap));
+  column-gap: max(1em, var(--axiomatic-gap, var(--axiomatic-space, 8px)));
 }
 /* A row member keeps its max-content size. A Shelf scrolls instead of
    squeezing; a Switcher becomes a column instead. */

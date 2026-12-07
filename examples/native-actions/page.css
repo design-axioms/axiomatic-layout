@@ -25,16 +25,6 @@ body {
   resize: horizontal;
 }
 
-/* Before registration, and without JavaScript, the actions are a column at
-   their own widths: the arrangement a Switcher also starts from. `:where`
-   has no specificity, so the package's rules take over on registration
-   whichever stylesheet loads first. */
-:where(.actions) {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 /* How an action looks. Its size on one line stays the package's to rely on:
    padding and border count, and there is no margin. */
 .actions > :is(a, button) {
