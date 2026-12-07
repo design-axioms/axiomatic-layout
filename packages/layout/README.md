@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, and overflow rows without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision (and `More` row admission). The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes, `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -17,19 +17,30 @@ pnpm add @design-axioms/layout@alpha
 
 Use the `@alpha` tag (`npm install @design-axioms/layout@alpha` or `yarn add @design-axioms/layout@alpha` with npm or Yarn).
 
-Mark an existing action group inside a bounded host container and attach after mount:
+Wrap an existing action group in `<axiomatic-layout>` (or attach `registerAuthoredComposition` directly) inside a bounded host container:
 
 ```html
 <div class="slot">
-  <nav id="actions" data-axiomatic="Switcher" aria-label="Session">
-    <a data-axiomatic-atom href="#session">Open session</a>
-    <button data-axiomatic-atom id="follow" type="button" aria-pressed="false">
-      Follow
-    </button>
-    <a data-axiomatic-atom href="#runs">Other runs</a>
-  </nav>
+  <axiomatic-layout>
+    <nav id="actions" data-axiomatic="Switcher" aria-label="Session">
+      <a data-axiomatic-atom href="#session">Open session</a>
+      <button data-axiomatic-atom id="follow" type="button" aria-pressed="false">
+        Follow
+      </button>
+      <a data-axiomatic-atom href="#runs">Other runs</a>
+    </nav>
+  </axiomatic-layout>
 </div>
 ```
+
+```ts
+import "@design-axioms/layout/style.css";
+import { defineAxiomaticLayout } from "@design-axioms/layout";
+
+defineAxiomaticLayout();
+```
+
+Or register a group imperatively without the wrapper element:
 
 ```ts
 import "@design-axioms/layout/style.css";
@@ -59,15 +70,27 @@ Every direct child of a group is another marked group or an atom, so wrap text i
 
 Every other attribute beginning `data-axiomatic-` belongs to the package.
 
-## The stylesheet, fallback, and spacing
+## The stylesheet, first-paint defaults, and spacing
 
 `@design-axioms/layout/style.css` is one self-contained stylesheet (no `@import` rules). Load it in the document or shadow root that holds the composition. If your bundler emits a separate CSS file from the import, include it with `<link rel="stylesheet">`. It owns each group's flow, gap, overflow, and arrangement, and it keeps each atom on one line at its natural width.
 
-Registration adds the structural attributes that establish each group as a flex container and select its spacing. Before registration—or without JavaScript—the stylesheet can already affect marked elements, including atom no-wrap sizing and group direction, with a bounded Switcher starting in a column until its first fit decision. The application owns its first-paint and no-JavaScript fallback (for example, a zero-specificity `:where(#actions) { display: flex; flex-direction: column; gap: 8px; }` rule and marking JavaScript-only controls `disabled` until wired).
+Authored `[data-axiomatic]` groups carry CSS-first geometry immediately (`display: flex; align-items: stretch; min-inline-size: 0; gap: var(--axiomatic-gap, var(--axiomatic-space, 8px))`): before registration—or without JavaScript—a `Stack` renders as a column, a `Shelf` renders as a scrolling row, and a `Switcher` renders safely as a column without any application `:not([data-axiomatic-arrangement])` or `:where(...)` fallback CSS. Your application only needs to keep JavaScript-only controls `disabled` until wired. Registration adds `data-axiomatic-level` to refine `--axiomatic-gap` across nesting levels.
 
 Spacing follows nesting provisionally: a group's gap is one step larger than the largest gap inside it, in three steps of `8px`, `16px`, and `32px`. Set `--axiomatic-space` to change the `8px` unit. Members of a row are at least `1em` apart.
 
-## Lifecycle
+## Lifecycle (`<axiomatic-layout>` and `registerAuthoredComposition`)
+
+### Declarative boundary (`<axiomatic-layout>`)
+
+`<axiomatic-layout>` (`AxiomaticLayout`, registered via `defineAxiomaticLayout()` and on module load when `HTMLElement`/`customElements` exist; safe to import in Node/SSR) acts as an explicit inline-size container ownership boundary (`display: block; container-type: inline-size; min-inline-size: 0`, resetting inherited `--axiomatic-gap` and row-context variables). It automatically calls `registerAuthoredComposition` on its root composition in `connectedCallback` and `dispose()` in `disconnectedCallback`—handling live DOM swaps, Shadow DOM, and nested boundaries inside `data-axiomatic-atom="container"` natively without a `MutationObserver`.
+
+Direct-child contract for `<axiomatic-layout>`:
+
+- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axiomatic="Stack" | "Shelf" | "Switcher"`).
+- **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axiomatic` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axiomatic="Stack"` or separate `<axiomatic-layout>` boundaries.
+- **Updates:** call `layout.refresh()` after populating an empty `<axiomatic-layout>`, swapping its root child, or editing group membership inside the existing root group.
+
+### Imperative registration (`registerAuthoredComposition`)
 
 Register the outermost group once after mount, passing that group's `HTMLElement`. Inside a shadow root, load `@design-axioms/layout/style.css` inside that shadow root, pass the outermost group `HTMLElement` within the shadow root—not the `ShadowRoot` itself—and keep each registered composition within one DOM tree. Registration throws before changing anything if that element is not a group, if a group has a child that is neither a group nor an atom (including bare text), or if any of the elements already belongs to another registration.
 
@@ -103,9 +126,6 @@ For application-owned action rows that move overflowing items behind a popover o
 
 `@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
 
-> [!NOTE]
-> The older `@design-axioms/layout/experimental/more` and `@design-axioms/layout/experimental/more.css` subpaths remain as temporary `@deprecated` aliases forwarding to `@design-axioms/layout/more` and `@design-axioms/layout/more.css`.
-
 ## Building a local archive from source
 
 To build and pack a local archive from a checkout of the Axiomatic repository (using the repository's pinned Node 24 and pnpm 10.26.2 development toolchain):
@@ -115,4 +135,4 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /tmp
 ```
 
-This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the `More` subpath) with their TypeScript declarations, and the built stylesheets with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `more.ts`, `style.css`, `more.css`, `experimental/`, and `internal/`.
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the `More` subpath) with their TypeScript declarations, and the built stylesheets with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `more.ts`, `style.css`, `more.css`, and `internal/`.

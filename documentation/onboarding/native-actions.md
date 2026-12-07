@@ -7,7 +7,7 @@ Suppose your app already renders a small group of native controls—for example,
 > [!NOTE]
 > **Alpha release:** `@design-axioms/layout` is published on npm as an experimental alpha, under the `alpha` dist-tag. The steps below install it with `@alpha`. To try a checkout that is not yet released, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) at the end of this guide.
 >
-> `data-axiomatic*` attributes, `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names for single-line native actions, wrappable atoms, isolated container subtrees, enclosed nested groups, and overflow rows. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open.
+> `data-axiomatic*` attributes, `<axiomatic-layout>`, `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names for single-line native actions, wrappable atoms, isolated container subtrees, enclosed nested groups, and overflow rows. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open.
 
 ## 1. Start from the controls your app already owns
 
@@ -121,19 +121,9 @@ On a scrolling host with classic scrollbars, add `scrollbar-gutter: stable` so a
 }
 ```
 
-### First-paint and before-JavaScript fallback
+### First-paint and before-JavaScript defaults
 
-Before `registerAuthoredComposition` runs—or if JavaScript never runs—`@design-axioms/layout/style.css` already keeps marked atoms unwrapped at their natural width and defaults a bounded Switcher's direction to a column. However, `display: flex` and spacing levels are applied only when registration marks each group.
-
-Your application therefore owns its first-paint and no-JavaScript layout fallback. Wrapping a simple column fallback in zero-specificity `:where(...)` gives a clean column before JavaScript runs while letting `@design-axioms/layout/style.css` take over on registration regardless of stylesheet load order:
-
-```css
-:where(.actions) {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-```
+Before `registerAuthoredComposition` runs—or if JavaScript never runs—`@design-axioms/layout/style.css` already gives authored `[data-axiomatic="Stack" | "Shelf" | "Switcher"]` groups their `display: flex`, `align-items: stretch`, `min-inline-size: 0`, base `--axiomatic-space` (`8px`) gap, and safe column/shelf direction, as well as keeping marked atoms unwrapped at their natural width. No `:where(...)` or `:not([data-axiomatic-arrangement])` fallback CSS is required in your stylesheet. Registration adds `data-axiomatic-level` to refine `--axiomatic-gap` across nesting levels, or you can wrap the root group in `<axiomatic-layout>` (with `defineAxiomaticLayout()`) to manage registration and disposal declaratively on connect/disconnect.
 
 Continue styling your links and buttons in your own CSS (padding, border, border-radius, colors, typography). Just avoid overriding the package's action-sizing contract on `[data-axiomatic-atom]`—default atoms must stay single-line (`white-space: nowrap`), non-shrinking, non-stretching, and margin-free so the Switcher's fit check matches what is rendered. Use `data-axiomatic-atom="wrap"` when an atom (such as a breadcrumb or a long link label) should take its natural single-line width when room exists and wrap cleanly within its slot on narrow columns instead of overflowing, or `data-axiomatic-atom="container"` with `--axiomatic-measure` on its parent group when an enclosed subtree needs an inline-size containment boundary and a declared starting measure.
 
@@ -203,7 +193,7 @@ const more = installMore({ row, trigger, members, panel });
 
 `installMore(parts, preferred?)` accepts `{ row, trigger, members }` plus either a native `popover` `panel` child of `row` or a non-popover `parking` child (kept `inert` and `aria-hidden="true"` while installed for rows whose trigger opens a separate application-owned chooser). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them on `dispose()`. The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
 
-`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger, and container-depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts cleanly inside nested `Switcher` compositions without observer loops or claim conflicts. (`@design-axioms/layout/experimental/more` and `@design-axioms/layout/experimental/more.css` remain temporarily as `@deprecated` aliases forwarding to `./more` and `./more.css`.)
+`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger, and container-depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts cleanly inside nested `Switcher` compositions without observer loops or claim conflicts.
 
 ### Registering inside a shadow root
 

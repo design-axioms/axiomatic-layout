@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Declarative &lt;axiomatic-layout&gt; boundary qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <link rel="stylesheet" href="./page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Declarative boundary qualification</h1>
+
+      <div class="host" id="decl-host">
+        <axiomatic-layout id="decl-boundary">
+          <nav
+            id="decl-switcher"
+            data-axiomatic="Switcher"
+            aria-label="Declarative"
+          >
+            <a id="decl-open" data-axiomatic-atom href="#open">Open session</a>
+            <button
+              id="decl-follow"
+              data-axiomatic-atom
+              type="button"
+              aria-pressed="false"
+            >
+              Follow
+            </button>
+            <a id="decl-runs" data-axiomatic-atom href="#runs">Other runs</a>
+          </nav>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="swap-host">
+        <axiomatic-layout id="swap-boundary">
+          <div id="swap-switcher" data-axiomatic="Switcher">
+            <a data-axiomatic-atom href="#alpha">Alpha</a>
+            <a data-axiomatic-atom href="#beta">Beta</a>
+            <a data-axiomatic-atom href="#gamma">Gamma</a>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="move-target" style="inline-size: 160px"></div>
+
+      <div class="host" id="shadow-boundary-host">
+        <template shadowrootmode="open">
+          <link rel="stylesheet" href="./dist/layout.css" />
+          <link rel="stylesheet" href="./page.css" />
+          <axiomatic-layout id="shadow-boundary">
+            <nav
+              id="shadow-switcher"
+              data-axiomatic="Switcher"
+              aria-label="Shadow"
+            >
+              <a data-axiomatic-atom href="#s1">Open session</a>
+              <button data-axiomatic-atom type="button">Follow</button>
+              <a data-axiomatic-atom href="#s2">Other runs</a>
+            </nav>
+          </axiomatic-layout>
+        </template>
+      </div>
+
+      <div class="host" id="nested-boundary-host">
+        <axiomatic-layout id="nested-outer-boundary">
+          <div
+            id="nested-outer-switcher"
+            data-axiomatic="Switcher"
+            data-axiomatic-allocation="equal"
+            style="--axiomatic-measure: 24ch"
+          >
+            <div id="nested-outer-card" data-axiomatic="Stack">
+              <small data-axiomatic-atom>Card</small>
+              <div id="nested-outer-container" data-axiomatic-atom="container">
+                <axiomatic-layout id="nested-inner-boundary">
+                  <div id="nested-inner-switcher" data-axiomatic="Switcher">
+                    <a data-axiomatic-atom href="#a">Alpha documented</a>
+                    <a data-axiomatic-atom href="#b">Beta documented</a>
+                  </div>
+                </axiomatic-layout>
+              </div>
+            </div>
+            <a id="nested-outer-peer" data-axiomatic="Stack" href="#peer">
+              <small data-axiomatic-atom>Peer</small>
+              <span data-axiomatic-atom="container">Adjacent chapter link</span>
+            </a>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="direct-container-boundary-host">
+        <axiomatic-layout id="direct-outer-boundary">
+          <div
+            id="direct-outer-switcher"
+            data-axiomatic="Switcher"
+            style="--axiomatic-measure: 280px"
+          >
+            <button data-axiomatic-atom type="button">Lead</button>
+            <axiomatic-layout
+              id="direct-inner-boundary"
+              data-axiomatic-atom="container"
+            >
+              <div id="direct-inner-switcher" data-axiomatic="Switcher">
+                <a class="fixed-120" data-axiomatic-atom href="#x">Alpha</a>
+                <a class="fixed-120" data-axiomatic-atom href="#y">Beta</a>
+              </div>
+            </axiomatic-layout>
+          </div>
+        </axiomatic-layout>
+      </div>
+    </main>
+    <script type="module" src="./dist/boundary.js"></script>
+  </body>
+</html>

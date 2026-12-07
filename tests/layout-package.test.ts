@@ -22,14 +22,7 @@ const root = path.resolve(import.meta.dirname, "..");
 
 test("the package is built only from its own sources", async () => {
   const result = await build({
-    entryPoints: [
-      "index.ts",
-      "more.ts",
-      "experimental/more.ts",
-      "style.css",
-      "more.css",
-      "experimental/more.css",
-    ],
+    entryPoints: ["index.ts", "more.ts", "style.css", "more.css"],
     absWorkingDir: path.join(root, "packages/layout"),
     bundle: true,
     splitting: true,
@@ -152,7 +145,7 @@ function inConsumer(source: string) {
   });
 }
 
-test("the archive holds the public entries, More subpaths, deprecated experimental aliases, and shared chunks without exposing internal files", () => {
+test("the archive holds the public entries, More subpaths, and shared chunks without exposing internal files or retired experimental aliases", () => {
   const nonChunkFiles = candidate.files.filter(
     (file) => !file.startsWith("dist/chunks/"),
   );
@@ -163,9 +156,6 @@ test("the archive holds the public entries, More subpaths, deprecated experiment
     "LICENSE-APACHE",
     "LICENSE-MIT",
     "README.md",
-    "dist/experimental/more.css",
-    "dist/experimental/more.d.ts",
-    "dist/experimental/more.js",
     "dist/index.d.ts",
     "dist/index.js",
     "dist/more.css",
@@ -180,6 +170,11 @@ test("the archive holds the public entries, More subpaths, deprecated experiment
     candidate.files.some((file) => file.includes("internal/")),
     false,
     "archive must not contain dist/internal/ files",
+  );
+  assert.equal(
+    candidate.files.some((file) => file.includes("experimental/")),
+    false,
+    "archive must not contain retired experimental/ files",
   );
   const manifest = JSON.parse(
     fs.readFileSync(
@@ -203,10 +198,8 @@ test("the archive holds the public entries, More subpaths, deprecated experiment
     "./style.css",
     "./more",
     "./more.css",
-    "./experimental/more",
-    "./experimental/more.css",
   ]);
-  for (const rel of ["dist/more.d.ts", "dist/experimental/more.d.ts"]) {
+  for (const rel of ["dist/index.d.ts", "dist/more.d.ts"]) {
     const dts = fs.readFileSync(
       path.join(consumer, "node_modules/@design-axioms/layout", rel),
       "utf8",
@@ -218,29 +211,41 @@ test("the archive holds the public entries, More subpaths, deprecated experiment
     import { readFileSync } from "node:fs";
     import * as layout from "@design-axioms/layout";
     import * as more from "@design-axioms/layout/more";
-    import * as experimentalMore from "@design-axioms/layout/experimental/more";
-    assert.deepEqual(Object.keys(layout), ["registerAuthoredComposition"]);
-    for (const entry of [more, experimentalMore]) {
-      assert.deepEqual(Object.keys(entry).sort(), [
-        "disclosingAttribute",
-        "installMore",
-        "partAttribute",
-      ]);
+    assert.deepEqual(Object.keys(layout).sort(), [
+      "AxiomaticLayout",
+      "defineAxiomaticLayout",
+      "registerAuthoredComposition",
+    ]);
+    assert.equal(layout.defineAxiomaticLayout(), false);
+    assert.deepEqual(Object.keys(more).sort(), [
+      "disclosingAttribute",
+      "installMore",
+      "partAttribute",
+    ]);
+    for (const retired of [
+      "@design-axioms/layout/experimental/more",
+      "@design-axioms/layout/experimental/more.css",
+    ]) {
+      assert.throws(
+        () => import.meta.resolve(retired),
+        (err) => err.code === "ERR_PACKAGE_PATH_NOT_EXPORTED",
+      );
     }
     const read = (specifier) =>
       readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
-    // Core entries keep More out: neither carries its controller or rules.
+    // Core entries keep More out: neither carries its controller or rules,
+    // and the runtime never creates a MutationObserver.
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
       assert.doesNotMatch(read(entry), /data-axiomatic-more/);
-    for (const cssSpecifier of [
-      "@design-axioms/layout/more.css",
-      "@design-axioms/layout/experimental/more.css",
-    ]) {
-      const moreCss = read(cssSpecifier);
-      assert.doesNotMatch(moreCss, /@import/);
-      assert.match(moreCss, /\\[data-axiomatic-more="?parking"?\\]/);
-      assert.match(moreCss, /\\[data-axiomatic-more="?slot"?\\]\\s+div/);
-    }
+    assert.doesNotMatch(read("@design-axioms/layout"), /MutationObserver/);
+    const styleCss = read("@design-axioms/layout/style.css");
+    assert.match(styleCss, /axiomatic-layout\\s*\\{/);
+    assert.match(styleCss, /container-type:\\s*inline-size/);
+    assert.match(styleCss, /var\\(--axiomatic-gap,\\s*var\\(--axiomatic-space,\\s*8px\\)\\)/);
+    const moreCss = read("@design-axioms/layout/more.css");
+    assert.doesNotMatch(moreCss, /@import/);
+    assert.match(moreCss, /\\[data-axiomatic-more="?parking"?\\]/);
+    assert.match(moreCss, /\\[data-axiomatic-more="?slot"?\\]\\s+div/);
   `);
 });
 
@@ -280,8 +285,11 @@ test("an independent application resolves the packed declarations and stylesheet
     `
     import "@design-axioms/layout/style.css";
     import "@design-axioms/layout/more.css";
-    import "@design-axioms/layout/experimental/more.css";
-    import { registerAuthoredComposition } from "@design-axioms/layout";
+    import {
+      AxiomaticLayout,
+      defineAxiomaticLayout,
+      registerAuthoredComposition,
+    } from "@design-axioms/layout";
     import {
       disclosingAttribute,
       installMore,
@@ -289,10 +297,10 @@ test("an independent application resolves the packed declarations and stylesheet
       type More,
       type RowParts,
     } from "@design-axioms/layout/more";
-    import {
-      installMore as installExperimentalMore,
-      type RowParts as ExperimentalRowParts,
-    } from "@design-axioms/layout/experimental/more";
+    const defined: boolean = defineAxiomaticLayout();
+    void defined;
+    const layoutBoundary: HTMLElement = new AxiomaticLayout();
+    (layoutBoundary as AxiomaticLayout).refresh();
     const actions: { refresh(): void; dispose(): void } =
       registerAuthoredComposition(document.body);
     actions.refresh();
@@ -310,15 +318,17 @@ test("an independent application resolves the packed declarations and stylesheet
     const parkingParts: RowParts = { row, trigger, parking, members, slot, gapMeasure };
     const panelMore: More = installMore(panelParts, [true]);
     const parkingMore: More = installMore(parkingParts);
-    const aliasParts: ExperimentalRowParts = panelParts;
-    const aliasMore: More = installExperimentalMore(aliasParts);
     panelMore.whenDecided(() => {});
     parkingMore.mark([false]);
     panelMore.dispose();
     parkingMore.dispose();
-    aliasMore.dispose();
     void partAttribute;
     void disclosingAttribute;
+
+    // @ts-expect-error Retired subpath must not resolve.
+    import "@design-axioms/layout/experimental/more";
+    // @ts-expect-error Retired CSS subpath must not resolve.
+    import "@design-axioms/layout/experimental/more.css";
 
     // The coordinator a registration uses is not the application's to choose.
     // @ts-expect-error
@@ -436,12 +446,11 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
   `);
 });
 
-test("packed @design-axioms/layout, more, and experimental/more share one coordinator, one claims ledger, and one container-depth registry", () => {
+test("packed @design-axioms/layout and @design-axioms/layout/more share one coordinator, one claims ledger, and one container-depth registry", () => {
   inConsumer(`
     import assert from "node:assert/strict";
     import { registerAuthoredComposition } from "@design-axioms/layout";
     import { installMore, partAttribute } from "@design-axioms/layout/more";
-    import { installMore as installDeprecatedMore } from "@design-axioms/layout/experimental/more";
     import { Deliveries, FakeDocument } from ${JSON.stringify(pathToFileURL(path.join(root, "tests/more-dom.ts")).href)};
 
     const domDepth = (el) => {
@@ -502,7 +511,7 @@ test("packed @design-axioms/layout, more, and experimental/more share one coordi
     const shelf = registerAuthoredComposition(row);
     assert.throws(
       () =>
-        installDeprecatedMore({
+        installMore({
           row: row,
           trigger: trigger,
           parking: parking,

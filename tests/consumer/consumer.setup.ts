@@ -42,6 +42,16 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     "--outdir=qualification/dist",
     "--metafile=qualification/dist/meta.json",
   );
+  run(
+    "pnpm",
+    "exec",
+    "esbuild",
+    "qualification/boundary.ts",
+    "--bundle",
+    "--format=esm",
+    "--target=es2024",
+    "--outdir=qualification/dist",
+  );
 
   // What was installed is the archive: the same files, in the consumer's own
   // node_modules, identified in its lockfile by the archive's hash.

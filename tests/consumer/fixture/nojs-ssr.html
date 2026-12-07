@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CSS-first SSR defaults (no JS, no fallback CSS)</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      .host {
+        inline-size: 720px;
+      }
+      .narrow-host {
+        inline-size: 160px;
+      }
+      .spaced-host {
+        --axiomatic-space: 12px;
+      }
+      .atom-pad {
+        padding: 4px 10px;
+        border: 1px solid;
+      }
+      /* Deliberately give paragraph atoms default margins to verify CSS-first zeroing. */
+      p[data-axiomatic-atom] {
+        margin-block: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="host">
+        <div id="ssr-stack" data-axiomatic="Stack">
+          <p id="ssr-stack-a" class="atom-pad" data-axiomatic-atom>First</p>
+          <p id="ssr-stack-b" class="atom-pad" data-axiomatic-atom>Second</p>
+        </div>
+      </div>
+
+      <div class="narrow-host">
+        <div id="ssr-shelf" data-axiomatic="Shelf">
+          <a class="atom-pad" data-axiomatic-atom href="#one">Open session</a>
+          <a class="atom-pad" data-axiomatic-atom href="#two">Follow updates</a>
+          <a class="atom-pad" data-axiomatic-atom href="#three">Other runs</a>
+        </div>
+      </div>
+
+      <div class="host">
+        <nav
+          id="ssr-switcher"
+          data-axiomatic="Switcher"
+          aria-label="SSR actions"
+        >
+          <a class="atom-pad" data-axiomatic-atom href="#a">Open session</a>
+          <button class="atom-pad" data-axiomatic-atom type="button" disabled>
+            Follow
+          </button>
+          <a class="atom-pad" data-axiomatic-atom href="#b">Other runs</a>
+        </nav>
+      </div>
+
+      <div class="host spaced-host">
+        <div id="ssr-spaced" data-axiomatic="Stack">
+          <span class="atom-pad" data-axiomatic-atom>Spaced A</span>
+          <span class="atom-pad" data-axiomatic-atom>Spaced B</span>
+        </div>
+      </div>
+
+      <div id="ssr-hidden" data-axiomatic="Stack" hidden>
+        <span data-axiomatic-atom>Hidden</span>
+      </div>
+
+      <div class="host">
+        <axiomatic-layout id="ssr-boundary">
+          <div data-axiomatic="Stack">
+            <span class="atom-pad" data-axiomatic-atom>Inside boundary</span>
+          </div>
+        </axiomatic-layout>
+        <axiomatic-layout id="ssr-boundary-hidden" hidden>
+          <div data-axiomatic="Stack">
+            <span data-axiomatic-atom>Hidden boundary</span>
+          </div>
+        </axiomatic-layout>
+      </div>
+    </main>
+  </body>
+</html>

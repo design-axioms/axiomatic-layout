@@ -125,7 +125,7 @@ type Kind = "Stack" | "Shelf" | "Switcher";
 type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
-function kindOf(element: Element): Kind | undefined {
+export function kindOf(element: Element): Kind | undefined {
   const value = element.getAttribute(groupAttribute);
   return value === "Stack" || value === "Shelf" || value === "Switcher"
     ? value
