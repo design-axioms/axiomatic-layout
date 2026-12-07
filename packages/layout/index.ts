@@ -69,13 +69,36 @@ export function registerAuthoredComposition(root: HTMLElement): {
 export class AxiomaticLayout extends BaseElement {
   #registration: AuthoredComposition | undefined;
   #root: HTMLElement | undefined;
+  #parseAbort: AbortController | undefined;
 
   connectedCallback(): void {
     if (this.isConnected === false) return;
     this.refresh();
+    if (this.#registration) return;
+    const doc = this.ownerDocument;
+    if (
+      doc &&
+      doc.readyState === "loading" &&
+      typeof doc.addEventListener === "function"
+    ) {
+      this.#parseAbort?.abort();
+      const abort = new AbortController();
+      this.#parseAbort = abort;
+      doc.addEventListener(
+        "DOMContentLoaded",
+        () => {
+          abort.abort();
+          if (this.#parseAbort === abort) this.#parseAbort = undefined;
+          if (this.isConnected !== false) this.refresh();
+        },
+        { once: true, signal: abort.signal },
+      );
+    }
   }
 
   disconnectedCallback(): void {
+    this.#parseAbort?.abort();
+    this.#parseAbort = undefined;
     this.#registration?.dispose();
     this.#registration = undefined;
     this.#root = undefined;
@@ -95,6 +118,8 @@ export class AxiomaticLayout extends BaseElement {
       this.#root = undefined;
       return;
     }
+    this.#parseAbort?.abort();
+    this.#parseAbort = undefined;
     if (nextRoot === this.#root && this.#registration) {
       this.#registration.refresh();
       return;

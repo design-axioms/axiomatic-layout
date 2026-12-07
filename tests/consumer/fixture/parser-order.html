@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parser-order &lt;axiomatic-layout&gt; qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <link rel="stylesheet" href="./page.css" />
+    <!-- Synchronous head script defines <axiomatic-layout> before body HTML streams. -->
+    <script src="./dist/boundary-sync.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="host" id="streamed-host">
+        <axiomatic-layout id="streamed-boundary">
+          <nav
+            id="streamed-switcher"
+            data-axiomatic="Switcher"
+            aria-label="Streamed"
+          >
+            <a data-axiomatic-atom href="#open">Open session</a>
+            <button data-axiomatic-atom type="button">Follow</button>
+            <a data-axiomatic-atom href="#runs">Other runs</a>
+          </nav>
+        </axiomatic-layout>
+      </div>
+    </main>
+  </body>
+</html>

@@ -539,3 +539,20 @@ test("nested compositions keep registered level 2/3 spacing and boundary contain
   expect(resolvedVars.interiorResolved).toBe("128px");
   void fontInnerSwitcher;
 });
+
+test("<axiomatic-layout> registers streamed children after parsing when defined before body HTML", async ({
+  page,
+}) => {
+  await page.goto("/qualification/parser-order.html");
+  const host = page.locator("#streamed-host");
+  const switcher = page.locator("#streamed-switcher");
+  await painted(switcher);
+
+  await expect(switcher).toHaveAttribute("data-axiomatic-level", "1");
+  const need = await rowWidth(switcher);
+  await offer(host, switcher, need);
+  expect(await arrangement(switcher)).toBe("row");
+
+  await offer(host, switcher, need - 1);
+  expect(await arrangement(switcher)).toBe("column");
+});

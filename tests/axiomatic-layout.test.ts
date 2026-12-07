@@ -4,7 +4,12 @@ import {
   AxiomaticLayout as SsrAxiomaticLayout,
   defineAxiomaticLayout as ssrDefineAxiomaticLayout,
 } from "../packages/layout/index.ts";
-import { Deliveries, FakeDocument, FakeElement } from "./more-dom.ts";
+import {
+  Deliveries,
+  FakeDocument,
+  FakeElement,
+  FakeEvent,
+} from "./more-dom.ts";
 
 test("importing and calling defineAxiomaticLayout in Node/SSR never throws when HTMLElement and customElements are undefined", () => {
   assert.equal(typeof globalThis.HTMLElement, "undefined");
@@ -54,6 +59,7 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
 
   // Upgrade fake elements that match defined custom elements.
   class CustomFakeDocument extends FakeDocument {
+    readyState: DocumentReadyState = "complete";
     override createElement(tagName: string): FakeElement {
       const ctor = registryMap.get(tagName.toLowerCase());
       if (ctor) {
@@ -267,6 +273,36 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
 
     outerBoundary.remove();
     boundary.remove();
+    assert.equal(observer.targets.size, 0);
+
+    // 8. Parser-order streaming: empty on connectedCallback while readyState === "loading"
+    // retries on DOMContentLoaded, and aborts cleanly if disconnected first.
+    doc.readyState = "loading";
+    const streamed = doc.createElement(
+      "axiomatic-layout",
+    ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
+    const abandoned = doc.createElement(
+      "axiomatic-layout",
+    ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
+    doc.body.append(streamed, abandoned);
+    assert.equal(doc.listening, 2);
+
+    const streamedSwitcher = makeGroup("Switcher", makeAtom(), makeAtom());
+    streamed.append(streamedSwitcher);
+    const abandonedSwitcher = makeGroup("Switcher", makeAtom(), makeAtom());
+    abandoned.append(abandonedSwitcher);
+    abandoned.remove();
+    assert.equal(doc.listening, 1);
+
+    doc.readyState = "interactive";
+    doc.run(new FakeEvent("DOMContentLoaded"), false, (err) => {
+      throw err;
+    });
+    assert.equal(doc.listening, 0);
+    assert.equal(streamedSwitcher.getAttribute("data-axiomatic-level"), "1");
+    assert.equal(abandonedSwitcher.hasAttribute("data-axiomatic-level"), false);
+
+    streamed.remove();
     assert.equal(observer.targets.size, 0);
   } finally {
     if (prevHTMLElement === undefined) {
