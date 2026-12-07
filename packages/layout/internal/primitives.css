@@ -15,9 +15,20 @@
    Input, inherited:
      --axm-space                spacing unit; levels 1/2/3 are 1x/2x/4x (8px) */
 
-/* Registered `@property` so nested child groups with their own attachment
-   or font-size inherit the parent divider's resolved pixel center. */
+/* Registered `@property` channels so nested child groups with their own
+   attachment, divider, or font-size inherit the parent divider's resolved
+   pixel center without clobbering it. */
+@property --axm-divider-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 24px;
+}
 @property --axm-divider-inset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --axm-divider-inset-nested {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -71,10 +82,26 @@
 
 /* Arrangement-invariant row-only divider. `--axm-gap-inline` MUST remain
    unconditional across `row` and `column` so the Switcher ruler reports the
-   identical row requirement in both arrangements (fit-invariance). */
+   identical row requirement in both arrangements (fit-invariance).
+   Outermost and nested divider groups publish their half-gap center on
+   separate inherited channels so a nested `data-axm-divider="row-only"`
+   member still positions its own `::before` hairline from its parent's gap. */
 [data-axm-divider="row-only"] {
-  --axm-gap-inline: max(2.25em, calc(3 * var(--axm-space, 8px)));
+  --axm-divider-gap: max(2.25em, calc(3 * var(--axm-space, 8px)));
+  --axm-gap-inline: var(--axm-divider-gap);
+}
+[data-axm-divider="row-only"]:not(
+  [data-axm-divider="row-only"] [data-axm-divider="row-only"]
+) {
   --axm-divider-inset: calc(-0.5 * var(--axm-gap-inline));
+}
+[data-axm-divider="row-only"]
+  [data-axm-divider="row-only"]:not(
+    [data-axm-divider="row-only"]
+      [data-axm-divider="row-only"]
+      [data-axm-divider="row-only"]
+  ) {
+  --axm-divider-inset-nested: calc(-0.5 * var(--axm-gap-inline));
 }
 [data-axm-divider="row-only"][data-axm-arrangement="row"]
   > :not([data-axm-mechanical], [hidden])
@@ -97,6 +124,12 @@
     )
   );
   pointer-events: none;
+}
+[data-axm-divider="row-only"]
+  [data-axm-divider="row-only"][data-axm-arrangement="row"]
+  > :not([data-axm-mechanical], [hidden])
+  ~ :not([data-axm-mechanical], [hidden])::before {
+  inset-inline-start: var(--axm-divider-inset-nested);
 }
 
 [data-axm="Stack"] {

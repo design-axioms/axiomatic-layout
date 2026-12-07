@@ -73,7 +73,7 @@ axiomatic-layout[hidden] {
 }
 /* Separated readable text ceiling (`--axm-readable-measure`, default `65ch`),
    independent of `--axm-start-measure` and outer equal-track allocation. */
-[data-axm-readable-box] {
+[data-axm-readable-box]:not([hidden]) {
   display: block;
   max-inline-size: var(--axm-readable-measure, 65ch);
 }

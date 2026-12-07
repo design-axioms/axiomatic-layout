@@ -77,22 +77,30 @@ test("data-axm-divider='row-only' centers -gap/2 on child Switcher with differen
       c.hasAttribute("data-axm-mechanical"),
     );
     const beforeActions = getComputedStyle(actionsEl, "::before");
+    const beforeSrc = getComputedStyle(
+      document.querySelector("#d2-actions-src")!,
+      "::before",
+    );
     return {
       headingGap: getComputedStyle(headingEl).columnGap,
       actionsGap: getComputedStyle(actionsEl).columnGap,
       beforeContent: beforeActions.content,
       beforeInset: beforeActions.insetInlineStart,
       beforeWidth: beforeActions.width,
+      nestedBeforeContent: beforeSrc.content,
+      nestedBeforeInset: beforeSrc.insetInlineStart,
       mechanicalHaveBefore: mech.some(
         (m) => getComputedStyle(m, "::before").content !== "none",
       ),
     };
   });
   expect(rowDivider.headingGap).toBe("36px");
-  expect(rowDivider.actionsGap).toBe("12px");
+  expect(rowDivider.actionsGap).toBe("27px");
   expect(rowDivider.beforeContent).not.toBe("none");
   expect(rowDivider.beforeInset).toBe("-18px");
   expect(rowDivider.beforeWidth).toBe("1px");
+  expect(rowDivider.nestedBeforeContent).not.toBe("none");
+  expect(rowDivider.nestedBeforeInset).toBe("-13.5px");
   expect(rowDivider.mechanicalHaveBefore).toBe(false);
 
   // Hiding the first member removes any leading divider before the first visible member.
@@ -276,4 +284,18 @@ test("data-axm-enclosure='card' and --axm-readable-measure preserve outer equal 
   expect(Math.abs(wide.prevWidth - narrow.prevWidth)).toBeLessThan(1);
   expect(Math.abs(wide.nextWidth - narrow.nextWidth)).toBeLessThan(1);
   expect(narrow.boxWidth).toBeLessThan(wide.boxWidth - 30);
+
+  // Setting `hidden` on [data-axm-readable-box] hides it cleanly.
+  await boxPrev.evaluate((el: HTMLElement) => {
+    el.hidden = true;
+  });
+  expect(await boxPrev.evaluate((el) => getComputedStyle(el).display)).toBe(
+    "none",
+  );
+  await boxPrev.evaluate((el: HTMLElement) => {
+    el.hidden = false;
+  });
+  expect(await boxPrev.evaluate((el) => getComputedStyle(el).display)).toBe(
+    "block",
+  );
 });
