@@ -29,6 +29,7 @@ export function ensurePopoverCommandFallback(root: Document = document): void {
       typeof panel.togglePopover !== "function"
     )
       return;
+    event.preventDefault();
     if (cmd === "toggle-popover") panel.togglePopover({ source: btn });
     else if (cmd === "show-popover") panel.showPopover({ source: btn });
     else if (cmd === "hide-popover") panel.hidePopover();
@@ -212,21 +213,8 @@ export class ShellStudy implements StudyController {
     this.secondaryState = secondaryState;
     setAttrIfChanged(this.el, "data-axm-shell-regions", regionsMode);
 
-    if (this.primary) {
-      setAttrIfChanged(this.primary, "data-axm-region-state", primaryState);
-      if (primaryState === "docked" && this.primary.matches(":popover-open")) {
-        this.primary.hidePopover();
-      }
-    }
-    if (this.secondary) {
-      setAttrIfChanged(this.secondary, "data-axm-region-state", secondaryState);
-      if (
-        secondaryState === "docked" &&
-        this.secondary.matches(":popover-open")
-      ) {
-        this.secondary.hidePopover();
-      }
-    }
+    this.syncRegionState(this.primary, primaryState, this.primaryTrigger);
+    this.syncRegionState(this.secondary, secondaryState, this.secondaryTrigger);
 
     if (this.primaryTrigger && this.primary) {
       if (primaryState === "docked") {
@@ -297,6 +285,41 @@ export class ShellStudy implements StudyController {
     });
   }
 
+  private syncRegionState(
+    rail: HTMLElement | null,
+    nextState: string,
+    trigger: HTMLButtonElement | null,
+  ): void {
+    if (!rail) return;
+    const prevState = rail.getAttribute("data-axm-region-state");
+    const doc = rail.ownerDocument;
+    const active = doc?.activeElement;
+    const focusedChild =
+      active instanceof HTMLElement && rail.contains(active) ? active : null;
+
+    if (
+      nextState === "disclosed" &&
+      prevState === "docked" &&
+      focusedChild &&
+      !rail.matches(":popover-open")
+    ) {
+      setAttrIfChanged(rail, "data-axm-region-state", nextState);
+      rail.showPopover(trigger ? { source: trigger } : undefined);
+      if (doc.activeElement !== focusedChild) {
+        focusedChild.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    setAttrIfChanged(rail, "data-axm-region-state", nextState);
+    if (nextState === "docked" && rail.matches(":popover-open")) {
+      rail.hidePopover();
+      if (focusedChild && doc.activeElement !== focusedChild) {
+        focusedChild.focus({ preventScroll: true });
+      }
+    }
+  }
+
   private syncTriggerAria(): void {
     if (this.primaryTrigger && this.primary) {
       const open =
@@ -331,29 +354,34 @@ export class PairListStudy implements StudyController {
   readonly observeTarget: Element;
   readonly el: HTMLElement;
   private readonly onUpdate: ((info: PairListTelemetry) => void) | undefined;
+  private cachedMaxKeyNatural = 0;
+  private cachedFontSignature = "";
+  private dirty = true;
+  private readonly mo: MutationObserver;
   _lastObservedInlineSize?: number;
 
   constructor(el: HTMLElement, onUpdate?: (info: PairListTelemetry) => void) {
     this.el = el;
     this.observeTarget = el;
     this.onUpdate = onUpdate;
+    this.mo = new MutationObserver(() => {
+      this.invalidate();
+    });
+    this.mo.observe(this.el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
   }
 
-  update(): void {
-    const slotWidth = this.el.getBoundingClientRect().width;
-    const cs = getComputedStyle(this.el);
-    const gapPx = resolveLengthPx(
-      this.el,
-      cs.getPropertyValue("--axm-pair-gap-inline").trim() || "1.25rem",
-    );
-    const valueMinPx = resolveLengthPx(
-      this.el,
-      cs.getPropertyValue("--axm-value-min-measure").trim() || "26ch",
-    );
-    const ceilingPct =
-      parsePx(cs.getPropertyValue("--axm-key-ceiling").trim(), 42) / 100;
-    const allowKeyWrap = this.el.getAttribute("data-axm-key-wrap") === "allow";
+  invalidate(): void {
+    this.dirty = true;
+  }
 
+  private measureMaxKeyNatural(fontSignature: string): number {
+    if (!this.dirty && this.cachedFontSignature === fontSignature) {
+      return this.cachedMaxKeyNatural;
+    }
     const keys = Array.from(
       this.el.querySelectorAll<HTMLElement>(
         ":scope > [data-axm-pair-row] > dt",
@@ -370,6 +398,29 @@ export class PairListStudy implements StudyController {
       dt.style.width = prevWidth;
       if (w > maxKeyNatural) maxKeyNatural = w;
     }
+    this.cachedMaxKeyNatural = maxKeyNatural;
+    this.cachedFontSignature = fontSignature;
+    this.dirty = false;
+    return maxKeyNatural;
+  }
+
+  update(): void {
+    const slotWidth = this.el.getBoundingClientRect().width;
+    const cs = getComputedStyle(this.el);
+    const fontSignature = `${cs.fontSize}|${cs.fontFamily}`;
+    const gapPx = resolveLengthPx(
+      this.el,
+      cs.getPropertyValue("--axm-pair-gap-inline").trim() || "1.25rem",
+    );
+    const valueMinPx = resolveLengthPx(
+      this.el,
+      cs.getPropertyValue("--axm-value-min-measure").trim() || "26ch",
+    );
+    const ceilingPct =
+      parsePx(cs.getPropertyValue("--axm-key-ceiling").trim(), 42) / 100;
+    const allowKeyWrap = this.el.getAttribute("data-axm-key-wrap") === "allow";
+
+    const maxKeyNatural = this.measureMaxKeyNatural(fontSignature);
 
     const maxAllowedKey = slotWidth * ceilingPct;
     const effectiveKeyWidth = allowKeyWrap
@@ -684,13 +735,10 @@ export class StudyCoordinator {
 
   constructor() {
     this.ro = new ResizeObserver((entries) => {
-      let relevant = false;
+      const changed: StudyController[] = [];
       for (const entry of entries) {
         const inst = this.instances.get(entry.target);
-        if (!inst) {
-          relevant = true;
-          break;
-        }
+        if (!inst) continue;
         const inlineSize =
           entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
         if (
@@ -698,12 +746,14 @@ export class StudyCoordinator {
           Math.abs(inlineSize - inst._lastObservedInlineSize) >= 0.25
         ) {
           inst._lastObservedInlineSize = inlineSize;
-          relevant = true;
+          changed.push(inst);
         }
       }
-      if (relevant) this.schedule();
+      if (changed.length > 0) this.schedule(changed);
     });
   }
+
+  private readonly pending = new Set<StudyController>();
 
   register<T extends StudyController>(instance: T): T {
     this.instances.set(instance.observeTarget, instance);
@@ -712,16 +762,30 @@ export class StudyCoordinator {
     return instance;
   }
 
-  schedule(): void {
+  schedule(targets?: Iterable<StudyController>): void {
+    if (targets) {
+      for (const t of targets) this.pending.add(t);
+    } else {
+      for (const inst of this.instances.values()) this.pending.add(inst);
+    }
     if (this.rafPending) return;
     this.rafPending = true;
     requestAnimationFrame(() => {
       this.rafPending = false;
-      this.flush();
+      this.flushPending();
     });
   }
 
+  flushPending(): void {
+    const batch = Array.from(this.pending);
+    this.pending.clear();
+    for (const instance of batch) {
+      instance.update();
+    }
+  }
+
   flush(): void {
+    this.pending.clear();
     for (const instance of this.instances.values()) {
       instance.update();
     }

@@ -242,6 +242,59 @@ test.describe("Living Architecture Showcase", () => {
       "true (0 clones)",
     );
 
+    // Focus continuity across docked <-> disclosed transitions:
+    // Focusing a link inside the docked primary nav and shrinking to disclosed
+    // (without blurring the link by clicking another button) keeps the popover
+    // open and focus on the exact same DOM node; expanding back to docked
+    // closes the popover while retaining focus on that node.
+    await page.click("#specimen-4 [data-width-preset='1120']");
+    await page.waitForTimeout(150);
+    await page.evaluate(() => {
+      const link = document.querySelector<HTMLAnchorElement>(
+        "#s4-shell-nav a[aria-current='page']",
+      )!;
+      (window as unknown as { __s4FocusedLink?: Element }).__s4FocusedLink =
+        link;
+      link.focus();
+      const slider = document.querySelector<HTMLInputElement>(
+        "#specimen-4 [data-width-slider]",
+      )!;
+      slider.value = "360";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.waitForTimeout(150);
+    expect(
+      await page.evaluate(() => {
+        const nav = document.getElementById("s4-shell-nav")!;
+        const ref = (window as unknown as { __s4FocusedLink?: Element })
+          .__s4FocusedLink;
+        return {
+          popoverOpen: nav.matches(":popover-open"),
+          sameActive: document.activeElement === ref,
+        };
+      }),
+    ).toEqual({ popoverOpen: true, sameActive: true });
+
+    await page.evaluate(() => {
+      const slider = document.querySelector<HTMLInputElement>(
+        "#specimen-4 [data-width-slider]",
+      )!;
+      slider.value = "1120";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.waitForTimeout(150);
+    expect(
+      await page.evaluate(() => {
+        const nav = document.getElementById("s4-shell-nav")!;
+        const ref = (window as unknown as { __s4FocusedLink?: Element })
+          .__s4FocusedLink;
+        return {
+          popoverOpen: nav.matches(":popover-open"),
+          sameActive: document.activeElement === ref,
+        };
+      }),
+    ).toEqual({ popoverOpen: false, sameActive: true });
+
     await page.click("#specimen-4 [data-s4-header='more']");
     await page.waitForTimeout(120);
     expect(
@@ -275,7 +328,7 @@ test.describe("Living Architecture Showcase", () => {
     // 6. Working Study 6: Proportional InlineSwitcher
     // -------------------------------------------------------------------------
     const sigTextBefore = await page.locator("#s6-sig").textContent();
-    await page.click("#specimen-6 [data-width-preset='1020']");
+    await page.click("#specimen-6 [data-width-preset='1140']");
     await page.waitForTimeout(120);
     expect(
       await page.evaluate(() =>

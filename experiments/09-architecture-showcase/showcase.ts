@@ -76,7 +76,6 @@ function bindResizableFrame(
         String(Number(btn.dataset.widthPreset) === clamped),
       );
     }
-    studyCoordinator.schedule();
     if (onResize) requestAnimationFrame(onResize);
   };
 
@@ -278,7 +277,9 @@ s3More.whenDecided(refreshS3Telemetry);
    Working Study 4: Unified 1/2/3-Region Page Shell (target alpha.7)
    ============================================================================ */
 
-bindResizableFrame("specimen-4", 1120);
+bindResizableFrame("specimen-4", 1120, () =>
+  studyCoordinator.schedule([shellStudy]),
+);
 
 const shellEl = document.getElementById("s4-shell")!;
 const s4NavTrigger = document.getElementById(
@@ -378,7 +379,9 @@ bindButtonGroup("[data-s4-header]", (btn) => {
    Working Study 5: Aligned Multi-Row Pairs (PairList, target alpha.7)
    ============================================================================ */
 
-bindResizableFrame("specimen-5", 720);
+bindResizableFrame("specimen-5", 720, () =>
+  studyCoordinator.schedule([pairStudy]),
+);
 
 const pairListEl = document.getElementById("s5-api-index")!;
 interface PairRowSpec {
@@ -485,7 +488,7 @@ function renderPairs(presetKey: "short" | "long"): void {
 
 renderPairs("short");
 
-studyCoordinator.register(
+const pairStudy = studyCoordinator.register(
   new PairListStudy(pairListEl, (info) => {
     document.getElementById("s5-mode-telemetry")!.textContent =
       info.arrangement === "aligned" ? "aligned (subgrid)" : "stacked (1-col)";
@@ -502,14 +505,15 @@ studyCoordinator.register(
 
 bindButtonGroup("[data-s5-preset]", (btn) => {
   renderPairs(btn.dataset.s5Preset === "long" ? "long" : "short");
-  studyCoordinator.flush();
+  pairStudy.invalidate();
+  pairStudy.update();
 });
 
 bindButtonGroup("[data-s5-vmin]", (btn) => {
   const vmin = btn.dataset.s5Vmin || "26ch";
   pairListEl.style.setProperty("--axm-value-min-measure", vmin);
   document.getElementById("s5-vmin-telemetry")!.textContent = vmin;
-  studyCoordinator.flush();
+  pairStudy.update();
 });
 
 bindButtonGroup("[data-s5-wrap]", (btn) => {
@@ -518,14 +522,16 @@ bindButtonGroup("[data-s5-wrap]", (btn) => {
   } else {
     pairListEl.removeAttribute("data-axm-key-wrap");
   }
-  studyCoordinator.flush();
+  pairStudy.update();
 });
 
 /* ============================================================================
    Working Study 6: Proportional InlineSwitcher (target alpha.8)
    ============================================================================ */
 
-bindResizableFrame("specimen-6", 760);
+bindResizableFrame("specimen-6", 760, () =>
+  studyCoordinator.schedule(inlineStudies),
+);
 
 const inlineConfigs = [
   {
@@ -571,5 +577,5 @@ bindButtonGroup("[data-s6-size]", (btn) => {
     inst.el.style.fontSize = size;
     inst.invalidate();
   }
-  studyCoordinator.flush();
+  studyCoordinator.schedule(inlineStudies);
 });
