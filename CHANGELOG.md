@@ -2,6 +2,17 @@
 
 ## Release (2026-12-07)
 
+* @design-axioms/layout 0.1.0-alpha.5 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#24](https://github.com/design-axioms/axiomatic-layout/pull/24) Graduate @design-axioms/layout/more with optional measurement boxes and container-depth awareness ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
+## Release (2026-12-07)
+
 * @design-axioms/layout 0.1.0-alpha.4 (minor)
 
 #### :rocket: Enhancement
