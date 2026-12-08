@@ -23,6 +23,7 @@ export const keyWrapAttribute = "data-axm-key-wrap";
 
 const mechanicalAttribute = "data-axm-mechanical";
 const keyTrackProperty = "--axm-pair-key-track";
+const startMeasureProperty = "--axm-pair-start-measure";
 const keyCeilingProperty = "--axm-key-ceiling";
 const defaultKeyCeiling = 0.4;
 const ceilingProbeScale = 1000;
@@ -236,7 +237,7 @@ export function createPairList({
   function currentRequirement(): number | undefined {
     if (gapPx === undefined || valueMinPx === undefined) return undefined;
     const maxKey = measureMaxKeyNatural(currentFontSignature());
-    return Math.max(maxKey, valueMinPx);
+    return Math.ceil(Math.max(maxKey, valueMinPx));
   }
 
   function conclude(): void {
@@ -284,18 +285,25 @@ export function createPairList({
     const nextTrack = fitsAligned
       ? `${Math.ceil(effectiveKeyWidth)}px`
       : undefined;
+    const nextStartMeasure = `${Math.ceil(Math.max(maxKeyNatural, valueMinPx))}px`;
 
     coordinator.publish(() => {
       if (element.getAttribute(pairsLayoutAttribute) !== nextLayout) {
         element.setAttribute(pairsLayoutAttribute, nextLayout);
       }
+      const style = (element as Partial<HTMLElement>).style;
       const currentTrack =
-        (element as Partial<HTMLElement>).style?.getPropertyValue(
-          keyTrackProperty,
-        ) || undefined;
-      if (currentTrack !== nextTrack) {
+        style?.getPropertyValue(keyTrackProperty) || undefined;
+      const currentStart =
+        style?.getPropertyValue(startMeasureProperty) || undefined;
+      if (currentTrack !== nextTrack || currentStart !== nextStartMeasure) {
         flushPendingMutations();
-        setStyleProperty(element, keyTrackProperty, nextTrack);
+        if (currentTrack !== nextTrack) {
+          setStyleProperty(element, keyTrackProperty, nextTrack);
+        }
+        if (currentStart !== nextStartMeasure) {
+          setStyleProperty(element, startMeasureProperty, nextStartMeasure);
+        }
         discardOwnStyleMutations(element);
       }
     });
@@ -460,6 +468,7 @@ export function createPairList({
       rulerHolder.remove();
       element.removeAttribute(pairsLayoutAttribute);
       setStyleProperty(element, keyTrackProperty, undefined);
+      setStyleProperty(element, startMeasureProperty, undefined);
     },
   };
 }

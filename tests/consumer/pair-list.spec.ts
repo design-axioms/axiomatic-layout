@@ -335,6 +335,27 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   expect(growMetrics.flexGrow).toBe("1");
   expect(growMetrics.listWidth).toBeGreaterThan(growMetrics.availableRow);
 
+  // Direct PairList inside non-grow Switcher keeps flex basis equal to reported requirement with zero overflow.
+  const basisSwitcher = page.locator("#pl-row-basis-switcher");
+  const basisList = page.locator("#pl-row-basis-list");
+  await expect(basisSwitcher).toHaveAttribute("data-axm-arrangement", "row");
+  await expect(basisList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+  const basisMetrics = await page.evaluate(() => {
+    const host = document.querySelector("#pl-row-basis-host")!;
+    const list = document.querySelector("#pl-row-basis-list")!;
+    return {
+      overflow: host.scrollWidth > host.clientWidth,
+      listWidth: Math.round(list.getBoundingClientRect().width),
+      startMeasure: parseFloat(
+        getComputedStyle(list).getPropertyValue("--axm-pair-start-measure"),
+      ),
+    };
+  });
+  expect(basisMetrics.overflow).toBe(false);
+  expect(
+    Math.abs(basisMetrics.listWidth - basisMetrics.startMeasure),
+  ).toBeLessThanOrEqual(1);
+
   // 4. Live swap PairList -> Stack via refresh() + boundary removal disposes cleanly.
   const swapCheck = await page.evaluate(() => {
     const boundary = document.querySelector(

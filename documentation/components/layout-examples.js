@@ -1,4 +1,4 @@
-var at="axiomatic-revision:35362c8c24fdcc68";var me=`:host {
+var at="axiomatic-revision:b3164d67357e4c45";var me=`:host {
   display: block;
   color: var(--color-text, #26332c);
   font: inherit;
