@@ -3,8 +3,8 @@ import { defineConfig } from "@playwright/test";
 // Browser tests for the sizing study. Each test gets its own context, so one
 // page's focus never depends on another page being in front of it.
 export default defineConfig({
-  testDir: "tests/browser/sizing",
-  testMatch: "*.spec.ts",
+  testDir: "tests/browser",
+  testMatch: "**/*.spec.ts",
   globalSetup: "./tests/browser/sizing/build-study.ts",
   outputDir: ".local/playwright",
   forbidOnly: Boolean(process.env.CI),
