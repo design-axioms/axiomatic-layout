@@ -57,6 +57,11 @@ interface TriggerRecord {
   readonly origPopoverTarget: string | null;
   readonly origPopoverTargetAction: string | null;
   readonly origAriaExpanded: string | null;
+  appliedCommand: string | null | undefined;
+  appliedCommandFor: string | null | undefined;
+  appliedPopoverTarget: string | null | undefined;
+  appliedPopoverTargetAction: string | null | undefined;
+  appliedAriaExpanded: string | null | undefined;
   origHidden: boolean;
   shellHid: boolean;
 }
@@ -96,6 +101,18 @@ function removeAttrIfPresent(el: Element, name: string): boolean {
 function restoreAttr(el: Element, name: string, original: string | null): void {
   if (original === null) removeAttrIfPresent(el, name);
   else setAttrIfChanged(el, name, original);
+}
+
+function restoreIfOwned(
+  el: Element,
+  name: string,
+  applied: string | null | undefined,
+  original: string | null,
+): void {
+  if (applied === undefined) return;
+  if (el.getAttribute(name) === applied) {
+    restoreAttr(el, name, original);
+  }
 }
 
 function isElementHidden(el: Element): boolean {
@@ -384,6 +401,8 @@ export function registerShell(
   let primaryState: RegionState = "disclosed";
   let secondaryState: RegionState = "disclosed";
   let hasPublishedOnce = false;
+  let prevUserCollapsed = false;
+  let decisionEpoch = 0;
 
   let slotWidth: number | undefined;
   let proseMin: number | undefined;
@@ -567,13 +586,17 @@ export function registerShell(
           hasPrimary &&
           primary !== undefined &&
           (primaryState === "docked" || primary.matches(":popover-open"));
-        setAttrIfChanged(record.element, "aria-expanded", String(open));
+        const nextVal = String(open);
+        setAttrIfChanged(record.element, "aria-expanded", nextVal);
+        record.appliedAriaExpanded = nextVal;
       } else {
         const open =
           hasSecondary &&
           secondary !== undefined &&
           (secondaryState === "docked" || secondary.matches(":popover-open"));
-        setAttrIfChanged(record.element, "aria-expanded", String(open));
+        const nextVal = String(open);
+        setAttrIfChanged(record.element, "aria-expanded", nextVal);
+        record.appliedAriaExpanded = nextVal;
       }
     }
   }
@@ -621,11 +644,41 @@ export function registerShell(
 
   function restoreTriggerRecord(record: TriggerRecord): void {
     const { element } = record;
-    restoreAttr(element, "command", record.origCommand);
-    restoreAttr(element, "commandfor", record.origCommandFor);
-    restoreAttr(element, "popovertarget", record.origPopoverTarget);
-    restoreAttr(element, "popovertargetaction", record.origPopoverTargetAction);
-    restoreAttr(element, "aria-expanded", record.origAriaExpanded);
+    restoreIfOwned(
+      element,
+      "command",
+      record.appliedCommand,
+      record.origCommand,
+    );
+    restoreIfOwned(
+      element,
+      "commandfor",
+      record.appliedCommandFor,
+      record.origCommandFor,
+    );
+    restoreIfOwned(
+      element,
+      "popovertarget",
+      record.appliedPopoverTarget,
+      record.origPopoverTarget,
+    );
+    restoreIfOwned(
+      element,
+      "popovertargetaction",
+      record.appliedPopoverTargetAction,
+      record.origPopoverTargetAction,
+    );
+    restoreIfOwned(
+      element,
+      "aria-expanded",
+      record.appliedAriaExpanded,
+      record.origAriaExpanded,
+    );
+    record.appliedCommand = undefined;
+    record.appliedCommandFor = undefined;
+    record.appliedPopoverTarget = undefined;
+    record.appliedPopoverTargetAction = undefined;
+    record.appliedAriaExpanded = undefined;
     if (record.shellHid) {
       setElementHidden(element, record.origHidden);
       record.shellHid = false;
@@ -702,6 +755,11 @@ export function registerShell(
         origPopoverTarget: el.getAttribute("popovertarget"),
         origPopoverTargetAction: el.getAttribute("popovertargetaction"),
         origAriaExpanded: el.getAttribute("aria-expanded"),
+        appliedCommand: undefined,
+        appliedCommandFor: undefined,
+        appliedPopoverTarget: undefined,
+        appliedPopoverTargetAction: undefined,
+        appliedAriaExpanded: undefined,
         origHidden: isElementHidden(el),
         shellHid: false,
       });
@@ -786,6 +844,10 @@ export function registerShell(
       removeAttrIfPresent(element, "commandfor");
       removeAttrIfPresent(element, "popovertarget");
       removeAttrIfPresent(element, "popovertargetaction");
+      record.appliedCommand = null;
+      record.appliedCommandFor = null;
+      record.appliedPopoverTarget = null;
+      record.appliedPopoverTargetAction = null;
       return;
     }
     const hadCommandFor =
@@ -794,31 +856,37 @@ export function registerShell(
     const useBoth = !hadCommandFor && !hadPopoverTarget;
 
     if (hadCommandFor || useBoth) {
-      setAttrIfChanged(
-        element,
-        "command",
-        record.origCommand ?? "toggle-popover",
-      );
+      const nextCmd = record.origCommand ?? "toggle-popover";
+      setAttrIfChanged(element, "command", nextCmd);
       setAttrIfChanged(element, "commandfor", targetId);
+      record.appliedCommand = nextCmd;
+      record.appliedCommandFor = targetId;
     } else {
       removeAttrIfPresent(element, "command");
       removeAttrIfPresent(element, "commandfor");
+      record.appliedCommand = null;
+      record.appliedCommandFor = null;
     }
 
     if (hadPopoverTarget || useBoth) {
       setAttrIfChanged(element, "popovertarget", targetId);
+      record.appliedPopoverTarget = targetId;
       if (record.origPopoverTargetAction !== null) {
         setAttrIfChanged(
           element,
           "popovertargetaction",
           record.origPopoverTargetAction,
         );
+        record.appliedPopoverTargetAction = record.origPopoverTargetAction;
       } else {
         removeAttrIfPresent(element, "popovertargetaction");
+        record.appliedPopoverTargetAction = null;
       }
     } else {
       removeAttrIfPresent(element, "popovertarget");
       removeAttrIfPresent(element, "popovertargetaction");
+      record.appliedPopoverTarget = null;
+      record.appliedPopoverTargetAction = null;
     }
   }
 
@@ -844,14 +912,17 @@ export function registerShell(
     prevState: RegionState,
     hasRegion: boolean,
     userCollapsed: boolean,
+    collapseInitiated: boolean,
     active: Element | null,
     rootNode: Node,
     trigger: HTMLElement | undefined,
+    interrupted: () => boolean,
   ): void {
-    if (!rail) return;
+    if (!rail || interrupted()) return;
     if (!hasRegion) {
       if (rail.matches(":popover-open")) {
         rail.hidePopover();
+        if (interrupted()) return;
       }
       setAttrIfChanged(rail, regionStateAttribute, "disclosed");
       if (active && rail.contains(active) && regions) {
@@ -882,6 +953,7 @@ export function registerShell(
         } else if (regions) {
           focusFirstVisibleIn(regions.main, rootNode, doc);
         }
+        if (interrupted()) return;
         setAttrIfChanged(rail, regionStateAttribute, nextState);
         return;
       }
@@ -892,6 +964,7 @@ export function registerShell(
       withShow.showPopover?.(
         trigger && !isElementHidden(trigger) ? { source: trigger } : undefined,
       );
+      if (interrupted()) return;
       if (getActiveElement(rootNode, doc) !== focusedChild) {
         focusedChild.focus({ preventScroll: true });
       }
@@ -900,7 +973,7 @@ export function registerShell(
 
     if (
       nextState === "disclosed" &&
-      userCollapsed &&
+      collapseInitiated &&
       focusedChild &&
       rail.matches(":popover-open")
     ) {
@@ -913,6 +986,7 @@ export function registerShell(
       } else if (regions) {
         focusFirstVisibleIn(regions.main, rootNode, doc);
       }
+      if (interrupted()) return;
       setAttrIfChanged(rail, regionStateAttribute, nextState);
       rail.hidePopover();
       return;
@@ -921,6 +995,7 @@ export function registerShell(
     setAttrIfChanged(rail, regionStateAttribute, nextState);
     if (nextState === "docked" && rail.matches(":popover-open")) {
       rail.hidePopover();
+      if (interrupted()) return;
       if (focusedChild && getActiveElement(rootNode, doc) !== focusedChild) {
         if (
           isLocallyVisible(focusedChild) &&
@@ -928,6 +1003,7 @@ export function registerShell(
           !focusedChild.hasAttribute("disabled")
         ) {
           focusedChild.focus({ preventScroll: true });
+          if (interrupted()) return;
         }
         if (getActiveElement(rootNode, doc) !== focusedChild) {
           focusFirstVisibleIn(rail, rootNode, doc);
@@ -991,8 +1067,12 @@ export function registerShell(
 
     const prevPrimaryState = primaryState;
     const prevSecondaryState = secondaryState;
+    const collapseInitiated = userCollapsed && !prevUserCollapsed;
+    const epoch = ++decisionEpoch;
+    const interrupted = () => disposed || epoch !== decisionEpoch;
 
     coordinator.publish(() => {
+      if (interrupted()) return;
       const rootNode = rootNodeOf();
       const active = getActiveElement(rootNode, doc);
       const primaryTrigger = firstVisibleTrigger("primary");
@@ -1001,6 +1081,7 @@ export function registerShell(
       setAttrIfChanged(root, regionsAttribute, nextRegions);
       primaryState = nextPrimaryState;
       secondaryState = nextSecondaryState;
+      prevUserCollapsed = userCollapsed;
 
       syncRegionState(
         primary,
@@ -1008,29 +1089,37 @@ export function registerShell(
         prevPrimaryState,
         hasPrimary,
         userCollapsed,
+        collapseInitiated,
         active,
         rootNode,
         primaryTrigger,
+        interrupted,
       );
+      if (interrupted()) return;
       syncRegionState(
         secondary,
         nextSecondaryState,
         prevSecondaryState,
         hasSecondary,
         false,
+        false,
         active,
         rootNode,
         secondaryTrigger,
+        interrupted,
       );
+      if (interrupted()) return;
       hasPublishedOnce = true;
 
-      for (const record of triggers.values()) {
+      for (const record of Array.from(triggers.values())) {
+        if (interrupted()) return;
         if (record.region === "primary") {
           if (!hasPrimary) {
             applyInvokerAttributes(record, false);
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
                 focusFirstVisibleIn(main, rootNode, doc);
+                if (interrupted()) return;
               }
               setElementHidden(record.element, true);
               record.shellHid = true;
@@ -1061,6 +1150,7 @@ export function registerShell(
                     focusFirstVisibleIn(main, rootNode, doc);
                   }
                 }
+                if (interrupted()) return;
               }
               setElementHidden(record.element, true);
               record.shellHid = true;
@@ -1075,6 +1165,7 @@ export function registerShell(
         }
       }
 
+      if (interrupted()) return;
       syncTriggerAria();
     });
   }
@@ -1153,6 +1244,7 @@ export function registerShell(
     dispose() {
       if (disposed) return;
       disposed = true;
+      decisionEpoch++;
       shellAbort.abort();
       rootNodeAbort?.abort();
       rootNodeAbort = undefined;

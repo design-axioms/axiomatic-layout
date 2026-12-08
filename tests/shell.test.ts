@@ -712,3 +712,47 @@ test("AxiomaticLayout custom element registers Shell, supports live swap to Stac
       prevCustomElements;
   }
 });
+
+test("keeps reopened collapsed popover open across width changes, stops publication on dispose in focusin, and preserves retargeted triggers on refresh", () => {
+  // 1. Collapsed primary rail reopened via trigger stays open across width changes (900 -> 901)
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 900 });
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.primary.matches(":popover-open"), true);
+  h.navLink.focus();
+  assert.equal(h.doc.activeElement, h.navLink);
+
+  h.deliver({ slot: 901 });
+  assert.equal(h.primary.matches(":popover-open"), true);
+  assert.equal(h.doc.activeElement, h.navLink);
+
+  // 2. Retargeting a trigger to an application panel preserves the new target on refresh()
+  h.primaryTrigger.setAttribute("commandfor", "application-panel");
+  h.primaryTrigger.setAttribute("aria-controls", "application-panel");
+  reg.refresh();
+  assert.equal(
+    h.primaryTrigger.getAttribute("commandfor"),
+    "application-panel",
+  );
+  assert.equal(
+    h.primaryTrigger.getAttribute("aria-controls"),
+    "application-panel",
+  );
+
+  // 3. Disposing Shell inside a focusin handler during dock transition leaves restored trigger visible
+  h.shell.removeAttribute("data-axm-shell-collapsed");
+  reg.refresh();
+  h.deliver({ slot: 700 });
+  assert.equal(h.secondaryTrigger.hidden, false);
+  h.secondaryTrigger.focus();
+  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+  h.outlineLink.addEventListener("focusin", () => {
+    reg.dispose();
+  });
+  h.deliver({ slot: 900 });
+  assert.equal(h.secondaryTrigger.hidden, false);
+  assert.equal(h.secondaryTrigger.hasAttribute("hidden"), false);
+});
