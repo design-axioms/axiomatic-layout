@@ -1,9 +1,9 @@
 # Axiomatic Layout
 
-`@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, and overflow rows without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision (and `More` row admission). The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
+`@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, aligned key-value pair lists (`PairList`), adaptive 1/2/3-region page shells (`Shell`), and overflow rows (`More`) without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles fit decisions across `Switcher`, `PairList`, `Shell`, and `More`. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Page shells, aligned multi-row pairs, proportional inline switchers, and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Proportional inline switchers and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -60,6 +60,12 @@ Your host container supplies the actual available inline space—no authored col
 | `data-axm="Stack"` | a group | Its members stay in a column. |
 | `data-axm="Shelf"` | a group | Its members stay in a row, which scrolls when it is too narrow. |
 | `data-axm="Switcher"` | a group | Its members share one row when they all fit, and otherwise one column. |
+| `data-axm="PairList"` | a group | Content-driven CSS Grid `subgrid` key-value pairs (`aligned`) that switch atomically to a 1-column stack (`stacked`) when keys or `--axm-value-min-measure` no longer fit. |
+| `data-axm-pair-row` | direct row inside `PairList` | A row container holding a key (`dt` or first child) and optional value (`dd` or second child). |
+| `data-axm-key-wrap="allow"` | a `PairList` | Opts into wrapping keys capped at `--axm-key-ceiling` (default `0.4`) instead of triggering the default all-or-nothing atomic stack when a key exceeds the ceiling. |
+| `data-axm="Shell"` | a group | Unified 1/2/3-region page shell that transitions the exact same `<aside popover="auto">` rails between sticky docked grid tracks and top-layer popovers based on `--axm-prose-min`, `--axm-nav-rail`, `--axm-outline-rail`, and `--axm-shell-gap`. |
+| `data-axm-shell-region="primary" \| "main" \| "secondary"` | direct region inside `Shell` | Marks the primary navigation rail (`<aside popover="auto">`), main content region (`main`, required), and optional secondary outline rail (`<aside popover="auto">`). |
+| `data-axm-shell-collapsed` | a `Shell` | Collapses a docked `primary` rail to disclosed mode (`2-outline` or `1`) without popping it into the top layer; also toggled automatically by clicking a docked primary trigger. |
 | `data-axm-allocation="equal" \| "grow"` | a `Switcher` | `equal` gives all members matching Grid tracks (`n × max(member) + gaps`); `grow` shares extra row space across nested groups and `container` atoms from their starts while direct fixed/wrap atoms stay at their natural widths. When omitted, row members keep their starting sizes. |
 | `data-axm-attachment="tight" \| "related" \| "distinct" \| "section"` | a group | Semantic spacing override (`0.5× / 1× / 2× / 4×` of `--axm-space`; `related` inline `max(1em, 1×)`, `distinct` inline `max(1.5em, 2×)`), overriding zero-specificity `data-axm-level` immediately without JS. |
 | `data-axm-divider="row-only"` | a `Switcher` | Sets an arrangement-invariant row gap (`max(2.25em, 3 × --axm-space)`) and draws a centered `1px` `::before` hairline between authored members in row mode using `--axm-divider-color` / `--axm-border-decorative`. |
@@ -70,15 +76,33 @@ Your host container supplies the actual available inline space—no authored col
 | `data-axm-readable-box` | inner text/content block | Bounds reading width to `--axm-readable-measure` (`65ch` default) independently of `--axm-start-measure` and outer equal-track allocation. |
 | `hidden` | a group or an atom | The member takes no room and no gap. The others keep adapting. |
 
-Every direct child of a group is another marked group or an atom, so wrap text inside an atom rather than placing bare text directly inside a group. Groups nest. An empty group and a group with one member are still groups.
+Every direct child of a `Stack`, `Shelf`, or `Switcher` is another marked group or an atom (wrap text inside an atom rather than placing bare text directly inside a group). A `PairList` accepts `[data-axm-pair-row]` children, and a `Shell` accepts `[data-axm-shell-region]` children. Groups nest. An empty group and a group with one member are still groups.
 
-Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm-arrangement`, `data-axm-mechanical`, `data-axm-ruler`) belongs to the package.
+Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm-arrangement`, `data-axm-pairs-layout`, `data-axm-shell-regions`, `data-axm-shell-state`, `data-axm-shell-close`, `data-axm-mechanical`, `data-axm-ruler`) belongs to the package.
+
+## `PairList` and `Shell`
+
+### `PairList` (`data-axm="PairList"`)
+
+`PairList` aligns multi-row key-value lists (such as API indexes or metadata tables) using CSS Grid `subgrid` without fixed `@container (min-width: 46rem)` breakpoints:
+
+- **CSS-first SSR defaults:** Renders safely as a 1-column stack before JavaScript runs. When registered, the coordinator publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track` from fit-invariant probes.
+- **D4 Long-Key Policy:** Switches atomically to `stacked` whenever `maxKeyNatural > keyCeiling * slotWidth` or `maxKeyNatural + gap + valueMin > slotWidth` (`--axm-value-min-measure` defaults to `26ch`; `--axm-key-ceiling` defaults to `0.4`). Add `data-axm-key-wrap="allow"` to cap `--axm-pair-key-track` at `keyCeiling * slotWidth` and allow wrapped keys.
+- **Spacing:** Uses `--axm-gap-inline` and `--axm-gap-block`, integrating with `data-axm-attachment` and `--axm-space`.
+
+### `Shell` (`data-axm="Shell"`)
+
+`Shell` coordinates 1-, 2-, and 3-region documentation/app shells without cloning or reparenting DOM nodes:
+
+- **Unified rail regions:** Mark `<aside id="..." popover="auto" data-axm-shell-region="primary">` and `data-axm-shell-region="secondary"` around `<main data-axm-shell-region="main">`. CSS custom properties `--axm-prose-min` (`24rem`), `--axm-prose-max` (`48rem`), `--axm-nav-rail` (`14.5rem`), `--axm-outline-rail` (`11.5rem`), `--axm-shell-gap` (`calc(3 * var(--axm-space, 8px))`), and `--axm-shell-sticky-top` (`1rem`) configure track sizing and docking thresholds.
+- **Native invokers (`commandfor` primary / `popovertarget` supported):** External triggers targeting a rail ID via `commandfor` (primary, with progressive fallback where `commandForElement` is absent), `popovertarget` (also supported for zero-JS popovers), or `aria-controls` automatically track `aria-expanded`, toggle collapse when docked (`primary`), hide when docked (`secondary`), and preserve focus continuity across `docked` ↔ `disclosed` transitions. Close buttons inside a rail (`command="hide-popover" commandfor="..."` or `popovertargetaction="hide"`) receive `data-axm-shell-close` and hide automatically when docked.
+- **Header agnosticism:** `Shell` manages only the `primary` / `main` / `secondary` content layout and rail triggers; top-bar navigation stays independent and can compose with a real `Switcher` (`<axiomatic-layout>`) or `More` (`@design-axioms/layout/more`).
 
 ## The stylesheet, first-paint defaults, and spacing
 
 `@design-axioms/layout/style.css` is one self-contained stylesheet (no `@import` rules). Load it in the document or shadow root that holds the composition. If your bundler emits a separate CSS file from the import, include it with `<link rel="stylesheet">`. It owns each group's flow, gap, overflow, and arrangement, and it keeps each atom on one line at its natural width.
 
-Authored `[data-axm]` groups carry CSS-first geometry immediately (`display: flex; align-items: stretch; min-inline-size: 0; gap: var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px))) var(--axm-gap-inline, var(--axm-gap, var(--axm-space, 8px)))`): before registration—or without JavaScript—a `Stack` renders as a column, a `Shelf` renders as a scrolling row, and a `Switcher` renders safely as a column without any application `:not([data-axm-arrangement])` or `:where(...)` fallback CSS. Your application only needs to keep JavaScript-only controls `disabled` until wired. Registration adds zero-specificity `data-axm-level` to refine `--axm-gap` across nesting levels, while explicit `data-axm-attachment` tiers override it cleanly in CSS.
+Authored `[data-axm]` groups carry CSS-first geometry immediately: before registration—or without JavaScript—a `Stack` renders as a column, a `Shelf` renders as a scrolling row, a `Switcher` renders safely as a column, a `PairList` renders as a 1-column stack, and a `Shell` renders as a 1-column `main` grid with `[popover="auto"]` rails in the top layer without any application `:not([data-axm-arrangement])` or `:where(...)` fallback CSS. Your application only needs to keep JavaScript-only controls `disabled` until wired. Registration adds zero-specificity `data-axm-level` to refine `--axm-gap` across nesting levels, while explicit `data-axm-attachment` tiers override it cleanly in CSS.
 
 Spacing follows nesting provisionally by default: a group's gap is one step larger than the largest gap inside it, in three steps of `8px`, `16px`, and `32px`. Set `--axm-space` to change the `8px` unit. Members of a row are at least `1em` apart unless an explicit attachment tier (such as `tight`) overrides `--axm-gap-inline`.
 
@@ -90,7 +114,7 @@ Spacing follows nesting provisionally by default: a group's gap is one step larg
 
 Direct-child contract for `<axiomatic-layout>`:
 
-- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher"`).
+- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher" | "PairList" | "Shell"`).
 - **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axm` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axm="Stack"` or separate `<axiomatic-layout>` boundaries.
 - **Updates:** call `layout.refresh()` after populating an empty `<axiomatic-layout>`, swapping its root child, or editing group membership inside the existing root group.
 

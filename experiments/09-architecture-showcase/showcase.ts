@@ -4,16 +4,9 @@ import {
   installMore,
   type More,
 } from "../../packages/layout/more.ts";
-import {
-  InlineSwitcherStudy,
-  PairListStudy,
-  ShellStudy,
-  StudyCoordinator,
-  ensurePopoverCommandFallback,
-} from "./working-studies.ts";
+import { InlineSwitcherStudy, StudyCoordinator } from "./working-studies.ts";
 
 defineAxiomaticLayout();
-ensurePopoverCommandFallback(document);
 
 const studyCoordinator = new StudyCoordinator();
 
@@ -274,63 +267,103 @@ new MutationObserver(() => s3More.whenDecided(refreshS3Telemetry)).observe(
 s3More.whenDecided(refreshS3Telemetry);
 
 /* ============================================================================
-   Working Study 4: Unified 1/2/3-Region Page Shell (target alpha.7)
+   Shipped 4: Unified 1/2/3-Region Page Shell (real <axiomatic-layout>)
    ============================================================================ */
 
-bindResizableFrame("specimen-4", 1120, () =>
-  studyCoordinator.schedule([shellStudy]),
-);
-
 const shellEl = document.getElementById("s4-shell")!;
-const s4NavTrigger = document.getElementById(
-  "s4-nav-trigger",
-) as HTMLButtonElement;
-const s4OutlineTrigger = document.getElementById(
-  "s4-outline-trigger",
-) as HTMLButtonElement;
-const initialNavNode = document.getElementById("s4-shell-nav");
-const initialOutlineNode = document.getElementById("s4-shell-outline");
+const initialNavNode = document.getElementById("s4-shell-nav") as HTMLElement;
+const initialOutlineNode = document.getElementById(
+  "s4-shell-outline",
+) as HTMLElement;
+const collapseToggleBtn = document.getElementById("s4-collapse-toggle");
 
-const shellStudy = studyCoordinator.register(
-  new ShellStudy(shellEl, {
-    primaryTrigger: s4NavTrigger,
-    secondaryTrigger: s4OutlineTrigger,
-    onUpdate(info) {
-      document.getElementById("s4-regions-telemetry")!.textContent =
-        info.regionsMode === "3"
-          ? "3 regions (nav + prose + outline)"
-          : info.regionsMode === "2"
-            ? "2 regions (nav + prose)"
-            : info.regionsMode === "2-outline"
-              ? "2 regions (prose + outline)"
-              : "1 region (prose; rails disclosed)";
-      document.getElementById("s4-primary-telemetry")!.textContent =
-        info.primaryState;
-      document.getElementById("s4-secondary-telemetry")!.textContent =
-        info.secondaryState;
-      document.getElementById("s4-thresholds-telemetry")!.textContent =
-        `2-col ≥ ${Math.round(info.twoThreshold)}px · 3-col ≥ ${Math.round(
-          info.threeThreshold,
-        )}px`;
-      const sameIdentity =
-        document.getElementById("s4-shell-nav") === initialNavNode &&
-        document.getElementById("s4-shell-outline") === initialOutlineNode;
-      document.getElementById("s4-identity-telemetry")!.textContent =
-        sameIdentity ? "true (0 clones)" : "changed";
-    },
-  }),
-);
+function refreshS4Telemetry(): void {
+  const regionsMode = shellEl.getAttribute("data-axm-shell-regions") || "1";
+  const primaryState =
+    initialNavNode.getAttribute("data-axm-shell-state") || "disclosed";
+  const secondaryState = initialOutlineNode.hidden
+    ? "absent"
+    : initialOutlineNode.getAttribute("data-axm-shell-state") || "disclosed";
+  const proseMin =
+    shellEl
+      .querySelector<HTMLElement>("[data-axm-shell-probe='prose-min']")
+      ?.getBoundingClientRect().width ?? 0;
+  const navWidth =
+    shellEl
+      .querySelector<HTMLElement>("[data-axm-shell-probe='nav-rail']")
+      ?.getBoundingClientRect().width ?? 0;
+  const outlineWidth =
+    shellEl
+      .querySelector<HTMLElement>("[data-axm-shell-probe='outline-rail']")
+      ?.getBoundingClientRect().width ?? 0;
+  const gapPx =
+    shellEl
+      .querySelector<HTMLElement>("[data-axm-shell-probe='gap']")
+      ?.getBoundingClientRect().width ?? 0;
+  const twoThreshold = navWidth + proseMin + gapPx;
+  const threeThreshold = navWidth + proseMin + outlineWidth + gapPx * 2;
+
+  document.getElementById("s4-regions-telemetry")!.textContent =
+    regionsMode === "3"
+      ? "3 regions (nav + prose + outline)"
+      : regionsMode === "2"
+        ? "2 regions (nav + prose)"
+        : regionsMode === "2-outline"
+          ? "2 regions (prose + outline)"
+          : "1 region (prose; rails disclosed)";
+  document.getElementById("s4-primary-telemetry")!.textContent = primaryState;
+  document.getElementById("s4-secondary-telemetry")!.textContent =
+    secondaryState;
+  document.getElementById("s4-thresholds-telemetry")!.textContent =
+    `2-col ≥ ${Math.round(twoThreshold)}px · 3-col ≥ ${Math.round(
+      threeThreshold,
+    )}px`;
+  const sameIdentity =
+    document.getElementById("s4-shell-nav") === initialNavNode &&
+    document.getElementById("s4-shell-outline") === initialOutlineNode;
+  document.getElementById("s4-identity-telemetry")!.textContent = sameIdentity
+    ? "true (0 clones)"
+    : "changed";
+
+  if (collapseToggleBtn) {
+    const collapsed = shellEl.hasAttribute("data-axm-shell-collapsed");
+    collapseToggleBtn.setAttribute("aria-pressed", String(collapsed));
+    collapseToggleBtn.textContent = collapsed
+      ? "Uncollapse nav"
+      : "Collapse nav";
+  }
+}
+
+bindResizableFrame("specimen-4", 1120, refreshS4Telemetry);
+
+const scheduleS4Telemetry = (): void => {
+  requestAnimationFrame(refreshS4Telemetry);
+};
+new MutationObserver(scheduleS4Telemetry).observe(shellEl, {
+  attributes: true,
+  attributeFilter: ["data-axm-shell-regions", "data-axm-shell-collapsed"],
+});
+for (const rail of [initialNavNode, initialOutlineNode]) {
+  new MutationObserver(scheduleS4Telemetry).observe(rail, {
+    attributes: true,
+    attributeFilter: ["data-axm-shell-state", "hidden"],
+  });
+}
+window.addEventListener("resize", scheduleS4Telemetry);
+requestAnimationFrame(refreshS4Telemetry);
 
 bindButtonGroup("[data-s4-section]", (btn) => {
-  shellStudy.setHasSecondary(btn.dataset.s4Section === "getting-started");
+  const showSecondary = btn.dataset.s4Section === "getting-started";
+  initialOutlineNode.hidden = !showSecondary;
+  if (!showSecondary && initialOutlineNode.matches(":popover-open")) {
+    initialOutlineNode.hidePopover();
+  }
+  scheduleS4Telemetry();
 });
 
-const collapseToggleBtn = document.getElementById("s4-collapse-toggle");
 collapseToggleBtn?.addEventListener("click", () => {
-  const next = !shellStudy.userCollapsed;
-  shellStudy.setUserCollapsed(next);
-  collapseToggleBtn.setAttribute("aria-pressed", String(next));
-  collapseToggleBtn.textContent = next ? "Uncollapse nav" : "Collapse nav";
+  shellEl.toggleAttribute("data-axm-shell-collapsed");
+  scheduleS4Telemetry();
 });
 
 // D6: Agnostic header navigation (Switcher via <axiomatic-layout> OR More via /more)
@@ -376,13 +409,12 @@ bindButtonGroup("[data-s4-header]", (btn) => {
 });
 
 /* ============================================================================
-   Working Study 5: Aligned Multi-Row Pairs (PairList, target alpha.7)
+   Shipped 5: Aligned Multi-Row Pairs (PairList, real <axiomatic-layout>)
    ============================================================================ */
 
-bindResizableFrame("specimen-5", 720, () =>
-  studyCoordinator.schedule([pairStudy]),
-);
-
+const s5Boundary = document.getElementById("s5-boundary") as HTMLElement & {
+  refresh(): void;
+};
 const pairListEl = document.getElementById("s5-api-index")!;
 interface PairRowSpec {
   kind: string;
@@ -486,34 +518,109 @@ function renderPairs(presetKey: "short" | "long"): void {
   );
 }
 
-renderPairs("short");
+let s5CachedMaxKey = 0;
+let s5CachedFontSig = "";
+let s5KeyDirty = true;
 
-const pairStudy = studyCoordinator.register(
-  new PairListStudy(pairListEl, (info) => {
-    document.getElementById("s5-mode-telemetry")!.textContent =
-      info.arrangement === "aligned" ? "aligned (subgrid)" : "stacked (1-col)";
-    document.getElementById("s5-key-telemetry")!.textContent = `${Math.round(
-      info.maxKeyNatural,
-    )}px (cap ${Math.round(info.maxAllowedKey)}px${
-      info.allowKeyWrap ? ", wrap allowed" : ""
-    })`;
-    document.getElementById("s5-req-telemetry")!.textContent = `${Math.round(
-      info.requiredForAligned,
-    )}px / slot ${Math.round(info.slotWidth)}px`;
-  }),
-);
+function measureMaxPairKeyWidth(fontSig: string): number {
+  if (!s5KeyDirty && s5CachedFontSig === fontSig) {
+    return s5CachedMaxKey;
+  }
+  let maxKeyNatural = 0;
+  const keys = Array.from(
+    pairListEl.querySelectorAll<HTMLElement>(
+      ":scope > [data-axm-pair-row] > dt",
+    ),
+  );
+  for (const dt of keys) {
+    const prevStyle = dt.getAttribute("style");
+    dt.style.setProperty("white-space", "nowrap", "important");
+    dt.style.setProperty("inline-size", "max-content", "important");
+    dt.style.setProperty("max-inline-size", "none", "important");
+    const w = dt.getBoundingClientRect().width;
+    if (prevStyle === null) dt.removeAttribute("style");
+    else dt.setAttribute("style", prevStyle);
+    if (w > maxKeyNatural) maxKeyNatural = w;
+  }
+  s5CachedMaxKey = maxKeyNatural;
+  s5CachedFontSig = fontSig;
+  s5KeyDirty = false;
+  return maxKeyNatural;
+}
+
+function refreshS5Telemetry(): void {
+  const cs = getComputedStyle(pairListEl);
+  const fontSig = `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}|${cs.letterSpacing}`;
+  const layout =
+    pairListEl.getAttribute("data-axm-pairs-layout") === "aligned"
+      ? "aligned"
+      : "stacked";
+  const slotWidth =
+    pairListEl
+      .querySelector<HTMLElement>(":scope > [data-axm-mechanical='slot']")
+      ?.getBoundingClientRect().width ??
+    pairListEl.getBoundingClientRect().width;
+  const valueMinPx =
+    pairListEl
+      .querySelector<HTMLElement>("[data-axm-ruler='value-min']")
+      ?.getBoundingClientRect().width ?? 0;
+  const ceilingProbePx =
+    pairListEl
+      .querySelector<HTMLElement>("[data-axm-ruler='ceiling']")
+      ?.getBoundingClientRect().width ?? 400;
+  const keyCeiling = ceilingProbePx > 0 ? ceilingProbePx / 1000 : 0.4;
+  const gapPx = Number.parseFloat(cs.columnGap) || 0;
+  const allowKeyWrap = pairListEl.getAttribute("data-axm-key-wrap") === "allow";
+  const maxKeyNatural = measureMaxPairKeyWidth(fontSig);
+  const maxAllowedKey = slotWidth * keyCeiling;
+  const effectiveKeyWidth = allowKeyWrap
+    ? Math.min(maxKeyNatural, maxAllowedKey)
+    : maxKeyNatural;
+  const requiredForAligned = effectiveKeyWidth + gapPx + valueMinPx;
+
+  document.getElementById("s5-mode-telemetry")!.textContent =
+    layout === "aligned" ? "aligned (subgrid)" : "stacked (1-col)";
+  document.getElementById("s5-key-telemetry")!.textContent = `${Math.round(
+    maxKeyNatural,
+  )}px (cap ${Math.round(maxAllowedKey)}px${
+    allowKeyWrap ? ", wrap allowed" : ""
+  })`;
+  document.getElementById("s5-req-telemetry")!.textContent = `${Math.round(
+    requiredForAligned,
+  )}px / slot ${Math.round(slotWidth)}px`;
+}
+
+renderPairs("short");
+s5KeyDirty = true;
+s5Boundary.refresh();
+
+const scheduleS5Telemetry = (): void => {
+  requestAnimationFrame(refreshS5Telemetry);
+};
+bindResizableFrame("specimen-5", 720, scheduleS5Telemetry);
+new MutationObserver(scheduleS5Telemetry).observe(pairListEl, {
+  attributes: true,
+  attributeFilter: ["data-axm-pairs-layout", "data-axm-key-wrap"],
+});
+document.fonts?.addEventListener("loadingdone", () => {
+  s5KeyDirty = true;
+  scheduleS5Telemetry();
+});
+window.addEventListener("resize", scheduleS5Telemetry);
+requestAnimationFrame(refreshS5Telemetry);
 
 bindButtonGroup("[data-s5-preset]", (btn) => {
   renderPairs(btn.dataset.s5Preset === "long" ? "long" : "short");
-  pairStudy.invalidate();
-  pairStudy.update();
+  s5KeyDirty = true;
+  s5Boundary.refresh();
+  scheduleS5Telemetry();
 });
 
 bindButtonGroup("[data-s5-vmin]", (btn) => {
   const vmin = btn.dataset.s5Vmin || "26ch";
   pairListEl.style.setProperty("--axm-value-min-measure", vmin);
   document.getElementById("s5-vmin-telemetry")!.textContent = vmin;
-  pairStudy.update();
+  scheduleS5Telemetry();
 });
 
 bindButtonGroup("[data-s5-wrap]", (btn) => {
@@ -522,7 +629,7 @@ bindButtonGroup("[data-s5-wrap]", (btn) => {
   } else {
     pairListEl.removeAttribute("data-axm-key-wrap");
   }
-  pairStudy.update();
+  scheduleS5Telemetry();
 });
 
 /* ============================================================================

@@ -528,7 +528,7 @@ pre,
 }
 
 /* ==========================================================================
-   Working Study 4: Unified 1/2/3-Region Page Shell (target alpha.7)
+   Shipped Specimen 4: Unified 1/2/3-Region Page Shell (real <axiomatic-layout>)
    ========================================================================== */
 
 .shell-preview-frame {
@@ -667,52 +667,13 @@ pre,
   padding: 20px 24px 28px;
 }
 
-[data-axm="Shell"] {
-  --axm-prose-min: 24rem;
-  --axm-prose-max: 48rem;
-  --axm-nav-rail: 14.5rem;
-  --axm-outline-rail: 11.5rem;
-  --axm-shell-gap: calc(3 * var(--axm-space, 8px));
-  display: grid;
-  grid-template-columns: minmax(0, var(--axm-prose-max));
-  justify-content: center;
-  align-items: start;
-  gap: var(--axm-shell-gap);
-}
-
-[data-axm="Shell"][data-axm-shell-regions="2"] {
-  grid-template-columns: var(--axm-nav-rail) minmax(
-      var(--axm-prose-min),
-      var(--axm-prose-max)
-    );
-}
-
-[data-axm="Shell"][data-axm-shell-regions="2-outline"] {
-  grid-template-columns: minmax(var(--axm-prose-min), var(--axm-prose-max)) var(
-      --axm-outline-rail
-    );
-}
-
-[data-axm="Shell"][data-axm-shell-regions="3"] {
-  grid-template-columns:
-    var(--axm-nav-rail)
-    minmax(var(--axm-prose-min), var(--axm-prose-max))
-    var(--axm-outline-rail);
-}
-
-[data-axm-shell-region][popover="auto"] {
-  position: fixed;
-  inset: 4.5rem auto auto 1rem;
-  margin: 0;
+:where([data-axm="Shell"] > [data-axm-shell-region][popover="auto"]) {
   padding: 1rem 1.15rem;
   border: 1px solid var(--axm-border-decorative);
   border-radius: 10px;
   background: var(--axm-surface);
   color: var(--axm-text-high);
   box-shadow: 0 12px 32px oklch(0 0 0 / 0.16);
-  max-block-size: min(75dvh, 30rem);
-  inline-size: min(20rem, calc(100vw - 2rem));
-  overflow: auto;
   font-size: 0.8125rem;
 }
 
@@ -732,53 +693,6 @@ pre,
     inset: auto;
     margin-block: 6px;
   }
-}
-
-[data-axm-shell-region][popover="auto"]::backdrop {
-  background: oklch(0 0 0 / 0.22);
-}
-
-[data-axm-shell-region][data-axm-region-state="docked"]:not(:popover-open) {
-  display: block;
-  position: sticky;
-  inset: auto;
-  top: 1rem;
-  inline-size: auto;
-  max-block-size: calc(100% - 2rem);
-  padding: 0.25rem 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-[data-axm="Shell"][data-axm-shell-regions="2"]
-  > [data-axm-shell-region="primary"]:not(:popover-open),
-[data-axm="Shell"][data-axm-shell-regions="3"]
-  > [data-axm-shell-region="primary"]:not(:popover-open) {
-  grid-area: 1 / 1;
-}
-
-[data-axm="Shell"][data-axm-shell-regions="1"] > [data-axm-shell-region="main"],
-[data-axm="Shell"][data-axm-shell-regions="2-outline"]
-  > [data-axm-shell-region="main"] {
-  grid-area: 1 / 1;
-}
-
-[data-axm="Shell"][data-axm-shell-regions="2"] > [data-axm-shell-region="main"],
-[data-axm="Shell"][data-axm-shell-regions="3"]
-  > [data-axm-shell-region="main"] {
-  grid-area: 1 / 2;
-}
-
-[data-axm="Shell"][data-axm-shell-regions="2-outline"]
-  > [data-axm-shell-region="secondary"]:not(:popover-open) {
-  grid-area: 1 / 2;
-}
-
-[data-axm="Shell"][data-axm-shell-regions="3"]
-  > [data-axm-shell-region="secondary"]:not(:popover-open) {
-  grid-area: 1 / 3;
 }
 
 .shell-nav-heading {
@@ -852,54 +766,21 @@ pre,
   border-bottom: 1px solid var(--axm-border-decorative);
 }
 
-[data-axm-region-state="docked"]:not(:popover-open) .shell-popover-close {
-  display: none;
-}
-
 /* ==========================================================================
-   Working Study 5: Aligned Multi-Row Pairs (PairList, target alpha.7)
+   Shipped Specimen 5: Aligned Multi-Row Pairs (real <axiomatic-layout>)
    ========================================================================== */
 
-[data-axm="PairList"] {
-  --axm-pair-gap-inline: max(1.25rem, calc(2 * var(--axm-space, 8px)));
-  --axm-pair-gap-block: calc(0.5 * var(--axm-space, 8px));
+.api-index {
+  --axm-gap-inline: max(1.25rem, calc(2 * var(--axm-space, 8px)));
+  --axm-gap-block: calc(0.5 * var(--axm-space, 8px));
   --axm-value-min-measure: 26ch;
-  --axm-key-ceiling: 42%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
+  --axm-key-ceiling: 0.4;
+  row-gap: 0;
 }
 
-[data-axm="PairList"][data-axm-arrangement="aligned"] {
-  grid-template-columns: var(--axm-pair-key-track, fit-content(42%)) minmax(
-      0,
-      1fr
-    );
-  column-gap: var(--axm-pair-gap-inline);
-}
-
-[data-axm="PairList"] > [data-axm-pair-row] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--axm-pair-gap-block);
+.api-index > .api-index-entry {
   padding-block: calc(1.25 * var(--axm-space, 8px));
   border-top: 1px solid var(--axm-border-decorative);
-}
-
-[data-axm="PairList"][data-axm-arrangement="aligned"] > [data-axm-pair-row] {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  column-gap: inherit;
-  align-items: baseline;
-}
-
-[data-axm="PairList"] > [data-axm-pair-row] > :is(dt, dd) {
-  margin: 0;
-  min-inline-size: 0;
-}
-
-[data-axm="PairList"] > [data-axm-pair-row] > dd:empty {
-  display: none;
 }
 
 .api-index-entry dt a {
