@@ -194,11 +194,24 @@ test.describe("Living Architecture Showcase", () => {
     ).toBe(false);
 
     // -------------------------------------------------------------------------
-    // 4. Working Study 4: Unified 1/2/3-Region Shell + D3/D6 header options
+    // 4. Shipped Specimen 4: Unified 1/2/3-Region Shell + D3/D6 header options
     // -------------------------------------------------------------------------
-    expect(
-      await page.locator("#s4-shell").getAttribute("data-axm-shell-regions"),
-    ).toBe("3");
+    await expect(page.locator("#specimen-4 .status-badge")).toHaveAttribute(
+      "data-status",
+      "shipped",
+    );
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "3",
+    );
+    await expect(page.locator("#s4-shell-nav")).toHaveAttribute(
+      "data-axm-shell-state",
+      "docked",
+    );
+    await expect(page.locator("#s4-shell-outline")).toHaveAttribute(
+      "data-axm-shell-state",
+      "docked",
+    );
     expect(
       await page
         .locator("#s4-header-switcher-wrap .shell-sections")
@@ -211,11 +224,15 @@ test.describe("Living Architecture Showcase", () => {
       "data-axm-shell-regions",
       "2",
     );
+    await expect(page.locator("#s4-shell-outline")).toHaveAttribute(
+      "data-axm-shell-state",
+      "disclosed",
+    );
     expect(
       await page.locator("#s4-outline-trigger").getAttribute("command"),
     ).toBe("toggle-popover");
     expect(
-      await page.locator("#s4-outline-trigger").getAttribute("popovertarget"),
+      await page.locator("#s4-outline-trigger").getAttribute("commandfor"),
     ).toBe("s4-shell-outline");
 
     await page.click("#s4-outline-trigger");
@@ -349,29 +366,59 @@ test.describe("Living Architecture Showcase", () => {
       )
       .toBe(true);
 
+    // Collapse toggle & section toggle (Shipped Shell signals)
+    await page.click("#s4-collapse-toggle");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "2-outline",
+    );
+    await page.click("#s4-collapse-toggle");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "3",
+    );
+    await page.click("#specimen-4 [data-s4-section='api']");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "2",
+    );
+    await page.click("#specimen-4 [data-s4-section='getting-started']");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "3",
+    );
+
     // -------------------------------------------------------------------------
-    // 5. Working Study 5: PairList (atomic stack vs D4 opt-in key wrap)
+    // 5. Shipped Specimen 5: PairList (atomic stack vs D4 opt-in key wrap)
     // -------------------------------------------------------------------------
+    await expect(page.locator("#specimen-5 .status-badge")).toHaveAttribute(
+      "data-status",
+      "shipped",
+    );
     await expect(page.locator("#s5-api-index")).toHaveAttribute(
-      "data-axm-arrangement",
+      "data-axm-pairs-layout",
       "aligned",
     );
 
     await page.click("#specimen-5 [data-s5-preset='long']");
     await expect(page.locator("#s5-api-index")).toHaveAttribute(
-      "data-axm-arrangement",
+      "data-axm-pairs-layout",
       "stacked",
     );
 
     await page.click("#specimen-5 [data-s5-wrap='allow']");
     await expect(page.locator("#s5-api-index")).toHaveAttribute(
-      "data-axm-arrangement",
+      "data-axm-pairs-layout",
       "aligned",
     );
 
     // -------------------------------------------------------------------------
     // 6. Working Study 6: Proportional InlineSwitcher
     // -------------------------------------------------------------------------
+    await expect(page.locator("#specimen-6 .status-badge")).toHaveAttribute(
+      "data-status",
+      "study",
+    );
     const sigTextBefore = await page.locator("#s6-sig").textContent();
     await page.click("#specimen-6 [data-width-preset='1140']");
     await expect

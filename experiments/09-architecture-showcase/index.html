@@ -926,7 +926,7 @@
           </div>
         </article>
 
-        <!-- Working Study 5: Aligned Multi-Row Pairs (PairList) -->
+        <!-- Shipped 5: Aligned Multi-Row Pairs (PairList) -->
         <article
           id="specimen-5"
           class="specimen-section surface-workspace"
@@ -937,19 +937,23 @@
               <p class="specimen-eyebrow">
                 Meso · Aligned Multi-Row Pairs (<code>PairList</code>)
               </p>
-              <span class="status-badge" data-status="study"
-                >Working Study — target 0.1.0-alpha.7</span
+              <span class="status-badge" data-status="shipped"
+                >Shipped · packages/layout</span
               >
             </div>
             <h3 id="s5-title">
               Content-Driven CSS Grid <code>subgrid</code> vs. Atomic Stack
             </h3>
             <p>
-              Replaces hardcoded <code>@container (min-width: 46rem)</code>
+              Real <code>&lt;axiomatic-layout&gt;</code> boundary driving
+              <code>data-axm="PairList"</code>. Replaces hardcoded
+              <code>@container (min-width: 46rem)</code>
               (<code>736px</code>) with measured key track +
-              <code>--axm-value-min-measure</code>. Per <strong>D4</strong>,
-              oversized keys trigger an all-or-nothing atomic stack by default,
-              with an opt-in <code>data-axm-key-wrap="allow"</code> toggle.
+              <code>--axm-value-min-measure</code> and
+              <code>--axm-key-ceiling</code> (default <code>0.4</code>). Per
+              <strong>D4</strong>, oversized keys trigger an all-or-nothing
+              atomic stack by default, with an opt-in
+              <code>data-axm-key-wrap="allow"</code> toggle.
             </p>
           </div>
 
@@ -1115,7 +1119,13 @@
                 data-resize-handle
                 aria-label="Resize PairList frame"
               ></button>
-              <dl id="s5-api-index" class="api-index" data-axm="PairList"></dl>
+              <axiomatic-layout id="s5-boundary">
+                <dl
+                  id="s5-api-index"
+                  class="api-index"
+                  data-axm="PairList"
+                ></dl>
+              </axiomatic-layout>
             </div>
           </div>
         </article>
@@ -1137,7 +1147,7 @@
           </p>
         </div>
 
-        <!-- Working Study 4: Unified 1/2/3-Region Page Shell -->
+        <!-- Shipped 4: Unified 1/2/3-Region Page Shell -->
         <article
           id="specimen-4"
           class="specimen-section surface-workspace"
@@ -1148,8 +1158,8 @@
               <p class="specimen-eyebrow">
                 Macro · Unified 1/2/3-Region Page Shell
               </p>
-              <span class="status-badge" data-status="study"
-                >Working Study — target 0.1.0-alpha.7</span
+              <span class="status-badge" data-status="shipped"
+                >Shipped · packages/layout</span
               >
             </div>
             <h3 id="s4-title">
@@ -1157,15 +1167,17 @@
               <code>commandfor</code> / <code>popovertarget</code>
             </h3>
             <p>
-              Transitions the exact same
+              Real <code>&lt;axiomatic-layout&gt;</code> boundary driving
+              <code>data-axm="Shell"</code>. Transitions the exact same
               <code>&lt;aside popover="auto"&gt;</code> nodes between sticky
               grid rails and anchored top-layer popovers using container width +
               <code>--axm-prose-min</code> (zero
               <code>700px</code>/<code>1000px</code>/<code>1190px</code> media
-              queries, <code>sameDomNode: true</code>). Supports both
-              <code>commandfor</code> and <code>popovertarget</code>
-              (<strong>D3</strong>) and agnostic header navigation via real
-              <code>Switcher</code> or <code>More</code> (<strong>D6</strong>).
+              queries, <code>sameDomNode: true</code>). Uses
+              <code>commandfor</code> primary with
+              <code>popovertarget</code> supported (<strong>D3</strong>) and
+              agnostic header navigation via real <code>Switcher</code> or
+              <code>More</code> (<strong>D6</strong>).
             </p>
           </div>
 
@@ -1326,6 +1338,8 @@
                       type="button"
                       id="s4-nav-trigger"
                       class="shell-icon-btn"
+                      command="toggle-popover"
+                      commandfor="s4-shell-nav"
                       aria-controls="s4-shell-nav"
                       aria-expanded="true"
                     >
@@ -1427,9 +1441,10 @@
                       type="button"
                       id="s4-outline-trigger"
                       class="shell-icon-btn"
+                      command="toggle-popover"
+                      commandfor="s4-shell-outline"
                       aria-controls="s4-shell-outline"
                       aria-expanded="false"
-                      hidden
                     >
                       On this page
                     </button>
@@ -1438,128 +1453,135 @@
               </header>
 
               <div class="shell-viewport">
-                <div id="s4-shell" data-axm="Shell">
-                  <aside
-                    id="s4-shell-nav"
-                    class="surface-card"
-                    popover="auto"
-                    data-axm-shell-region="primary"
-                    aria-label="Documentation chapters"
-                  >
-                    <div class="shell-popover-header">
-                      <span class="shell-nav-heading" style="margin: 0"
-                        >Chapters</span
-                      >
-                      <button
-                        type="button"
-                        class="ctrl-btn shell-popover-close"
-                        command="hide-popover"
-                        commandfor="s4-shell-nav"
-                        popovertarget="s4-shell-nav"
-                        popovertargetaction="hide"
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <ul class="shell-nav-list">
-                      <li>
-                        <a href="#intro" onclick="return false;"
-                          >1. Composition &amp; axioms</a
+                <axiomatic-layout id="s4-boundary">
+                  <div id="s4-shell" data-axm="Shell">
+                    <aside
+                      id="s4-shell-nav"
+                      class="surface-card"
+                      popover="auto"
+                      data-axm-shell-region="primary"
+                      aria-label="Documentation chapters"
+                    >
+                      <div class="shell-popover-header">
+                        <span class="shell-nav-heading" style="margin: 0"
+                          >Chapters</span
                         >
-                      </li>
-                      <li>
-                        <a
-                          href="#measures"
-                          aria-current="page"
-                          onclick="return false;"
-                          >2. Measures &amp; ceilings</a
+                        <button
+                          type="button"
+                          class="ctrl-btn shell-popover-close"
+                          command="hide-popover"
+                          commandfor="s4-shell-nav"
+                          popovertarget="s4-shell-nav"
+                          popovertargetaction="hide"
                         >
-                      </li>
-                      <li>
-                        <a href="#shells" onclick="return false;"
-                          >3. Inline vs. disclosed rails</a
-                        >
-                      </li>
-                      <li>
-                        <a href="#pairs" onclick="return false;"
-                          >4. Aligned subgrid pairs</a
-                        >
-                      </li>
-                      <li>
-                        <a href="#inline" onclick="return false;"
-                          >5. Proportional inline breaking</a
-                        >
-                      </li>
-                    </ul>
-                  </aside>
+                          Close
+                        </button>
+                      </div>
+                      <ul class="shell-nav-list">
+                        <li>
+                          <a href="#intro" onclick="return false;"
+                            >1. Composition &amp; axioms</a
+                          >
+                        </li>
+                        <li>
+                          <a
+                            href="#measures"
+                            aria-current="page"
+                            onclick="return false;"
+                            >2. Measures &amp; ceilings</a
+                          >
+                        </li>
+                        <li>
+                          <a href="#shells" onclick="return false;"
+                            >3. Inline vs. disclosed rails</a
+                          >
+                        </li>
+                        <li>
+                          <a href="#pairs" onclick="return false;"
+                            >4. Aligned subgrid pairs</a
+                          >
+                        </li>
+                        <li>
+                          <a href="#inline" onclick="return false;"
+                            >5. Proportional inline breaking</a
+                          >
+                        </li>
+                      </ul>
+                    </aside>
 
-                  <main class="shell-prose" data-axm-shell-region="main">
-                    <h4>2. Measures &amp; Unified Shell Adaptation</h4>
-                    <p>
-                      Scroll inside this preview pane to observe sticky docked
-                      rails at wide widths. Narrow the frame below the derived
-                      threshold and the exact same
-                      <code>&lt;aside popover="auto"&gt;</code> elements
-                      transition into disclosed top-layer panels without moving
-                      or cloning a single DOM node.
-                    </p>
-                    <h5 id="s4-sec-a">Why viewport media queries break</h5>
-                    <p>
-                      Hardcoding <code>1000px</code> and <code>1190px</code>
-                      ignores container nesting, font scaling, and section rail
-                      presence. Computing docking priority from
-                      <code>--axm-prose-min</code> + rail widths keeps prose
-                      legible at every zoom level.
-                    </p>
-                    <pre
-                      class="surface-workspace"
-                    ><code>&lt;div data-axm="Shell"&gt;
+                    <main class="shell-prose" data-axm-shell-region="main">
+                      <h4>2. Measures &amp; Unified Shell Adaptation</h4>
+                      <p>
+                        Scroll inside this preview pane to observe sticky docked
+                        rails at wide widths. Narrow the frame below the derived
+                        threshold and the exact same
+                        <code>&lt;aside popover="auto"&gt;</code> elements
+                        transition into disclosed top-layer panels without
+                        moving or cloning a single DOM node.
+                      </p>
+                      <h5 id="s4-sec-a">Why viewport media queries break</h5>
+                      <p>
+                        Hardcoding <code>1000px</code> and <code>1190px</code>
+                        ignores container nesting, font scaling, and section
+                        rail presence. Computing docking priority from
+                        <code>--axm-prose-min</code> + rail widths keeps prose
+                        legible at every zoom level.
+                      </p>
+                      <pre
+                        class="surface-workspace"
+                      ><code>&lt;div data-axm="Shell"&gt;
   &lt;aside id="nav" popover="auto" data-axm-shell-region="primary"&gt;...&lt;/aside&gt;
   &lt;main data-axm-shell-region="main"&gt;...&lt;/main&gt;
   &lt;aside id="outline" popover="auto" data-axm-shell-region="secondary"&gt;...&lt;/aside&gt;
 &lt;/div&gt;</code></pre>
-                    <h5 id="s4-sec-b">Native close-request &amp; focus</h5>
-                    <p>
-                      When disclosed, each rail opens via
-                      <code>command="toggle-popover"</code> (with
-                      <code>popovertarget</code> fallback) and dismisses via
-                      light-dismiss, <code>Escape</code>, Xbox <code>B</code>,
-                      or VoiceOver escape scrub.
-                    </p>
-                  </main>
+                      <h5 id="s4-sec-b">Native close-request &amp; focus</h5>
+                      <p>
+                        When disclosed, each rail opens via
+                        <code>command="toggle-popover"</code> +
+                        <code>commandfor</code> (with
+                        <code>popovertarget</code> also supported) and dismisses
+                        via light-dismiss, <code>Escape</code>, Xbox
+                        <code>B</code>, or VoiceOver escape scrub.
+                      </p>
+                    </main>
 
-                  <aside
-                    id="s4-shell-outline"
-                    class="surface-card"
-                    popover="auto"
-                    data-axm-shell-region="secondary"
-                    aria-label="On this page"
-                  >
-                    <div class="shell-popover-header">
-                      <span class="shell-nav-heading" style="margin: 0"
-                        >On this page</span
-                      >
-                      <button
-                        type="button"
-                        class="ctrl-btn shell-popover-close"
-                        command="hide-popover"
-                        commandfor="s4-shell-outline"
-                        popovertarget="s4-shell-outline"
-                        popovertargetaction="hide"
-                      >
-                        Close
-                      </button>
-                    </div>
-                    <ul class="shell-nav-list">
-                      <li>
-                        <a href="#s4-sec-a">Why viewport media queries break</a>
-                      </li>
-                      <li>
-                        <a href="#s4-sec-b">Native close-request &amp; focus</a>
-                      </li>
-                    </ul>
-                  </aside>
-                </div>
+                    <aside
+                      id="s4-shell-outline"
+                      class="surface-card"
+                      popover="auto"
+                      data-axm-shell-region="secondary"
+                      aria-label="On this page"
+                    >
+                      <div class="shell-popover-header">
+                        <span class="shell-nav-heading" style="margin: 0"
+                          >On this page</span
+                        >
+                        <button
+                          type="button"
+                          class="ctrl-btn shell-popover-close"
+                          command="hide-popover"
+                          commandfor="s4-shell-outline"
+                          popovertarget="s4-shell-outline"
+                          popovertargetaction="hide"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <ul class="shell-nav-list">
+                        <li>
+                          <a href="#s4-sec-a"
+                            >Why viewport media queries break</a
+                          >
+                        </li>
+                        <li>
+                          <a href="#s4-sec-b"
+                            >Native close-request &amp; focus</a
+                          >
+                        </li>
+                      </ul>
+                    </aside>
+                  </div>
+                </axiomatic-layout>
               </div>
             </div>
           </div>
