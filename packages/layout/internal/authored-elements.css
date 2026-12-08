@@ -149,7 +149,12 @@ axiomatic-layout[hidden] {
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
 :is([data-axm="Stack"], [data-axm="Switcher"])
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  > :is(
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
+  ) {
   max-inline-size: 100%;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
@@ -163,7 +168,8 @@ axiomatic-layout[hidden] {
     [data-axm-atom],
     [data-axm="Stack"],
     [data-axm="Shelf"],
-    [data-axm="Switcher"]
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
   ) {
   margin: 0;
 }
@@ -179,7 +185,7 @@ axiomatic-layout[hidden] {
   contain: strict;
   column-gap: inherit;
 }
-[data-axm-mechanical="ruler"] > :not([data-axm-ruler="measure"]) {
+[data-axm-mechanical="ruler"] > :not([data-axm-ruler]) {
   display: flex;
   inline-size: max-content;
   block-size: 1px;

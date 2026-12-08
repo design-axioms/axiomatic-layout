@@ -1,0 +1,83 @@
+/* PairList: content-driven aligned key-value pairs vs. atomic 1-column stack.
+   CSS-first SSR defaults lay out a safe 1-column stack before JavaScript
+   runs. When registered, the coordinator publishes `data-axm-pairs-layout`
+   ("aligned" | "stacked") and `--axm-pair-key-track` from fit-invariant
+   probes. */
+
+:where([data-axm="PairList"]) {
+  --axm-gap: initial;
+  --axm-gap-block: initial;
+  --axm-gap-inline: initial;
+  --axm-pair-key-track: initial;
+}
+
+[data-axm="PairList"],
+[data-axm="PairList"][data-axm-pairs-layout="stacked"] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(
+    --axm-gap-inline,
+    max(1.25rem, calc(2 * var(--axm-space, 8px)))
+  );
+  row-gap: var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px)));
+  min-inline-size: 0;
+  margin: 0;
+}
+
+[data-axm="PairList"][data-axm-pairs-layout="aligned"] {
+  grid-template-columns: var(--axm-pair-key-track, max-content) minmax(0, 1fr);
+}
+
+[data-axm="PairList"][hidden] {
+  display: none;
+}
+
+[data-axm="PairList"] > [data-axm-pair-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: calc(
+    0.5 * var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px)))
+  );
+  min-inline-size: 0;
+}
+
+[data-axm="PairList"] > [data-axm-pair-row][hidden] {
+  display: none;
+}
+
+[data-axm="PairList"][data-axm-pairs-layout="aligned"] > [data-axm-pair-row] {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: inherit;
+  align-items: baseline;
+}
+
+[data-axm="PairList"] > [data-axm-pair-row] > * {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-axm="PairList"] > [data-axm-pair-row] > :not(:first-child):empty {
+  display: none;
+}
+
+/* PairList probes inside `[data-axm-mechanical="ruler"]`. */
+[data-axm-mechanical="ruler"] > [data-axm-ruler="value-min"] {
+  display: block;
+  inline-size: var(--axm-value-min-measure, 26ch);
+  block-size: 1px;
+}
+
+[data-axm-mechanical="ruler"] > [data-axm-ruler="ceiling"] {
+  display: block;
+  inline-size: calc(var(--axm-key-ceiling, 0.4) * 1000px);
+  block-size: 1px;
+}
+
+[data-axm-mechanical="ruler"] > [data-axm-ruler="font"] {
+  display: block;
+  inline-size: 100ch;
+  block-size: 1px;
+}

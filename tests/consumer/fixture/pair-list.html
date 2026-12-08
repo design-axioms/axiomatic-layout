@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PairList qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      .host {
+        inline-size: 700px;
+        overflow-x: auto;
+        scrollbar-gutter: stable;
+      }
+      #pl-short dt,
+      #pl-long dt,
+      #pl-nested dt {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 14px;
+      }
+      #pl-container-outer {
+        --axm-start-measure: 44ch;
+      }
+      [data-axm-atom] {
+        padding: 4px 10px;
+        border: 1px solid currentColor;
+      }
+      [data-axm-atom="container"] {
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>PairList qualification</h1>
+
+      <div class="host" id="pl-short-host">
+        <axiomatic-layout id="pl-short-boundary">
+          <dl id="pl-short" data-axm="PairList">
+            <div data-axm-pair-row>
+              <dt>id</dt>
+              <dd>Stable symbol identifier within the module index.</dd>
+            </div>
+            <div data-axm-pair-row>
+              <dt>parse(src)</dt>
+              <dd>
+                Parses a source file into an immutable syntax tree without
+                mutating DOM nodes.
+              </dd>
+            </div>
+            <div data-axm-pair-row>
+              <dt>format(doc)</dt>
+              <dd>Emits formatted groups obeying container width.</dd>
+            </div>
+          </dl>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="pl-long-host" style="inline-size: 720px">
+        <axiomatic-layout id="pl-long-boundary">
+          <dl id="pl-long" data-axm="PairList">
+            <div data-axm-pair-row>
+              <dt>id</dt>
+              <dd>Short key row sharing the same subgrid columns.</dd>
+            </div>
+            <div data-axm-pair-row>
+              <dt>reconcileNestedDisclosureBoundaryForLongIdentifier</dt>
+              <dd>
+                Preserves focus ownership and open popover state when a nested
+                container crosses a fit threshold.
+              </dd>
+            </div>
+          </dl>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="pl-attachment-host">
+        <axiomatic-layout id="pl-attachment-boundary">
+          <div data-axm="Stack" data-axm-attachment="section">
+            <dl
+              id="pl-distinct"
+              data-axm="PairList"
+              data-axm-attachment="distinct"
+            >
+              <div data-axm-pair-row>
+                <dt>key</dt>
+                <dd>Distinct attachment PairList inside section Stack.</dd>
+              </div>
+            </dl>
+            <dl id="pl-default-child" data-axm="PairList">
+              <div data-axm-pair-row>
+                <dt>child</dt>
+                <dd>Does not inherit parent section attachment gaps.</dd>
+              </div>
+            </dl>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="pl-container-host" style="inline-size: 900px">
+        <axiomatic-layout id="pl-container-outer-boundary">
+          <div id="pl-container-outer" data-axm="Switcher">
+            <span data-axm-atom>Sidebar action</span>
+            <div data-axm-atom="container">
+              <axiomatic-layout id="pl-nested-boundary">
+                <dl id="pl-nested" data-axm="PairList">
+                  <div data-axm-pair-row>
+                    <dt>alpha</dt>
+                    <dd>Nested PairList inside container atom.</dd>
+                  </div>
+                  <div data-axm-pair-row>
+                    <dt>betaKey</dt>
+                    <dd>Adapts synchronously in the same frame.</dd>
+                  </div>
+                </dl>
+              </axiomatic-layout>
+            </div>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="pl-swap-host">
+        <axiomatic-layout id="pl-swap-boundary">
+          <dl id="pl-swap" data-axm="PairList">
+            <div data-axm-pair-row>
+              <dt>one</dt>
+              <dd>First item</dd>
+            </div>
+            <div data-axm-pair-row>
+              <dt>two</dt>
+              <dd>Second item</dd>
+            </div>
+          </dl>
+        </axiomatic-layout>
+      </div>
+    </main>
+    <script type="module" src="./dist/boundary.js"></script>
+  </body>
+</html>

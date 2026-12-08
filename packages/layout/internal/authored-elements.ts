@@ -95,6 +95,11 @@ import {
   updateContainerFloor,
 } from "./container-depth.ts";
 import {
+  createPairList,
+  pairRowAttribute,
+  type PairListController,
+} from "./pair-list.ts";
+import {
   arrangementAttribute,
   switcherCoordinator,
   type DerivedSwitcher,
@@ -135,13 +140,16 @@ function setResolvedMeasure(element: Element, value: number | undefined) {
   );
 }
 
-type Kind = "Stack" | "Shelf" | "Switcher";
+type Kind = "Stack" | "Shelf" | "Switcher" | "PairList";
 type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
 export function kindOf(element: Element): Kind | undefined {
   const value = element.getAttribute(groupAttribute);
-  return value === "Stack" || value === "Shelf" || value === "Switcher"
+  return value === "Stack" ||
+    value === "Shelf" ||
+    value === "Switcher" ||
+    value === "PairList"
     ? value
     : undefined;
 }
@@ -158,6 +166,7 @@ type Outline =
       readonly allocation: Allocation;
       readonly element: Element;
       readonly members: readonly Outline[];
+      readonly rows: readonly Element[];
     };
 type GroupOutline = Exclude<Outline, { readonly kind: "Atom" }>;
 
@@ -207,6 +216,7 @@ interface Group {
   /** The row requirement of the group's content, cached until a size below
    * it changes. `undefined` while the group is not rendered. */
   requirement: number | undefined | typeof stale;
+  pairList: PairListController | undefined;
 }
 
 export interface AuthoredComposition {
@@ -296,12 +306,13 @@ export function registerAuthoredComposition(
       }
     }
   }
-  let lastSwitchers: { group: Group; own: number; enclosing: number }[] = [];
+  let lastSlotGroups: { group: Group; own: number; enclosing: number }[] = [];
   let lastDeepest = 0;
   let ownedContainers = new Map<
     Element,
     { readonly enclosing: number; readonly ancestors: readonly Group[] }
   >();
+  let ownedPairRows = new Set<Element>();
   const ancestors = subscribeContainerAncestors(root, () => {
     if (disposed) return;
     syncSlots();
@@ -313,12 +324,16 @@ export function registerAuthoredComposition(
     const extFloor = ancestors.floor();
     const minSlotDepth = extFloor > 0 ? extFloor - rootDepth + 1 : 0;
     const slotDomDepth = new Map<Group, number>();
-    for (const { group, own, enclosing } of lastSwitchers) {
+    for (const { group, own, enclosing } of lastSlotGroups) {
       const targetDepth =
         enclosing === 0
           ? Math.max(own + 1, minSlotDepth)
           : Math.max(lastDeepest, minSlotDepth) + enclosing;
-      if (!placeSlot(group, own, targetDepth)) kept.push(group);
+      const isNew =
+        group.kind === "PairList"
+          ? group.pairList!.placeSlot(own, targetDepth)
+          : placeSlot(group, own, targetDepth);
+      if (!isNew) kept.push(group);
       slotDomDepth.set(group, rootDepth + targetDepth);
     }
     for (const [containerEl, { enclosing, ancestors }] of ownedContainers) {
@@ -338,7 +353,7 @@ export function registerAuthoredComposition(
   /** Throws if another registration relies on what this one needs. */
   function refuse(
     element: Element,
-    what: "group" | "atom",
+    what: "group" | "atom" | "row",
     wanted: readonly Reliance[],
   ) {
     const found = conflict(owner, element, wanted);
@@ -358,7 +373,7 @@ export function registerAuthoredComposition(
     const kind = kindOf(element);
     if (!kind)
       throw new Error(
-        `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf" or "Switcher"`,
+        `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher" or "PairList"`,
       );
     const allocationAttr = element.getAttribute(allocationAttribute);
     let allocation: Allocation;
@@ -374,6 +389,29 @@ export function registerAuthoredComposition(
       allocation = allocationAttr;
     }
     refuse(element, "group", wanted);
+    if (kind === "PairList") {
+      const rows: Element[] = [];
+      for (const node of Array.from(element.childNodes)) {
+        if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
+          throw new Error(
+            `A member of an authored PairList is a row (${pairRowAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+          );
+        if (node.nodeType !== 1) continue;
+        const child = node as Element;
+        if (child.hasAttribute(mechanicalAttribute)) continue;
+        if (kindOf(child))
+          throw new Error(
+            `A member of an authored PairList must have ${pairRowAttribute}, not ${groupAttribute}: <${child.tagName.toLowerCase()}>`,
+          );
+        if (!child.hasAttribute(pairRowAttribute))
+          throw new Error(
+            `A member of an authored PairList must have ${pairRowAttribute}: <${child.tagName.toLowerCase()}>`,
+          );
+        refuse(child, "row", nested);
+        rows.push(child);
+      }
+      return { kind, allocation, element, members: [], rows };
+    }
     const members: Outline[] = [];
     for (const node of Array.from(element.childNodes)) {
       // Text in a flex container is a member of its own, unless it is only
@@ -407,7 +445,7 @@ export function registerAuthoredComposition(
       refuse(child, "atom", atom === "container" ? placed : sealed);
       members.push({ kind: "Atom", atom, element: child });
     }
-    return { kind, allocation, element, members };
+    return { kind, allocation, element, members, rows: [] };
   }
 
   function mechanical(role: "slot" | "ruler" | "enclosure") {
@@ -432,6 +470,7 @@ export function registerAuthoredComposition(
   }
 
   function required(group: Group): number | undefined {
+    if (group.kind === "PairList") return group.pairList?.requirement();
     if (group.gap === undefined) return undefined;
     // A member that is not rendered takes no room and no gap. An empty group
     // that is rendered takes a gap, as it does in the browser's row.
@@ -631,6 +670,8 @@ export function registerAuthoredComposition(
   }
 
   function release(group: Group) {
+    group.pairList?.dispose();
+    group.pairList = undefined;
     rule(group, false);
     removeSlot(group);
     group.element.removeAttribute(levelAttribute);
@@ -643,11 +684,13 @@ export function registerAuthoredComposition(
     const outline = read(root);
     ancestors.resubscribe();
     const current = new Set<Atom | Group>();
-    const switchers: { group: Group; own: number; enclosing: number }[] = [];
+    const slotGroups: { group: Group; own: number; enclosing: number }[] = [];
+    const existingPairLists: PairListController[] = [];
     const nextContainers = new Map<
       Element,
       { readonly enclosing: number; readonly ancestors: readonly Group[] }
     >();
+    const nextPairRows = new Set<Element>();
     // The depth, below the root, of the deepest measured atom or ruler.
     let deepest = 0;
 
@@ -676,6 +719,7 @@ export function registerAuthoredComposition(
           measure: undefined,
           enclosure: 0,
           requirement: stale,
+          pairList: undefined,
         };
         groups.set(element, group);
       }
@@ -690,6 +734,7 @@ export function registerAuthoredComposition(
         kind === "Switcher" ? [...ancestors, placed] : ancestors;
       let inner = 0;
       let needsMeasure = false;
+      for (const rowEl of outline.rows) nextPairRows.add(rowEl);
       placed.members = outline.members.map((member) => {
         if (member.kind !== "Atom") {
           const below = place(
@@ -734,14 +779,39 @@ export function registerAuthoredComposition(
       const level = Math.min(3, inner + 1);
       if (element.getAttribute(levelAttribute) !== `${level}`)
         element.setAttribute(levelAttribute, `${level}`);
-      rule(placed, measured, needsMeasure, measured && parent !== undefined);
-      syncDividerInsets(placed);
-      if (measured) deepest = Math.max(deepest, own + 2);
-      if (kind === "Switcher")
-        switchers.push({ group: placed, own, enclosing });
-      else if (placed.slot) {
-        removeSlot(placed);
-        element.removeAttribute(arrangementAttribute);
+      if (kind === "PairList") {
+        rule(placed, false);
+        if (placed.slot) {
+          removeSlot(placed);
+          element.removeAttribute(arrangementAttribute);
+        }
+        if (placed.pairList) {
+          existingPairLists.push(placed.pairList);
+        } else {
+          placed.pairList = createPairList({
+            element: element as HTMLElement,
+            coordinator,
+            onRequirementChange: () => {
+              if (placed.parent) invalidate(placed.parent);
+            },
+          });
+        }
+        if (measured) deepest = Math.max(deepest, own + 2);
+        slotGroups.push({ group: placed, own, enclosing });
+      } else {
+        if (placed.pairList) {
+          placed.pairList.dispose();
+          placed.pairList = undefined;
+        }
+        rule(placed, measured, needsMeasure, measured && parent !== undefined);
+        syncDividerInsets(placed);
+        if (measured) deepest = Math.max(deepest, own + 2);
+        if (kind === "Switcher")
+          slotGroups.push({ group: placed, own, enclosing });
+        else if (placed.slot) {
+          removeSlot(placed);
+          element.removeAttribute(arrangementAttribute);
+        }
       }
       return { group: placed, level };
     }
@@ -758,6 +828,9 @@ export function registerAuthoredComposition(
         release(group);
         groups.delete(element);
       }
+    for (const rowEl of ownedPairRows)
+      if (!nextPairRows.has(rowEl)) releaseClaim(owner, rowEl);
+    ownedPairRows = nextPairRows;
     for (const containerEl of ownedContainers.keys())
       if (!nextContainers.has(containerEl))
         updateContainerFloor(containerEl, 0);
@@ -775,8 +848,9 @@ export function registerAuthoredComposition(
             ? nested
             : outermost,
       );
+    for (const rowEl of ownedPairRows) claim(owner, rowEl, nested);
 
-    lastSwitchers = switchers;
+    lastSlotGroups = slotGroups;
     lastDeepest = deepest;
     const kept = syncSlots();
 
@@ -785,6 +859,7 @@ export function registerAuthoredComposition(
     // member produces no report. A new slot is decided when it first reports.
     for (const group of groups.values()) group.requirement = stale;
     for (const group of kept) group.slot?.registration.invalidate();
+    for (const pairList of existingPairLists) pairList.refresh();
   }
 
   refresh();
@@ -797,6 +872,8 @@ export function registerAuthoredComposition(
       for (const containerEl of ownedContainers.keys())
         updateContainerFloor(containerEl, 0);
       ownedContainers.clear();
+      for (const rowEl of ownedPairRows) releaseClaim(owner, rowEl);
+      ownedPairRows.clear();
       for (const atom of atoms.values()) {
         measureAtom(atom, false);
         releaseClaim(owner, atom.element);

@@ -233,11 +233,9 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     }
     const read = (specifier) =>
       readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
-    // Core entries keep More out: neither carries its controller or rules,
-    // and the runtime never creates a MutationObserver.
+    // Core entries keep More out: neither carries its controller or rules.
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
       assert.doesNotMatch(read(entry), /data-axm-more/);
-    assert.doesNotMatch(read("@design-axioms/layout"), /MutationObserver/);
     const styleCss = read("@design-axioms/layout/style.css");
     assert.match(styleCss, /axiomatic-layout\\s*\\{/);
     assert.match(styleCss, /container-type:\\s*inline-size/);
@@ -261,6 +259,13 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.match(styleCss, /\\[data-axm-readable-box\\]/);
     assert.match(styleCss, /--axm-start-measure/);
     assert.match(styleCss, /--axm-readable-measure/);
+    assert.match(styleCss, /\\[data-axm="?PairList"?\\]/);
+    assert.match(styleCss, /\\[data-axm-pairs-layout="?aligned"?\\]/);
+    assert.match(styleCss, /\\[data-axm-pairs-layout="?stacked"?\\]/);
+    assert.match(styleCss, /\\[data-axm-pair-row\\]/);
+    assert.match(styleCss, /--axm-pair-key-track/);
+    assert.match(styleCss, /--axm-value-min-measure/);
+    assert.match(styleCss, /--axm-key-ceiling/);
     for (const entry of [
       "@design-axioms/layout",
       "@design-axioms/layout/style.css",
@@ -469,6 +474,61 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     registration.dispose();
     assert.equal(JSON.stringify(marks()), authored);
     assert.equal(tree(actions).length, elements);
+    assert.equal(observer.targets.size, 0);
+
+    // PairList in the packed adapter: publishes D1 attributes and cleans up completely on dispose.
+    const row = document.createElement("div");
+    row.setAttribute("data-axm-pair-row", "");
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    row.append(dt, dd);
+    const pairList = element("dl", "data-axm", "PairList", row);
+    document.body.append(pairList);
+    const pairMarksBefore = JSON.stringify(
+      tree(pairList).flatMap((each) =>
+        [...each.attributes]
+          .filter(([name]) => name.startsWith("data-axm"))
+          .map(([name, value]) => [name, value]),
+      ),
+    );
+    const pairReg = registerAuthoredComposition(pairList);
+    observer.deliver(
+      ...[...observer.targets].map((target) =>
+        target.getAttribute("data-axm-ruler") === "ceiling"
+          ? [target, 400, 1]
+          : target.getAttribute("data-axm-ruler") === "value-min"
+            ? [target, 200, 1]
+            : within(target, "ruler")
+              ? [target, 20, 1]
+              : [target, 600, 0],
+      ),
+    );
+    assert.equal(pairList.getAttribute("data-axm-pairs-layout"), "aligned");
+    const pairAdded = new Set(
+      tree(pairList).flatMap((each) =>
+        [...each.attributes]
+          .filter(([name]) => name.startsWith("data-axm"))
+          .map(([name, value]) => name + "=" + value),
+      ),
+    );
+    for (const expected of [
+      "data-axm-level=1",
+      "data-axm-pairs-layout=aligned",
+      "data-axm-mechanical=slot",
+      "data-axm-mechanical=ruler",
+    ])
+      assert.ok(pairAdded.has(expected), expected);
+    pairReg.dispose();
+    assert.equal(
+      JSON.stringify(
+        tree(pairList).flatMap((each) =>
+          [...each.attributes]
+            .filter(([name]) => name.startsWith("data-axm"))
+            .map(([name, value]) => [name, value]),
+        ),
+      ),
+      pairMarksBefore,
+    );
     assert.equal(observer.targets.size, 0);
   `);
 });
