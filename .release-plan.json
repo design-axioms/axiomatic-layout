@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.5",
-      "newVersion": "0.1.0-alpha.6",
+      "oldVersion": "0.1.0-alpha.6",
+      "newVersion": "0.1.0-alpha.7",
       "tagName": "alpha",
       "constraints": [
         {
@@ -18,5 +18,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-08)\n\n* @design-axioms/layout 0.1.0-alpha.6 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#29](https://github.com/design-axioms/axiomatic-layout/pull/29) Converge on data-axm* / --axm-* namespace and add Concept 2 semantic grammar ([@wycats](https://github.com/wycats))\n  * [#28](https://github.com/design-axioms/axiomatic-layout/pull/28) Add <axiomatic-layout> boundary, CSS-first authored defaults, and retire ./experimental/more ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* Other\n  * [#30](https://github.com/design-axioms/axiomatic-layout/pull/30) Add Living Architecture Showcase (/studies/showcase/) ([@wycats](https://github.com/wycats))\n* `@design-axioms/layout`\n  * [#26](https://github.com/design-axioms/axiomatic-layout/pull/26) Refresh 0.1.0-alpha.5 docs and vendored ts-docs reader ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-08)\n\n* @design-axioms/layout 0.1.0-alpha.7 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#32](https://github.com/design-axioms/axiomatic-layout/pull/32) feat(layout): add Shell primitive (D1 / D3 / D5 / D6) ([@wycats](https://github.com/wycats))\n  * [#31](https://github.com/design-axioms/axiomatic-layout/pull/31) feat(layout): add PairList primitive (D1 / D4) ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* `@design-axioms/layout`\n  * [#33](https://github.com/design-axioms/axiomatic-layout/pull/33) docs(showcase): graduate PairList and Shell to shipped packages/layout ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
