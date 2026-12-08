@@ -57,6 +57,24 @@ function removeAttrIfPresent(el: Element, name: string): boolean {
   return false;
 }
 
+function focusFirstVisibleIn(container: HTMLElement): boolean {
+  const candidates = container.querySelectorAll<HTMLElement>(
+    "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+  );
+  for (const el of candidates) {
+    if (el.hasAttribute("hidden") || el.closest("[hidden]")) continue;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    el.focus({ preventScroll: true });
+    if (container.ownerDocument?.activeElement === el) return true;
+  }
+  if (!container.hasAttribute("tabindex")) {
+    container.setAttribute("tabindex", "-1");
+  }
+  container.focus({ preventScroll: true });
+  return container.ownerDocument?.activeElement === container;
+}
+
 function resolveLengthPx(host: Element, cssValue: string): number {
   if (!cssValue || cssValue === "none") return 0;
   const probe = document.createElement("div");
@@ -248,6 +266,19 @@ export class ShellStudy implements StudyController {
       const showSecondaryTrigger =
         this.hasSecondary && secondaryState === "disclosed";
       if (this.secondaryTrigger.hidden !== !showSecondaryTrigger) {
+        if (
+          !showSecondaryTrigger &&
+          this.secondaryTrigger.ownerDocument?.activeElement ===
+            this.secondaryTrigger
+        ) {
+          if (secondaryState === "docked") {
+            focusFirstVisibleIn(this.secondary);
+          } else if (this.primaryTrigger && !this.primaryTrigger.hidden) {
+            this.primaryTrigger.focus({ preventScroll: true });
+          } else if (this.main) {
+            focusFirstVisibleIn(this.main);
+          }
+        }
         this.secondaryTrigger.hidden = !showSecondaryTrigger;
       }
       if (showSecondaryTrigger) {

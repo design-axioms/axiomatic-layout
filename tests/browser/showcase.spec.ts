@@ -295,6 +295,38 @@ test.describe("Living Architecture Showcase", () => {
       }),
     ).toEqual({ popoverOpen: false, sameActive: true });
 
+    // Trigger -> docked outline focus transfer: focusing the outline trigger
+    // in 2-region disclosed layout and widening to 3-region docked layout must
+    // move focus into the newly docked outline before hiding the trigger.
+    await page.click("#specimen-4 [data-width-preset='820']");
+    await page.waitForTimeout(150);
+    await page.evaluate(() => {
+      const trigger = document.getElementById("s4-outline-trigger")!;
+      trigger.focus();
+      const slider = document.querySelector<HTMLInputElement>(
+        "#specimen-4 [data-width-slider]",
+      )!;
+      slider.value = "1120";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.waitForTimeout(150);
+    expect(
+      await page.evaluate(() => {
+        const trigger = document.getElementById("s4-outline-trigger")!;
+        const outline = document.getElementById("s4-shell-outline")!;
+        const active = document.activeElement;
+        return {
+          triggerHidden: trigger.hidden,
+          focusInsideOutline: Boolean(active && outline.contains(active)),
+          activeTag: active?.tagName.toLowerCase(),
+        };
+      }),
+    ).toEqual({
+      triggerHidden: true,
+      focusInsideOutline: true,
+      activeTag: "a",
+    });
+
     await page.click("#specimen-4 [data-s4-header='more']");
     await page.waitForTimeout(120);
     expect(
