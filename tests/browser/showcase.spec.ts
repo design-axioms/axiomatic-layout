@@ -248,7 +248,10 @@ test.describe("Living Architecture Showcase", () => {
     // open and focus on the exact same DOM node; expanding back to docked
     // closes the popover while retaining focus on that node.
     await page.click("#specimen-4 [data-width-preset='1120']");
-    await page.waitForTimeout(150);
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "3",
+    );
     await page.evaluate(() => {
       const link = document.querySelector<HTMLAnchorElement>(
         "#s4-shell-nav a[aria-current='page']",
@@ -262,18 +265,19 @@ test.describe("Living Architecture Showcase", () => {
       slider.value = "360";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await page.waitForTimeout(150);
-    expect(
-      await page.evaluate(() => {
-        const nav = document.getElementById("s4-shell-nav")!;
-        const ref = (window as unknown as { __s4FocusedLink?: Element })
-          .__s4FocusedLink;
-        return {
-          popoverOpen: nav.matches(":popover-open"),
-          sameActive: document.activeElement === ref,
-        };
-      }),
-    ).toEqual({ popoverOpen: true, sameActive: true });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const nav = document.getElementById("s4-shell-nav")!;
+          const ref = (window as unknown as { __s4FocusedLink?: Element })
+            .__s4FocusedLink;
+          return {
+            popoverOpen: nav.matches(":popover-open"),
+            sameActive: document.activeElement === ref,
+          };
+        }),
+      )
+      .toEqual({ popoverOpen: true, sameActive: true });
 
     await page.evaluate(() => {
       const slider = document.querySelector<HTMLInputElement>(
@@ -282,24 +286,28 @@ test.describe("Living Architecture Showcase", () => {
       slider.value = "1120";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await page.waitForTimeout(150);
-    expect(
-      await page.evaluate(() => {
-        const nav = document.getElementById("s4-shell-nav")!;
-        const ref = (window as unknown as { __s4FocusedLink?: Element })
-          .__s4FocusedLink;
-        return {
-          popoverOpen: nav.matches(":popover-open"),
-          sameActive: document.activeElement === ref,
-        };
-      }),
-    ).toEqual({ popoverOpen: false, sameActive: true });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const nav = document.getElementById("s4-shell-nav")!;
+          const ref = (window as unknown as { __s4FocusedLink?: Element })
+            .__s4FocusedLink;
+          return {
+            popoverOpen: nav.matches(":popover-open"),
+            sameActive: document.activeElement === ref,
+          };
+        }),
+      )
+      .toEqual({ popoverOpen: false, sameActive: true });
 
     // Trigger -> docked outline focus transfer: focusing the outline trigger
     // in 2-region disclosed layout and widening to 3-region docked layout must
     // move focus into the newly docked outline before hiding the trigger.
     await page.click("#specimen-4 [data-width-preset='820']");
-    await page.waitForTimeout(150);
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "2",
+    );
     await page.evaluate(() => {
       const trigger = document.getElementById("s4-outline-trigger")!;
       trigger.focus();
@@ -309,23 +317,24 @@ test.describe("Living Architecture Showcase", () => {
       slider.value = "1120";
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await page.waitForTimeout(150);
-    expect(
-      await page.evaluate(() => {
-        const trigger = document.getElementById("s4-outline-trigger")!;
-        const outline = document.getElementById("s4-shell-outline")!;
-        const active = document.activeElement;
-        return {
-          triggerHidden: trigger.hidden,
-          focusInsideOutline: Boolean(active && outline.contains(active)),
-          activeTag: active?.tagName.toLowerCase(),
-        };
-      }),
-    ).toEqual({
-      triggerHidden: true,
-      focusInsideOutline: true,
-      activeTag: "a",
-    });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const trigger = document.getElementById("s4-outline-trigger")!;
+          const outline = document.getElementById("s4-shell-outline")!;
+          const active = document.activeElement;
+          return {
+            triggerHidden: trigger.hidden,
+            focusInsideOutline: Boolean(active && outline.contains(active)),
+            activeTag: active?.tagName.toLowerCase(),
+          };
+        }),
+      )
+      .toEqual({
+        triggerHidden: true,
+        focusInsideOutline: true,
+        activeTag: "a",
+      });
 
     await page.click("#specimen-4 [data-s4-header='more']");
     await page.waitForTimeout(120);
