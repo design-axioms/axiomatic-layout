@@ -281,9 +281,40 @@ export function registerAuthoredComposition(
   root: HTMLElement,
   coordinator: SwitcherCoordinator = switcherCoordinator(root.ownerDocument),
 ): AuthoredComposition {
-  if (root.getAttribute(groupAttribute) === shellKind) {
-    return registerShell(root, coordinator);
-  }
+  let isShell = root.getAttribute(groupAttribute) === shellKind;
+  let active: AuthoredComposition | undefined = isShell
+    ? registerShell(root, coordinator)
+    : registerGroupComposition(root, coordinator);
+  let disposed = false;
+
+  return {
+    refresh() {
+      if (disposed) return;
+      const nextIsShell = root.getAttribute(groupAttribute) === shellKind;
+      if (!active || nextIsShell !== isShell) {
+        active?.dispose();
+        active = undefined;
+        isShell = nextIsShell;
+        active = isShell
+          ? registerShell(root, coordinator)
+          : registerGroupComposition(root, coordinator);
+        return;
+      }
+      active.refresh();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      active?.dispose();
+      active = undefined;
+    },
+  };
+}
+
+function registerGroupComposition(
+  root: HTMLElement,
+  coordinator: SwitcherCoordinator,
+): AuthoredComposition {
   const owner: Claimant = {
     name: "another authored composition",
     remedy: "Refresh or dispose that one first",

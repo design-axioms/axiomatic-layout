@@ -380,6 +380,53 @@ test("axiomatic-layout handles live swap between Shell and Stack and disposes cl
   ).toBe(false);
 });
 
+test("toggling rail hidden at a fixed width automatically re-evaluates Shell without refresh() or resize", async ({
+  page,
+}) => {
+  await page.goto("/qualification/shell.html");
+  const host = page.locator("#cmd-host");
+  const shell = page.locator("#cmd-shell");
+  const secondary = page.locator("#cmd-outline");
+  const outlineTrigger = page.locator("#cmd-outline-trigger");
+
+  await painted(shell);
+  await offerSlotWidth(host, shell, 900);
+  expect((await readShellState(shell)).regions).toBe("3");
+
+  // Hide secondary rail at fixed 900px width without calling refresh()
+  await secondary.evaluate((el: HTMLElement) => {
+    el.hidden = true;
+  });
+  await painted(shell);
+  expect((await readShellState(shell)).regions).toBe("2");
+  await expect(outlineTrigger).toBeHidden();
+
+  // Unhide secondary rail at fixed 900px width without calling refresh()
+  await secondary.evaluate((el: HTMLElement) => {
+    el.hidden = false;
+  });
+  await painted(shell);
+  expect((await readShellState(shell)).regions).toBe("3");
+  await expect(outlineTrigger).toBeHidden();
+
+  // Narrow to 700px (2-col), hide secondary, then unhide secondary -> trigger appears automatically
+  await offerSlotWidth(host, shell, 700);
+  expect((await readShellState(shell)).regions).toBe("2");
+  await expect(outlineTrigger).toBeVisible();
+
+  await secondary.evaluate((el: HTMLElement) => {
+    el.hidden = true;
+  });
+  await painted(shell);
+  await expect(outlineTrigger).toBeHidden();
+
+  await secondary.evaluate((el: HTMLElement) => {
+    el.hidden = false;
+  });
+  await painted(shell);
+  await expect(outlineTrigger).toBeVisible();
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

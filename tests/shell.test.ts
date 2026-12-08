@@ -538,6 +538,79 @@ test("honors defaultPrevented on trigger clicks and records ancestor within clai
   outerReg.dispose();
 });
 
+test("moves focus out of collapsing docked primary rail, re-dispatches in-place kind swap on refresh, and invalidates on visibility probe", () => {
+  const h = makeShellHarness("commandfor");
+
+  // Author a collapse trigger inside the docked primary rail itself
+  const innerToggle = h.doc.createElement("button");
+  innerToggle.setAttribute("command", "toggle-popover");
+  innerToggle.setAttribute("commandfor", "shell-nav");
+  h.primary.append(innerToggle);
+
+  // Remove external primaryTrigger so fallback goes to main (also test external trigger priority first)
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  // Focus innerToggle inside docked rail and click it -> focus moves to visible external primaryTrigger
+  innerToggle.focus();
+  assert.equal(h.doc.activeElement, innerToggle);
+  h.doc.dispatch(innerToggle, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.doc.activeElement, h.primaryTrigger);
+
+  // Uncollapse and remove external primaryTrigger; collapsing from inside rail moves focus to main
+  h.shell.removeAttribute("data-axm-shell-collapsed");
+  h.primaryTrigger.remove();
+  reg.refresh();
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  innerToggle.focus();
+  h.doc.dispatch(innerToggle, "click");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.doc.activeElement, h.mainLink);
+
+  // Visibility probe invalidation: hide secondary and deliver probe size change -> drops to 1
+  h.shell.removeAttribute("data-axm-shell-collapsed");
+  reg.refresh();
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  h.secondary.hidden = true;
+  const observer = Deliveries.created.at(-1)!;
+  const secProbe = h.shell.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "shell-secondary-present",
+  )!;
+  observer.deliver([secProbe, 1, 1]);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+
+  // In-place kind swap on the exact same root element: Shell -> Stack -> Shell
+  h.shell.setAttribute("data-axm", "Stack");
+  h.primary.remove();
+  h.main.remove();
+  h.secondary.remove();
+  const atom = h.doc.createElement("span");
+  atom.setAttribute("data-axm-atom", "");
+  h.shell.append(atom);
+  reg.refresh();
+  assert.equal(h.shell.hasAttribute("data-axm-shell-regions"), false);
+  assert.equal(h.shell.getAttribute("data-axm-level"), "1");
+
+  // Swap back in place from Stack -> Shell
+  atom.remove();
+  h.shell.setAttribute("data-axm", "Shell");
+  h.shell.append(h.primary, h.main);
+  reg.refresh();
+  assert.equal(h.shell.hasAttribute("data-axm-level"), false);
+  assert.equal(
+    h.shell.children.some(
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
+    ),
+    true,
+  );
+
+  reg.dispose();
+});
+
 test("AxiomaticLayout custom element registers Shell, supports live swap to Stack, and disposes cleanly", async () => {
   let activeDocument = new ShellFakeDocument();
   const registryMap = new Map<string, CustomElementConstructor>();

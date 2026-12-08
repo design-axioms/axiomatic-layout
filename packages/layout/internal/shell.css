@@ -181,3 +181,35 @@
   inline-size: max-content;
   column-gap: inherit;
 }
+
+/* Visibility and collapse signals: direct mechanical children of Shell (at
+   the same shallow depth as `slot`) observed by the shared ResizeObserver so
+   toggling hidden on a rail or data-axm-shell-collapsed on Shell re-evaluates
+   automatically without a MutationObserver or depth-order loops. */
+[data-axm="Shell"]
+  > :is(
+    [data-axm-mechanical="shell-primary-present"],
+    [data-axm-mechanical="shell-secondary-present"]
+  ) {
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+[data-axm="Shell"]
+  > [data-axm-shell-region="primary"]:not([hidden])
+  ~ [data-axm-mechanical="shell-primary-present"] {
+  block-size: 2px;
+}
+
+[data-axm="Shell"][data-axm-shell-collapsed]:not(
+    [data-axm-shell-collapsed="false"]
+  )
+  > [data-axm-mechanical="shell-primary-present"] {
+  inline-size: 2px;
+}
+
+[data-axm="Shell"]
+  > [data-axm-shell-region="secondary"]:not([hidden])
+  ~ [data-axm-mechanical="shell-secondary-present"] {
+  block-size: 2px;
+}

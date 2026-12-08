@@ -390,6 +390,8 @@ export function registerShell(
   let navWidth: number | undefined;
   let outlineWidth: number | undefined;
   let gapPx: number | undefined;
+  let primaryPresenceKey: string | undefined;
+  let secondaryPresenceKey: string | undefined;
 
   let slotHolder: HTMLElement | undefined;
   let slotPadding: HTMLElement | undefined;
@@ -397,6 +399,8 @@ export function registerShell(
   let slotBelow = 0;
 
   let metricsHolder: HTMLElement | undefined;
+  let primaryPresentProbe: HTMLElement | undefined;
+  let secondaryPresentProbe: HTMLElement | undefined;
   const metricStops: (() => void)[] = [];
 
   const claimedRegions = new Set<HTMLElement>();
@@ -509,6 +513,46 @@ export function registerShell(
       root.append(metricsHolder);
     } else if (metricsHolder.parentNode !== root) {
       root.append(metricsHolder);
+    }
+
+    if (!primaryPresentProbe) {
+      primaryPresentProbe = createMechanical("shell-primary-present");
+      metricStops.push(
+        coordinator.measure(primaryPresentProbe, (entry) => {
+          const box = entry.contentBoxSize[0];
+          if (!box) return;
+          const key = `${box.inlineSize}x${box.blockSize}`;
+          if (key === primaryPresenceKey) return;
+          primaryPresenceKey = key;
+          decision.invalidate();
+        }),
+      );
+      root.append(primaryPresentProbe);
+    } else if (
+      primaryPresentProbe.parentNode !== root ||
+      root.children[root.children.length - 2] !== primaryPresentProbe
+    ) {
+      root.append(primaryPresentProbe);
+    }
+
+    if (!secondaryPresentProbe) {
+      secondaryPresentProbe = createMechanical("shell-secondary-present");
+      metricStops.push(
+        coordinator.measure(secondaryPresentProbe, (entry) => {
+          const box = entry.contentBoxSize[0];
+          if (!box) return;
+          const key = `${box.inlineSize}x${box.blockSize}`;
+          if (key === secondaryPresenceKey) return;
+          secondaryPresenceKey = key;
+          decision.invalidate();
+        }),
+      );
+      root.append(secondaryPresentProbe);
+    } else if (
+      secondaryPresentProbe.parentNode !== root ||
+      root.children[root.children.length - 1] !== secondaryPresentProbe
+    ) {
+      root.append(secondaryPresentProbe);
     }
   }
 
@@ -780,9 +824,14 @@ export function registerShell(
 
   function firstVisibleTrigger(
     role: "primary" | "secondary",
+    excludeContainer?: Element,
   ): HTMLElement | undefined {
     for (const record of triggers.values()) {
-      if (record.region === role && !isElementHidden(record.element)) {
+      if (
+        record.region === role &&
+        !isElementHidden(record.element) &&
+        (!excludeContainer || !excludeContainer.contains(record.element))
+      ) {
         return record.element;
       }
     }
@@ -820,10 +869,22 @@ export function registerShell(
       hasPublishedOnce &&
       nextState === "disclosed" &&
       prevState === "docked" &&
-      !userCollapsed &&
       focusedChild &&
       !rail.matches(":popover-open")
     ) {
+      if (userCollapsed) {
+        const externalTrigger = firstVisibleTrigger(
+          rail === regions?.primary ? "primary" : "secondary",
+          rail,
+        );
+        if (externalTrigger) {
+          externalTrigger.focus({ preventScroll: true });
+        } else if (regions) {
+          focusFirstVisibleIn(regions.main, rootNode, doc);
+        }
+        setAttrIfChanged(rail, regionStateAttribute, nextState);
+        return;
+      }
       setAttrIfChanged(rail, regionStateAttribute, nextState);
       const withShow = rail as HTMLElement & {
         showPopover?: (options?: { source?: HTMLElement }) => void;
@@ -834,6 +895,26 @@ export function registerShell(
       if (getActiveElement(rootNode, doc) !== focusedChild) {
         focusedChild.focus({ preventScroll: true });
       }
+      return;
+    }
+
+    if (
+      nextState === "disclosed" &&
+      userCollapsed &&
+      focusedChild &&
+      rail.matches(":popover-open")
+    ) {
+      const externalTrigger = firstVisibleTrigger(
+        rail === regions?.primary ? "primary" : "secondary",
+        rail,
+      );
+      if (externalTrigger) {
+        externalTrigger.focus({ preventScroll: true });
+      } else if (regions) {
+        focusFirstVisibleIn(regions.main, rootNode, doc);
+      }
+      setAttrIfChanged(rail, regionStateAttribute, nextState);
+      rail.hidePopover();
       return;
     }
 
@@ -1090,6 +1171,10 @@ export function registerShell(
       slotPadding = undefined;
       metricsHolder?.remove();
       metricsHolder = undefined;
+      primaryPresentProbe?.remove();
+      primaryPresentProbe = undefined;
+      secondaryPresentProbe?.remove();
+      secondaryPresentProbe = undefined;
 
       for (const record of triggers.values()) restoreTriggerRecord(record);
       triggers.clear();
