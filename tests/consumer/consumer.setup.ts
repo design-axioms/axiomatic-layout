@@ -36,6 +36,7 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     "esbuild",
     "qualification/fixture.ts",
     "qualification/layout.css",
+    "qualification/shell-only.css",
     "--bundle",
     "--format=esm",
     "--target=es2024",
@@ -130,6 +131,7 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     ).sort();
   const module = fromConsumer(path.join(installed, "dist/index.js"));
   const stylesheet = fromConsumer(path.join(installed, "dist/style.css"));
+  const shellStylesheet = fromConsumer(path.join(installed, "dist/shell.css"));
   const indexSource = fs.readFileSync(
     path.join(installed, "dist/index.js"),
     "utf8",
@@ -157,9 +159,11 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     [
       module,
       ...indexChunks,
+      shellStylesheet,
       stylesheet,
       "qualification/fixture.ts",
       "qualification/layout.css",
+      "qualification/shell-only.css",
     ].sort(),
   );
 

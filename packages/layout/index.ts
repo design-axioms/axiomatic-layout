@@ -5,6 +5,17 @@ import {
   type AuthoredComposition,
 } from "./internal/authored-elements.ts";
 
+export type ShellRegionLayout = "1" | "2" | "2-outline" | "3";
+export type ShellRegionState = "docked" | "disclosed";
+
+export interface ShellChangeDetail {
+  readonly regions: ShellRegionLayout;
+  readonly collapsed: boolean;
+  readonly primaryState: ShellRegionState;
+  readonly secondaryState: ShellRegionState;
+  readonly source: HTMLElement | null;
+}
+
 const axiomaticLayoutTag = "axiomatic-layout";
 
 const BaseElement: typeof HTMLElement =

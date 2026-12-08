@@ -1,3 +1,5 @@
+@import "./mechanical.css";
+
 /* Axiomatic primitives. This stylesheet owns the geometry of groups: flow,
    sizing, gap lengths, semantic attachment tiers, row-only dividers, overflow,
    and the arrangement of a Switcher. It depends only on `data-axm*`
@@ -149,25 +151,4 @@
 :where([data-axm="Shelf"], [data-axm="Switcher"][data-axm-arrangement="row"])
   > * {
   --axm-unbounded-direction: row;
-}
-
-/* Measurement boxes. They take no space, paint nothing, and are observed by
-   the coordinator's ResizeObserver; nothing reads their rectangles. */
-[data-axm-mechanical] {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  visibility: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-/* The slot: the Switcher's content-box inline size at zero height, so an
-   arrangement change, which alters the Switcher's height, cannot resize it. */
-[data-axm-mechanical="slot"] {
-  inset-inline-end: 0;
-  padding-inline: inherit;
-}
-[data-axm-mechanical="slot"],
-[data-axm-mechanical="slot"] > * {
-  block-size: 0;
 }
