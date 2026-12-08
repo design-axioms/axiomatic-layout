@@ -45,6 +45,7 @@ interface ShellRegions {
   readonly primary: HTMLElement | undefined;
   readonly main: HTMLElement;
   readonly secondary: HTMLElement | undefined;
+  readonly around: readonly Element[];
 }
 
 interface TriggerRecord {
@@ -284,6 +285,7 @@ function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
       `This Shell already belongs to ${rootConflict.holder.name}. ${rootConflict.holder.remedy}`,
     );
   }
+  const around: Element[] = [];
   for (let each = root.parentElement; each; each = each.parentElement) {
     const found = conflict(owner, each, beneath);
     if (found) {
@@ -291,6 +293,7 @@ function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
         `This Shell is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
       );
     }
+    around.push(each);
   }
 
   let primary: HTMLElement | undefined;
@@ -359,7 +362,7 @@ function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
     );
   }
 
-  return { primary, main, secondary };
+  return { primary, main, secondary, around };
 }
 
 /**
@@ -397,6 +400,7 @@ export function registerShell(
   const metricStops: (() => void)[] = [];
 
   const claimedRegions = new Set<HTMLElement>();
+  const claimedAncestors = new Set<Element>();
   const regionListeners = new Map<HTMLElement, AbortController>();
   const triggers = new Map<HTMLElement, TriggerRecord>();
   const closeControls = new Set<Element>();
@@ -669,7 +673,7 @@ export function registerShell(
     rootNode.addEventListener(
       "click",
       (event) => {
-        if (disposed || !regions) return;
+        if (disposed || !regions || event.defaultPrevented) return;
         const target = event.target as Node | null;
         if (!target) return;
 
@@ -1027,6 +1031,7 @@ export function registerShell(
     const nextClaimed = new Set<HTMLElement>([next.main]);
     if (next.primary) nextClaimed.add(next.primary);
     if (next.secondary) nextClaimed.add(next.secondary);
+    const nextAncestors = new Set<Element>(next.around);
 
     for (const prev of claimedRegions) {
       if (!nextClaimed.has(prev)) {
@@ -1035,10 +1040,20 @@ export function registerShell(
         claimedRegions.delete(prev);
       }
     }
+    for (const prev of claimedAncestors) {
+      if (!nextAncestors.has(prev)) {
+        releaseClaim(owner, prev);
+        claimedAncestors.delete(prev);
+      }
+    }
     claim(owner, root, containerChildren);
     for (const region of nextClaimed) {
       claim(owner, region, placed);
       claimedRegions.add(region);
+    }
+    for (const ancestor of nextAncestors) {
+      claim(owner, ancestor, beneath);
+      claimedAncestors.add(ancestor);
     }
 
     ancestors.resubscribe();
@@ -1090,6 +1105,10 @@ export function registerShell(
         releaseClaim(owner, region);
       }
       claimedRegions.clear();
+      for (const ancestor of claimedAncestors) {
+        releaseClaim(owner, ancestor);
+      }
+      claimedAncestors.clear();
       regions = undefined;
     },
   };

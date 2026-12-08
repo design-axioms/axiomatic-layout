@@ -486,6 +486,58 @@ test("preserves authored hidden state on triggers, restores tabindex=-1 focus wh
   assert.equal(nestedClose.hasAttribute("data-axm-shell-close"), false);
 });
 
+test("honors defaultPrevented on trigger clicks and records ancestor within claims symmetrically", () => {
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  // Canceled click on disclosed trigger does not open popover
+  h.deliver({ slot: 500 });
+  h.primaryTrigger.addEventListener("click", (event) => {
+    event.preventDefault();
+  });
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.primary.matches(":popover-open"), false);
+
+  // Canceled click on docked trigger does not collapse rail
+  h.deliver({ slot: 900 });
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), false);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  reg.dispose();
+
+  // Ancestor within claim prevents enclosing sealed atom regardless of registration order
+  const doc = new ShellFakeDocument();
+  const outerSwitcher = doc.createElement("div");
+  outerSwitcher.setAttribute("data-axm", "Switcher");
+  const sealedAtom = doc.createElement("div");
+  sealedAtom.setAttribute("data-axm-atom", "");
+  const innerShell = doc.createElement("div");
+  innerShell.setAttribute("data-axm", "Shell");
+  const main = doc.createElement("main");
+  main.setAttribute("data-axm-shell-region", "main");
+  innerShell.append(main);
+  sealedAtom.append(innerShell);
+  outerSwitcher.append(sealedAtom);
+  doc.body.append(outerSwitcher);
+
+  // Shell registered first -> outer Switcher trying to seal ancestor must throw
+  const shellReg = registerAuthoredComposition(
+    innerShell as unknown as HTMLElement,
+  );
+  assert.throws(
+    () => registerAuthoredComposition(outerSwitcher as unknown as HTMLElement),
+    /contains a Shell/,
+  );
+  shellReg.dispose();
+
+  // Now outer Switcher can register cleanly after Shell disposed
+  const outerReg = registerAuthoredComposition(
+    outerSwitcher as unknown as HTMLElement,
+  );
+  outerReg.dispose();
+});
+
 test("AxiomaticLayout custom element registers Shell, supports live swap to Stack, and disposes cleanly", async () => {
   let activeDocument = new ShellFakeDocument();
   const registryMap = new Map<string, CustomElementConstructor>();
