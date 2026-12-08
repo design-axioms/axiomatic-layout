@@ -627,29 +627,25 @@ export function registerShell(
     }
   }
 
-  function syncTriggerAria(): void {
-    if (!regions) return;
+  function syncTriggerAria(interrupted: () => boolean = () => disposed): void {
+    if (!regions || interrupted()) return;
     const { primary, secondary } = regions;
     const hasPrimary = Boolean(primary && !isElementHidden(primary));
     const hasSecondary = Boolean(secondary && !isElementHidden(secondary));
-    for (const record of triggers.values()) {
-      if (record.region === "primary") {
-        const open =
-          hasPrimary &&
-          primary !== undefined &&
-          (primaryState === "docked" || primary.matches(":popover-open"));
-        const nextVal = String(open);
-        setAttrIfChanged(record.element, "aria-expanded", nextVal);
-        record.appliedAriaExpanded = nextVal;
-      } else {
-        const open =
-          hasSecondary &&
-          secondary !== undefined &&
-          (secondaryState === "docked" || secondary.matches(":popover-open"));
-        const nextVal = String(open);
-        setAttrIfChanged(record.element, "aria-expanded", nextVal);
-        record.appliedAriaExpanded = nextVal;
-      }
+    for (const record of Array.from(triggers.values())) {
+      if (interrupted()) return;
+      const open =
+        record.region === "primary"
+          ? hasPrimary &&
+            primary !== undefined &&
+            (primaryState === "docked" || primary.matches(":popover-open"))
+          : hasSecondary &&
+            secondary !== undefined &&
+            (secondaryState === "docked" || secondary.matches(":popover-open"));
+      const nextVal = String(open);
+      record.appliedAriaExpanded = nextVal;
+      setAttrIfChanged(record.element, "aria-expanded", nextVal);
+      if (interrupted()) return;
     }
   }
 
@@ -886,59 +882,62 @@ export function registerShell(
     );
   }
 
+  type OwnedInvokerKey =
+    | "appliedCommand"
+    | "appliedCommandFor"
+    | "appliedPopoverTarget"
+    | "appliedPopoverTargetAction";
+
+  function writeOwnedAttr(
+    record: TriggerRecord,
+    field: OwnedInvokerKey,
+    attr: string,
+    value: string | null,
+    interrupted: () => boolean,
+  ): boolean {
+    if (interrupted()) return false;
+    record[field] = value;
+    if (value === null) removeAttrIfPresent(record.element, attr);
+    else setAttrIfChanged(record.element, attr, value);
+    return !interrupted();
+  }
+
   function applyInvokerAttributes(
     record: TriggerRecord,
     disclosed: boolean,
+    interrupted: () => boolean,
   ): void {
-    const { element, targetId } = record;
-    if (!disclosed) {
-      removeAttrIfPresent(element, "command");
-      removeAttrIfPresent(element, "commandfor");
-      removeAttrIfPresent(element, "popovertarget");
-      removeAttrIfPresent(element, "popovertargetaction");
-      record.appliedCommand = null;
-      record.appliedCommandFor = null;
-      record.appliedPopoverTarget = null;
-      record.appliedPopoverTargetAction = null;
-      return;
-    }
     const hadCommandFor =
-      record.origCommandFor !== null || record.origCommand !== null;
-    const hadPopoverTarget = record.origPopoverTarget !== null;
-    const useBoth = !hadCommandFor && !hadPopoverTarget;
-
-    if (hadCommandFor || useBoth) {
-      const nextCmd = record.origCommand ?? "toggle-popover";
-      setAttrIfChanged(element, "command", nextCmd);
-      setAttrIfChanged(element, "commandfor", targetId);
-      record.appliedCommand = nextCmd;
-      record.appliedCommandFor = targetId;
-    } else {
-      removeAttrIfPresent(element, "command");
-      removeAttrIfPresent(element, "commandfor");
-      record.appliedCommand = null;
-      record.appliedCommandFor = null;
-    }
-
-    if (hadPopoverTarget || useBoth) {
-      setAttrIfChanged(element, "popovertarget", targetId);
-      record.appliedPopoverTarget = targetId;
-      if (record.origPopoverTargetAction !== null) {
-        setAttrIfChanged(
-          element,
-          "popovertargetaction",
-          record.origPopoverTargetAction,
-        );
-        record.appliedPopoverTargetAction = record.origPopoverTargetAction;
-      } else {
-        removeAttrIfPresent(element, "popovertargetaction");
-        record.appliedPopoverTargetAction = null;
-      }
-    } else {
-      removeAttrIfPresent(element, "popovertarget");
-      removeAttrIfPresent(element, "popovertargetaction");
-      record.appliedPopoverTarget = null;
-      record.appliedPopoverTargetAction = null;
+      disclosed &&
+      (record.origCommandFor !== null || record.origCommand !== null);
+    const hadPopoverTarget = disclosed && record.origPopoverTarget !== null;
+    const useBoth = disclosed && !hadCommandFor && !hadPopoverTarget;
+    const writes: readonly [OwnedInvokerKey, string, string | null][] = [
+      [
+        "appliedCommand",
+        "command",
+        hadCommandFor || useBoth
+          ? (record.origCommand ?? "toggle-popover")
+          : null,
+      ],
+      [
+        "appliedCommandFor",
+        "commandfor",
+        hadCommandFor || useBoth ? record.targetId : null,
+      ],
+      [
+        "appliedPopoverTarget",
+        "popovertarget",
+        hadPopoverTarget || useBoth ? record.targetId : null,
+      ],
+      [
+        "appliedPopoverTargetAction",
+        "popovertargetaction",
+        hadPopoverTarget || useBoth ? record.origPopoverTargetAction : null,
+      ],
+    ];
+    for (const [field, attr, value] of writes) {
+      if (!writeOwnedAttr(record, field, attr, value, interrupted)) return;
     }
   }
 
@@ -1192,25 +1191,34 @@ export function registerShell(
         if (interrupted()) return;
         if (record.region === "primary") {
           if (!hasPrimary) {
-            applyInvokerAttributes(record, false);
+            applyInvokerAttributes(record, false, interrupted);
+            if (interrupted()) return;
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
                 focusFirstVisibleIn(main, rootNode, doc);
                 if (interrupted()) return;
               }
-              setElementHidden(record.element, true);
               record.shellHid = true;
+              setElementHidden(record.element, true);
+              if (interrupted()) return;
             }
           } else {
             if (record.shellHid) {
-              setElementHidden(record.element, record.origHidden);
               record.shellHid = false;
+              setElementHidden(record.element, record.origHidden);
+              if (interrupted()) return;
             }
-            applyInvokerAttributes(record, nextPrimaryState === "disclosed");
+            applyInvokerAttributes(
+              record,
+              nextPrimaryState === "disclosed",
+              interrupted,
+            );
+            if (interrupted()) return;
           }
         } else {
           if (!hasSecondary || nextSecondaryState === "docked") {
-            applyInvokerAttributes(record, false);
+            applyInvokerAttributes(record, false, interrupted);
+            if (interrupted()) return;
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
                 if (
@@ -1227,21 +1235,24 @@ export function registerShell(
                 }
                 if (interrupted()) return;
               }
-              setElementHidden(record.element, true);
               record.shellHid = true;
+              setElementHidden(record.element, true);
+              if (interrupted()) return;
             }
           } else {
             if (record.shellHid) {
-              setElementHidden(record.element, record.origHidden);
               record.shellHid = false;
+              setElementHidden(record.element, record.origHidden);
+              if (interrupted()) return;
             }
-            applyInvokerAttributes(record, true);
+            applyInvokerAttributes(record, true, interrupted);
+            if (interrupted()) return;
           }
         }
       }
 
       if (interrupted()) return;
-      syncTriggerAria();
+      syncTriggerAria(interrupted);
     });
   }
 

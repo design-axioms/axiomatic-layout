@@ -1029,3 +1029,29 @@ test("preserves application focusin redirects instead of falling back to rail co
 
   reg.dispose();
 });
+
+test("stops invoker attribute writes cleanly when a trigger attribute reaction disposes Shell", () => {
+  const h = makeShellHarness("aria-only");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primaryTrigger.hasAttribute("command"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+
+  const origSetAttr = h.primaryTrigger.setAttribute.bind(h.primaryTrigger);
+  h.primaryTrigger.setAttribute = (name: string, value: string) => {
+    origSetAttr(name, value);
+    if (name === "command") {
+      reg.dispose();
+    }
+  };
+
+  // Narrowing to 500px tries to promote aria-only trigger -> dispose on "command"
+  h.deliver({ slot: 500 });
+  assert.equal(h.primaryTrigger.hasAttribute("command"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("popovertargetaction"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("aria-expanded"), false);
+});
