@@ -986,3 +986,46 @@ test("validates kind swaps before disposing active registration in registerAutho
   innerReg.dispose();
   shellReg.dispose();
 });
+
+test("preserves application focusin redirects instead of falling back to rail container", () => {
+  // 1. Widening 700 -> 900 docks secondary rail while secondaryTrigger is focused,
+  // and outlineLink's focusin handler redirects focus to mainLink (no fallback onto secondary)
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 700 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  h.secondaryTrigger.focus();
+  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+
+  h.outlineLink.addEventListener("focusin", () => {
+    h.mainLink.focus();
+  });
+
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.doc.activeElement, h.mainLink);
+  assert.equal(h.secondary.hasAttribute("tabindex"), false);
+
+  // 2. Collapsing docked primary rail from inside preserves an external trigger focusin redirect
+  const customDest = h.doc.createElement("button");
+  h.main.append(customDest);
+  const inRailToggle = h.doc.createElement("button");
+  inRailToggle.setAttribute("command", "toggle-popover");
+  inRailToggle.setAttribute("commandfor", "shell-nav");
+  h.primary.append(inRailToggle);
+  reg.refresh();
+  h.deliver({ slot: 900 });
+  inRailToggle.focus();
+  let redirectExternal = true;
+  h.primaryTrigger.addEventListener("focusin", () => {
+    if (redirectExternal) {
+      redirectExternal = false;
+      customDest.focus();
+    }
+  });
+  h.doc.dispatch(inRailToggle, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.doc.activeElement, customDest);
+
+  reg.dispose();
+});

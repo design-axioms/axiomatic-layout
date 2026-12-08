@@ -208,21 +208,33 @@ function findFirstFocusable(container: HTMLElement): HTMLElement | undefined {
   return undefined;
 }
 
+function focusMoved(
+  intended: Element,
+  before: Element | null,
+  rootNode: Node,
+  doc: Document,
+): boolean {
+  const after = getActiveElement(rootNode, doc);
+  if (after === intended) return true;
+  return after !== null && after !== before && after !== doc.body;
+}
+
 function focusFirstVisibleIn(
   container: HTMLElement,
   rootNode: Node,
   doc: Document,
 ): boolean {
+  const before = getActiveElement(rootNode, doc);
   const candidate = findFirstFocusable(container);
   if (candidate) {
     candidate.focus({ preventScroll: true });
-    if (getActiveElement(rootNode, doc) === candidate) return true;
+    if (focusMoved(candidate, before, rootNode, doc)) return true;
   }
   if (!container.hasAttribute("tabindex")) {
     container.setAttribute("tabindex", "-1");
   }
   container.focus({ preventScroll: true });
-  return getActiveElement(rootNode, doc) === container;
+  return focusMoved(container, before, rootNode, doc);
 }
 
 function closestElement(
@@ -944,8 +956,13 @@ export function registerShell(
         !el.hasAttribute("disabled") &&
         (!excludeContainer || !excludeContainer.contains(el))
       ) {
+        const before = getActiveElement(rootNode, doc);
         el.focus({ preventScroll: true });
-        if (getActiveElement(rootNode, doc) === el) return true;
+        if (focusMoved(el, before, rootNode, doc)) {
+          const after = getActiveElement(rootNode, doc);
+          if (!excludeContainer || !excludeContainer.contains(after))
+            return true;
+        }
       }
     }
     return false;
@@ -1053,6 +1070,8 @@ export function registerShell(
       rail.hidePopover();
       if (interrupted()) return;
       if (focusedChild && getActiveElement(rootNode, doc) !== focusedChild) {
+        const before = getActiveElement(rootNode, doc);
+        let handled = false;
         if (
           isLocallyVisible(focusedChild) &&
           !(focusedChild as Partial<HTMLButtonElement>).disabled &&
@@ -1060,8 +1079,9 @@ export function registerShell(
         ) {
           focusedChild.focus({ preventScroll: true });
           if (interrupted()) return;
+          handled = focusMoved(focusedChild, before, rootNode, doc);
         }
-        if (getActiveElement(rootNode, doc) !== focusedChild) {
+        if (!handled) {
           focusFirstVisibleIn(rail, rootNode, doc);
         }
       }
