@@ -2,6 +2,17 @@
 
 ## Release (2026-12-08)
 
+* @design-axioms/layout 0.1.0-alpha.8 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#35](https://github.com/design-axioms/axiomatic-layout/pull/35) feat(shell): standalone shell.css, native-only triggers, CommandEvent collapse, and axm-shell-change ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
+## Release (2026-12-08)
+
 * @design-axioms/layout 0.1.0-alpha.7 (minor)
 
 #### :rocket: Enhancement

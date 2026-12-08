@@ -2,21 +2,17 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.6",
-      "newVersion": "0.1.0-alpha.7",
+      "oldVersion": "0.1.0-alpha.7",
+      "newVersion": "0.1.0-alpha.8",
       "tagName": "alpha",
       "constraints": [
         {
           "impact": "minor",
           "reason": "Appears in changelog section :rocket: Enhancement"
-        },
-        {
-          "impact": "patch",
-          "reason": "Appears in changelog section :memo: Documentation"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-08)\n\n* @design-axioms/layout 0.1.0-alpha.7 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#32](https://github.com/design-axioms/axiomatic-layout/pull/32) feat(layout): add Shell primitive (D1 / D3 / D5 / D6) ([@wycats](https://github.com/wycats))\n  * [#31](https://github.com/design-axioms/axiomatic-layout/pull/31) feat(layout): add PairList primitive (D1 / D4) ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* `@design-axioms/layout`\n  * [#33](https://github.com/design-axioms/axiomatic-layout/pull/33) docs(showcase): graduate PairList and Shell to shipped packages/layout ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-08)\n\n* @design-axioms/layout 0.1.0-alpha.8 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#35](https://github.com/design-axioms/axiomatic-layout/pull/35) feat(shell): standalone shell.css, native-only triggers, CommandEvent collapse, and axm-shell-change ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
