@@ -1,14 +1,14 @@
 {
   "version": 1,
   "package": "ts-docs-fresh@0.1.0",
-  "archive": "ts-docs-reader-68114dd0d9efb3df.tgz",
-  "sha256": "68114dd0d9efb3dfb76505cbafd5fcf624e675d8ccfbf78fbfaa7b28ab16662a",
-  "bytes": 2941912,
+  "archive": "ts-docs-reader-90225915a1d5a708.tgz",
+  "sha256": "90225915a1d5a708b61821b0577698fb21944529e207d8d716ef1cf207155a63",
+  "bytes": 2965004,
   "repository": "vercel-labs/ts-docs",
   "path": "reader",
   "branch": "main",
-  "base": "addab739736615797b0052e4a3a0a96443c006b6",
-  "commit": "c18b2d27499e31598befce40b4a36b78d5e25255",
-  "packedWith": "Linux CI 47888671473 / Fresh reader 146872600846, pnpm pack, Node 24",
-  "adoption": "The Layout guide uses the reader from vercel-labs/ts-docs main (c18b2d2, PRs #49/#66/#67/#68) with @design-axioms/color@0.1.0-alpha.1 and @design-axioms/layout@0.1.0-alpha.5. Archive verified against the SHA-256 from the CI build."
+  "base": "c18b2d27499e31598befce40b4a36b78d5e25255",
+  "commit": "05a2eb2e3e1181a61a9aba528e1182d4c5067667",
+  "packedWith": "Linux CI 48189496857 / Fresh reader 147913283693, pnpm pack, Node 24",
+  "adoption": "The Layout guide uses the reader from vercel-labs/ts-docs main (05a2eb2, PRs #69/#70/#71) with @design-axioms/color@0.1.0-alpha.1 and @design-axioms/layout@0.1.0-alpha.8 (True 2-rail Shell, standalone shell.css, PairList, and Wadler-Lindig reflow). Archive verified against the SHA-256 from the CI build."
 }
