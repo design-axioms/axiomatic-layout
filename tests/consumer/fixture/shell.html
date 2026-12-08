@@ -82,9 +82,11 @@
             id="cmd-nav-trigger"
             command="toggle-popover"
             commandfor="cmd-nav"
-            aria-controls="cmd-nav"
           >
             Nav
+          </button>
+          <button type="button" id="aria-only-trigger" aria-controls="cmd-nav">
+            Aria only
           </button>
           <div class="shell-header-actions">
             <axiomatic-layout id="cmd-header-switcher-boundary">
@@ -103,7 +105,6 @@
               id="cmd-outline-trigger"
               command="toggle-popover"
               commandfor="cmd-outline"
-              aria-controls="cmd-outline"
             >
               Outline
             </button>
@@ -184,19 +185,13 @@
 
       <section class="shell-host" id="pop-host">
         <header class="shell-header">
-          <button
-            type="button"
-            id="pop-nav-trigger"
-            popovertarget="pop-nav"
-            aria-controls="pop-nav"
-          >
+          <button type="button" id="pop-nav-trigger" popovertarget="pop-nav">
             Nav (popovertarget)
           </button>
           <button
             type="button"
             id="pop-outline-trigger"
             popovertarget="pop-outline"
-            aria-controls="pop-outline"
           >
             Outline (popovertarget)
           </button>

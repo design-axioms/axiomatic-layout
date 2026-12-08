@@ -32,6 +32,14 @@ class ShellFakeElement extends FakeElement {
     }
     return null;
   }
+  dispatchEvent(event: Event): boolean {
+    const custom = event as Partial<CustomEvent>;
+    const dispatched = this.ownerDocument.dispatch(this, event.type, {
+      bubbles: Boolean(event.bubbles),
+      detail: custom.detail,
+    } as unknown as Partial<FakeEvent>);
+    return !dispatched.defaultPrevented;
+  }
 }
 
 class ShellFakeDocument extends FakeDocument {
@@ -90,12 +98,14 @@ function makeShellHarness(
   const header = doc.createElement("header");
   const primaryTrigger = doc.createElement("button");
   primaryTrigger.id = "nav-btn";
-  primaryTrigger.setAttribute("aria-controls", "shell-nav");
 
   const secondaryTrigger = doc.createElement("button");
   secondaryTrigger.id = "outline-btn";
-  secondaryTrigger.setAttribute("aria-controls", "shell-outline");
 
+  if (triggerMode === "aria-only") {
+    primaryTrigger.setAttribute("aria-controls", "shell-nav");
+    secondaryTrigger.setAttribute("aria-controls", "shell-outline");
+  }
   if (triggerMode === "commandfor" || triggerMode === "both") {
     primaryTrigger.setAttribute("command", "toggle-popover");
     primaryTrigger.setAttribute("commandfor", "shell-nav");
@@ -208,8 +218,13 @@ test("Shell transitions cleanly across 3 -> 2 -> 2-outline -> 1 with 1px thresho
   assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "docked");
   assert.equal(h.secondaryTrigger.hidden, true);
   assert.equal(h.primaryTrigger.hidden, false);
-  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.primaryTrigger.getAttribute("commandfor"), "shell-nav");
+  assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
+  assert.equal(h.secondaryTrigger.getAttribute("commandfor"), "shell-outline");
+  assert.equal(
+    h.secondaryTrigger.getAttribute("popovertarget"),
+    "shell-outline",
+  );
   assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
 
   // 1px below 3-col -> 2-col
@@ -290,10 +305,16 @@ test("commandfor progressive fallback works without HTMLButtonElement.commandFor
     (globalThis as { HTMLButtonElement?: unknown }).HTMLButtonElement = prevBtn;
   }
 
-  // Wide: docked. Clicking primaryTrigger collapses docked primary rail without popping into top layer
+  // Wide: docked. Symmetric collapse / re-dock via primaryTrigger without popping into top layer
   h.deliver({ slot: 900 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
   assert.equal(h.primary.matches(":popover-open"), false);
+
+  const events: Array<{ bubbles: boolean; detail: unknown }> = [];
+  h.shell.addEventListener("axm-shell-change", (event) => {
+    const custom = event as unknown as { bubbles: boolean; detail: unknown };
+    events.push({ bubbles: custom.bubbles, detail: custom.detail });
+  });
 
   h.doc.dispatch(h.primaryTrigger, "click");
   assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
@@ -302,24 +323,105 @@ test("commandfor progressive fallback works without HTMLButtonElement.commandFor
   assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "docked");
   assert.equal(h.primary.matches(":popover-open"), false);
   assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+  assert.equal(events.length, 1);
+  assert.equal(events[0]!.bubbles, false);
+  assert.deepEqual(events[0]!.detail, {
+    regions: "2-outline",
+    collapsed: true,
+    primaryState: "disclosed",
+    secondaryState: "docked",
+    source: h.primaryTrigger,
+  });
 
-  // Clicking primaryTrigger again while collapsed opens nav as popover
+  // Second wide click symmetrically re-docks primary rail instead of opening a popover
   h.doc.dispatch(h.primaryTrigger, "click");
-  assert.equal(h.primary.matches(":popover-open"), true);
-  await flushMicrotasks();
-  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
-
-  // Removing data-axm-shell-collapsed + refresh() re-docks and closes popover
-  h.shell.removeAttribute("data-axm-shell-collapsed");
-  reg.refresh();
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), false);
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
   assert.equal(h.primary.matches(":popover-open"), false);
   assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+  assert.equal(events.length, 2);
+  assert.deepEqual(events[1]!.detail, {
+    regions: "3",
+    collapsed: false,
+    primaryState: "docked",
+    secondaryState: "docked",
+    source: h.primaryTrigger,
+  });
 
   reg.dispose();
 });
 
-test("popovertarget-only triggers preserve popovertarget when disclosed and omit it when docked", () => {
+test("CommandEvent drives symmetric wide collapse/re-dock and leaves native popover open at narrow width", () => {
+  const h = makeShellHarness("commandfor");
+  const initialEvents: unknown[] = [];
+  h.shell.addEventListener("axm-shell-change", (event) => {
+    initialEvents.push((event as unknown as { detail: unknown }).detail);
+  });
+
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  // Initial hydration must NOT fire axm-shell-change
+  h.deliver({ slot: 900 });
+  assert.equal(initialEvents.length, 0);
+
+  // CommandEvent toggle-popover at wide width cancels native popover and toggles collapsed
+  const evCollapse = h.doc.dispatch(h.primary, "command", {
+    command: "toggle-popover",
+    source: h.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(evCollapse.defaultPrevented, true);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2-outline");
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+  assert.equal(initialEvents.length, 1);
+
+  // Second CommandEvent toggle-popover at wide width re-docks symmetrically
+  const evExpand = h.doc.dispatch(h.primary, "command", {
+    command: "toggle-popover",
+    source: h.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(evExpand.defaultPrevented, true);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), false);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+  assert.equal(initialEvents.length, 2);
+
+  // hide-popover / show-popover CommandEvents work symmetrically at wide width
+  h.doc.dispatch(h.primary, "command", {
+    command: "hide-popover",
+    source: h.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  h.doc.dispatch(h.primary, "command", {
+    command: "show-popover",
+    source: h.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), false);
+
+  // Narrow width: CommandEvent is NOT canceled
+  h.deliver({ slot: 500 });
+  const evNarrow = h.doc.dispatch(h.primary, "command", {
+    command: "toggle-popover",
+    source: h.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(evNarrow.defaultPrevented, false);
+
+  reg.dispose();
+});
+
+test("aria-controls-only buttons are ignored and popovertarget triggers preserve all native attributes", () => {
+  const ariaOnly = makeShellHarness("aria-only");
+  const ariaReg = registerAuthoredComposition(
+    ariaOnly.shell as unknown as HTMLElement,
+  );
+  ariaOnly.deliver({ slot: 900 });
+  assert.equal(ariaOnly.primaryTrigger.hasAttribute("aria-expanded"), false);
+  assert.equal(ariaOnly.secondaryTrigger.hidden, false);
+  const ariaClick = ariaOnly.doc.dispatch(ariaOnly.primaryTrigger, "click");
+  assert.equal(ariaClick.defaultPrevented, false);
+  assert.equal(ariaOnly.shell.hasAttribute("data-axm-shell-collapsed"), false);
+  ariaReg.dispose();
+
   const h = makeShellHarness("popovertarget");
   const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
 
@@ -333,11 +435,27 @@ test("popovertarget-only triggers preserve popovertarget when disclosed and omit
   assert.equal(h.secondaryTrigger.hasAttribute("commandfor"), false);
 
   h.deliver({ slot: 900 });
-  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
-  assert.equal(h.secondaryTrigger.hasAttribute("popovertarget"), false);
+  // Native attributes are never stripped when docked
+  assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
+  assert.equal(
+    h.secondaryTrigger.getAttribute("popovertarget"),
+    "shell-outline",
+  );
   assert.equal(h.secondaryTrigger.hidden, true);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
 
-  // Dispose restores original trigger attributes
+  // popovertarget-only wide click toggles collapse symmetrically
+  const wideCollapse = h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(wideCollapse.defaultPrevented, true);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+
+  const wideExpand = h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(wideExpand.defaultPrevented, true);
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), false);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+
+  // Dispose preserves native attributes
   reg.dispose();
   assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
   assert.equal(
@@ -735,32 +853,25 @@ test("AxiomaticLayout custom element registers Shell, supports live swap to Stac
   }
 });
 
-test("keeps reopened collapsed popover open across width changes, stops publication on dispose in focusin, and preserves retargeted triggers on refresh", () => {
-  // 1. Collapsed primary rail reopened via trigger stays open across width changes (900 -> 901)
+test("keeps narrow disclosed popover open across narrow width changes, stops publication on dispose in focusin, and preserves retargeted triggers on refresh", () => {
+  // 1. Disclosed primary popover at narrow width stays open across narrow width changes (500 -> 501)
   const h = makeShellHarness("commandfor");
   const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
-  h.deliver({ slot: 900 });
-  h.doc.dispatch(h.primaryTrigger, "click");
-  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  h.deliver({ slot: 500 });
   h.doc.dispatch(h.primaryTrigger, "click");
   assert.equal(h.primary.matches(":popover-open"), true);
   h.navLink.focus();
   assertSameNode(h.doc.activeElement, h.navLink);
 
-  h.deliver({ slot: 901 });
+  h.deliver({ slot: 501 });
   assert.equal(h.primary.matches(":popover-open"), true);
   assertSameNode(h.doc.activeElement, h.navLink);
 
   // 2. Retargeting a trigger to an application panel preserves the new target on refresh()
   h.primaryTrigger.setAttribute("commandfor", "application-panel");
-  h.primaryTrigger.setAttribute("aria-controls", "application-panel");
   reg.refresh();
   assert.equal(
     h.primaryTrigger.getAttribute("commandfor"),
-    "application-panel",
-  );
-  assert.equal(
-    h.primaryTrigger.getAttribute("aria-controls"),
     "application-panel",
   );
 
@@ -1052,30 +1163,27 @@ test("preserves application focusin redirects instead of falling back to rail co
   reg.dispose();
 });
 
-test("stops invoker attribute writes cleanly when a trigger attribute reaction disposes Shell", () => {
-  const h = makeShellHarness("aria-only");
+test("stops trigger attribute writes cleanly when an aria-expanded reaction disposes Shell", () => {
+  const h = makeShellHarness("commandfor");
   const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
   h.deliver({ slot: 900 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
-  assert.equal(h.primaryTrigger.hasAttribute("command"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
 
   const origSetAttr = h.primaryTrigger.setAttribute.bind(h.primaryTrigger);
   h.primaryTrigger.setAttribute = (name: string, value: string) => {
     origSetAttr(name, value);
-    if (name === "command") {
+    if (name === "aria-expanded" && value === "false") {
       reg.dispose();
     }
   };
 
-  // Narrowing to 500px tries to promote aria-only trigger -> dispose on "command"
+  // Narrowing to 500px updates aria-expanded="false" -> reaction disposes Shell cleanly
   h.deliver({ slot: 500 });
-  assert.equal(h.primaryTrigger.hasAttribute("command"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
-  assert.equal(h.primaryTrigger.hasAttribute("popovertargetaction"), false);
+  assert.equal(h.primaryTrigger.getAttribute("command"), "toggle-popover");
+  assert.equal(h.primaryTrigger.getAttribute("commandfor"), "shell-nav");
   assert.equal(h.primaryTrigger.hasAttribute("aria-expanded"), false);
+  assert.equal(h.secondaryTrigger.hasAttribute("aria-expanded"), false);
 });
 
 test("fake-DOM inspect.custom and assertSameNode stay compact without circular AssertionError graphs", () => {

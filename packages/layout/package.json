@@ -28,6 +28,10 @@
       "types": "./style.d.css.ts",
       "default": "./dist/style.css"
     },
+    "./shell.css": {
+      "types": "./style.d.css.ts",
+      "default": "./dist/shell.css"
+    },
     "./more": {
       "types": "./dist/more.d.ts",
       "import": "./dist/more.js"
@@ -41,6 +45,7 @@
     "dist/index.js",
     "dist/index.d.ts",
     "dist/style.css",
+    "dist/shell.css",
     "dist/more.js",
     "dist/more.d.ts",
     "dist/more.css",
@@ -63,7 +68,7 @@
     "publishTag": "alpha"
   },
   "scripts": {
-    "build": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist', { recursive: true, force: true }))\" && tsc -p tsconfig.json && esbuild index.ts more.ts style.css more.css --bundle --splitting --format=esm --target=es2024 --outdir=dist --chunk-names=chunks/[name]-[hash]",
+    "build": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist', { recursive: true, force: true }))\" && tsc -p tsconfig.json && esbuild index.ts more.ts style.css more.css shell.css --bundle --splitting --format=esm --target=es2024 --outdir=dist --chunk-names=chunks/[name]-[hash]",
     "prepack": "pnpm run build"
   },
   "devDependencies": {

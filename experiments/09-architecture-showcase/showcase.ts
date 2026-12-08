@@ -328,9 +328,6 @@ function refreshS4Telemetry(): void {
   if (collapseToggleBtn) {
     const collapsed = shellEl.hasAttribute("data-axm-shell-collapsed");
     collapseToggleBtn.setAttribute("aria-pressed", String(collapsed));
-    collapseToggleBtn.textContent = collapsed
-      ? "Uncollapse nav"
-      : "Collapse nav";
   }
 }
 
@@ -339,16 +336,11 @@ bindResizableFrame("specimen-4", 1120, refreshS4Telemetry);
 const scheduleS4Telemetry = (): void => {
   requestAnimationFrame(refreshS4Telemetry);
 };
-new MutationObserver(scheduleS4Telemetry).observe(shellEl, {
+shellEl.addEventListener("axm-shell-change", scheduleS4Telemetry);
+new MutationObserver(scheduleS4Telemetry).observe(initialOutlineNode, {
   attributes: true,
-  attributeFilter: ["data-axm-shell-regions", "data-axm-shell-collapsed"],
+  attributeFilter: ["data-axm-shell-state", "hidden"],
 });
-for (const rail of [initialNavNode, initialOutlineNode]) {
-  new MutationObserver(scheduleS4Telemetry).observe(rail, {
-    attributes: true,
-    attributeFilter: ["data-axm-shell-state", "hidden"],
-  });
-}
 window.addEventListener("resize", scheduleS4Telemetry);
 requestAnimationFrame(refreshS4Telemetry);
 

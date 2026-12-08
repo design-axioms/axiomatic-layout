@@ -11,6 +11,11 @@
  * @internal Integrated into the package via `authored-elements.ts` and
  * `index.ts`.
  */
+import type {
+  ShellChangeDetail,
+  ShellRegionLayout,
+  ShellRegionState,
+} from "../index.ts";
 import {
   claim,
   conflict,
@@ -41,9 +46,7 @@ const collapsedAttribute = "data-axm-shell-collapsed";
 const mechanicalAttribute = "data-axm-mechanical";
 const shellProbeAttribute = "data-axm-shell-probe";
 
-type RegionsMode = "1" | "2" | "2-outline" | "3";
 type RegionRole = "primary" | "main" | "secondary";
-type RegionState = "docked" | "disclosed";
 
 interface ShellRegions {
   readonly primary: HTMLElement | undefined;
@@ -56,15 +59,7 @@ interface TriggerRecord {
   readonly element: HTMLElement;
   region: "primary" | "secondary";
   targetId: string;
-  readonly origCommand: string | null;
-  readonly origCommandFor: string | null;
-  readonly origPopoverTarget: string | null;
-  readonly origPopoverTargetAction: string | null;
   readonly origAriaExpanded: string | null;
-  appliedCommand: string | null | undefined;
-  appliedCommandFor: string | null | undefined;
-  appliedPopoverTarget: string | null | undefined;
-  appliedPopoverTargetAction: string | null | undefined;
   appliedAriaExpanded: string | null | undefined;
   origHidden: boolean;
   shellHid: boolean;
@@ -276,11 +271,7 @@ function isOneWayInvoker(el: Element): boolean {
 }
 
 function triggerTargetId(el: Element): string | null {
-  return (
-    el.getAttribute("commandfor") ??
-    el.getAttribute("popovertarget") ??
-    el.getAttribute("aria-controls")
-  );
+  return el.getAttribute("commandfor") ?? el.getAttribute("popovertarget");
 }
 
 function invokePopoverAction(
@@ -445,11 +436,21 @@ export function registerShell(
   let disposed = false;
 
   let regions: ShellRegions | undefined;
-  let primaryState: RegionState = "disclosed";
-  let secondaryState: RegionState = "disclosed";
+  let primaryState: ShellRegionState = "disclosed";
+  let secondaryState: ShellRegionState = "disclosed";
+  let canDockPrimary = false;
   let hasPublishedOnce = false;
   let prevUserCollapsed = false;
   let decisionEpoch = 0;
+  let pendingSource: HTMLElement | null = null;
+  let lastCommitted:
+    | {
+        regions: ShellRegionLayout;
+        collapsed: boolean;
+        primaryState: ShellRegionState;
+        secondaryState: ShellRegionState;
+      }
+    | undefined;
 
   let slotWidth: number | undefined;
   let proseMin: number | undefined;
@@ -649,6 +650,22 @@ export function registerShell(
     }
   }
 
+  function applyCollapseCommand(cmd: string, source: HTMLElement | null): void {
+    const currentlyCollapsed =
+      root.hasAttribute(collapsedAttribute) &&
+      root.getAttribute(collapsedAttribute) !== "false";
+    const nextCollapsed =
+      cmd === "hide-popover"
+        ? true
+        : cmd === "show-popover"
+          ? false
+          : !currentlyCollapsed;
+    pendingSource = source;
+    if (nextCollapsed) setAttrIfChanged(root, collapsedAttribute, "");
+    else removeAttrIfPresent(root, collapsedAttribute);
+    decision.invalidate();
+  }
+
   function bindRegionEvents(next: ShellRegions): void {
     const active = new Set<HTMLElement>();
     if (next.primary) active.add(next.primary);
@@ -680,8 +697,42 @@ export function registerShell(
           const nextToggleState = (event as Partial<ToggleEvent>).newState;
           if (nextToggleState !== "open") return;
           const isPrimary = el === regions?.primary;
-          const state = isPrimary ? primaryState : secondaryState;
-          if (state === "docked") {
+          const blockOpen = isPrimary
+            ? canDockPrimary
+            : secondaryState === "docked";
+          if (blockOpen) {
+            event.preventDefault();
+          }
+        },
+        { signal: ctrl.signal },
+      );
+      el.addEventListener(
+        "command",
+        (event) => {
+          if (disposed) return;
+          const cmdEvent = event as Event & {
+            command?: string;
+            source?: Element | null;
+          };
+          const cmd = cmdEvent.command;
+          if (
+            cmd !== "toggle-popover" &&
+            cmd !== "show-popover" &&
+            cmd !== "hide-popover"
+          ) {
+            return;
+          }
+          if (el === regions?.primary) {
+            if (!canDockPrimary) return;
+            event.preventDefault();
+            const source =
+              cmdEvent.source instanceof Object && "focus" in cmdEvent.source
+                ? (cmdEvent.source as HTMLElement)
+                : null;
+            applyCollapseCommand(cmd, source);
+            return;
+          }
+          if (secondaryState === "docked") {
             event.preventDefault();
           }
         },
@@ -694,38 +745,10 @@ export function registerShell(
     const { element } = record;
     restoreIfOwned(
       element,
-      "command",
-      record.appliedCommand,
-      record.origCommand,
-    );
-    restoreIfOwned(
-      element,
-      "commandfor",
-      record.appliedCommandFor,
-      record.origCommandFor,
-    );
-    restoreIfOwned(
-      element,
-      "popovertarget",
-      record.appliedPopoverTarget,
-      record.origPopoverTarget,
-    );
-    restoreIfOwned(
-      element,
-      "popovertargetaction",
-      record.appliedPopoverTargetAction,
-      record.origPopoverTargetAction,
-    );
-    restoreIfOwned(
-      element,
       "aria-expanded",
       record.appliedAriaExpanded,
       record.origAriaExpanded,
     );
-    record.appliedCommand = undefined;
-    record.appliedCommandFor = undefined;
-    record.appliedPopoverTarget = undefined;
-    record.appliedPopoverTargetAction = undefined;
     record.appliedAriaExpanded = undefined;
     if (record.shellHid) {
       setElementHidden(element, record.origHidden);
@@ -798,15 +821,7 @@ export function registerShell(
         element: el,
         region: role,
         targetId,
-        origCommand: el.getAttribute("command"),
-        origCommandFor: el.getAttribute("commandfor"),
-        origPopoverTarget: el.getAttribute("popovertarget"),
-        origPopoverTargetAction: el.getAttribute("popovertargetaction"),
         origAriaExpanded: el.getAttribute("aria-expanded"),
-        appliedCommand: undefined,
-        appliedCommandFor: undefined,
-        appliedPopoverTarget: undefined,
-        appliedPopoverTargetAction: undefined,
         appliedAriaExpanded: undefined,
         origHidden: isElementHidden(el),
         shellHid: false,
@@ -827,47 +842,61 @@ export function registerShell(
         const target = event.target as Node | null;
         if (!target) return;
 
-        // 1. Toggle trigger click when primary rail is docked: toggle collapsed state
-        //    without popping the docked rail into the top layer.
-        const triggerEl = closestElement(target, rootNode, (el) =>
-          triggers.has(el as HTMLElement),
-        ) as HTMLElement | undefined;
-        if (triggerEl) {
-          const record = triggers.get(triggerEl);
-          if (record?.region === "primary" && primaryState === "docked") {
-            event.preventDefault();
-            setAttrIfChanged(root, collapsedAttribute, "");
-            decision.invalidate();
-            return;
-          }
-        }
-
-        // 2. Progressive click fallback for command/commandfor ONLY when the host
-        //    lacks native HTMLButtonElement.prototype.commandForElement.
-        if (supportsCommandFor()) return;
-        const btn = closestElement(
-          target,
-          rootNode,
-          (el) =>
+        const invoker = closestElement(target, rootNode, (el) => {
+          if (triggers.has(el as HTMLElement)) return true;
+          return (
             el.localName === "button" &&
-            el.hasAttribute("command") &&
-            el.hasAttribute("commandfor"),
-        ) as HTMLElement | undefined;
-        if (!btn || btn.hasAttribute("popovertarget")) return;
-        const cmd = btn.getAttribute("command");
-        const targetId = btn.getAttribute("commandfor");
-        if (!cmd || !targetId) return;
+            ((el.hasAttribute("command") && el.hasAttribute("commandfor")) ||
+              el.hasAttribute("popovertarget"))
+          );
+        }) as HTMLElement | undefined;
+        if (!invoker) return;
 
-        let panel: HTMLElement | undefined;
-        let state: RegionState | undefined;
-        if (regions.primary && regions.primary.id === targetId) {
-          panel = regions.primary;
-          state = primaryState;
-        } else if (regions.secondary && regions.secondary.id === targetId) {
-          panel = regions.secondary;
-          state = secondaryState;
+        const hasCommandFor =
+          invoker.hasAttribute("command") && invoker.hasAttribute("commandfor");
+        const hasPopoverTarget = invoker.hasAttribute("popovertarget");
+        const record = triggers.get(invoker);
+        const targetId =
+          invoker.getAttribute("commandfor") ??
+          invoker.getAttribute("popovertarget") ??
+          record?.targetId ??
+          null;
+        if (!targetId) return;
+
+        const isPrimary =
+          Boolean(regions.primary && regions.primary.id === targetId) ||
+          record?.region === "primary";
+        const isSecondary =
+          Boolean(regions.secondary && regions.secondary.id === targetId) ||
+          record?.region === "secondary";
+        if (!isPrimary && !isSecondary) return;
+
+        // 1. Legacy popovertarget-only triggers (no commandfor): browsers do not
+        //    dispatch CommandEvent, so toggle wide primary collapse here.
+        if (hasPopoverTarget && !hasCommandFor) {
+          if (isPrimary && canDockPrimary) {
+            const popAction =
+              invoker.getAttribute("popovertargetaction") ?? "toggle";
+            const cmd =
+              popAction === "hide"
+                ? "hide-popover"
+                : popAction === "show"
+                  ? "show-popover"
+                  : "toggle-popover";
+            event.preventDefault();
+            applyCollapseCommand(cmd, invoker);
+          }
+          return;
         }
-        if (!panel || state === "docked") return;
+
+        // 2. command/commandfor triggers on hosts with native CommandEvent
+        //    support: let the region's CommandEvent listener handle activation.
+        if (hasCommandFor && supportsCommandFor()) return;
+
+        // 3. Progressive click fallback ONLY when HTMLButtonElement.prototype
+        //    lacks commandForElement.
+        if (!hasCommandFor) return;
+        const cmd = invoker.getAttribute("command");
         if (
           cmd !== "toggle-popover" &&
           cmd !== "show-popover" &&
@@ -875,93 +904,58 @@ export function registerShell(
         ) {
           return;
         }
+        if (isPrimary && canDockPrimary) {
+          event.preventDefault();
+          applyCollapseCommand(cmd, invoker);
+          return;
+        }
+        if (hasPopoverTarget) return;
+        const panel = isPrimary ? regions.primary : regions.secondary;
+        const state = isPrimary ? primaryState : secondaryState;
+        if (!panel || state === "docked") return;
         event.preventDefault();
-        invokePopoverAction(panel, cmd, btn);
+        invokePopoverAction(panel, cmd, invoker);
       },
       { signal: rootNodeAbort.signal },
     );
   }
 
-  type OwnedInvokerKey =
-    | "appliedCommand"
-    | "appliedCommandFor"
-    | "appliedPopoverTarget"
-    | "appliedPopoverTargetAction";
-
-  function writeOwnedAttr(
-    record: TriggerRecord,
-    field: OwnedInvokerKey,
-    attr: string,
-    value: string | null,
-    interrupted: () => boolean,
+  function focusElementIfValid(
+    el: HTMLElement | undefined | null,
+    rootNode: Node,
+    excludeContainer?: Element,
   ): boolean {
-    if (interrupted()) return false;
-    record[field] = value;
-    if (value === null) removeAttrIfPresent(record.element, attr);
-    else setAttrIfChanged(record.element, attr, value);
-    return !interrupted();
-  }
-
-  function applyInvokerAttributes(
-    record: TriggerRecord,
-    disclosed: boolean,
-    interrupted: () => boolean,
-  ): void {
-    const hadCommandFor =
-      disclosed &&
-      (record.origCommandFor !== null || record.origCommand !== null);
-    const hadPopoverTarget = disclosed && record.origPopoverTarget !== null;
-    const useBoth = disclosed && !hadCommandFor && !hadPopoverTarget;
-    const writes: readonly [OwnedInvokerKey, string, string | null][] = [
-      [
-        "appliedCommand",
-        "command",
-        hadCommandFor || useBoth
-          ? (record.origCommand ?? "toggle-popover")
-          : null,
-      ],
-      [
-        "appliedCommandFor",
-        "commandfor",
-        hadCommandFor || useBoth ? record.targetId : null,
-      ],
-      [
-        "appliedPopoverTarget",
-        "popovertarget",
-        hadPopoverTarget || useBoth ? record.targetId : null,
-      ],
-      [
-        "appliedPopoverTargetAction",
-        "popovertargetaction",
-        hadPopoverTarget || useBoth ? record.origPopoverTargetAction : null,
-      ],
-    ];
-    for (const [field, attr, value] of writes) {
-      if (!writeOwnedAttr(record, field, attr, value, interrupted)) return;
+    if (
+      !el ||
+      isElementHidden(el) ||
+      (el as Partial<HTMLButtonElement>).disabled ||
+      el.hasAttribute("disabled") ||
+      (excludeContainer && excludeContainer.contains(el))
+    ) {
+      return false;
     }
+    const before = getActiveElement(rootNode, doc);
+    el.focus({ preventScroll: true });
+    if (!focusMoved(el, before, rootNode, doc)) return false;
+    const after = getActiveElement(rootNode, doc);
+    return !excludeContainer || !excludeContainer.contains(after);
   }
 
   function focusExternalTrigger(
     role: "primary" | "secondary",
     rootNode: Node,
     excludeContainer?: Element,
+    preferredSource?: HTMLElement | null,
   ): boolean {
+    if (focusElementIfValid(preferredSource, rootNode, excludeContainer)) {
+      return true;
+    }
     for (const record of triggers.values()) {
-      const el = record.element;
       if (
         record.region === role &&
-        !isElementHidden(el) &&
-        !(el as Partial<HTMLButtonElement>).disabled &&
-        !el.hasAttribute("disabled") &&
-        (!excludeContainer || !excludeContainer.contains(el))
+        focusElementIfValid(record.element, rootNode, excludeContainer)
       ) {
-        const before = getActiveElement(rootNode, doc);
-        el.focus({ preventScroll: true });
-        if (focusMoved(el, before, rootNode, doc)) {
-          const after = getActiveElement(rootNode, doc);
-          if (!excludeContainer || !excludeContainer.contains(after))
-            return true;
-        }
+        return true;
       }
     }
     return false;
@@ -987,14 +981,15 @@ export function registerShell(
 
   function syncRegionState(
     rail: HTMLElement | undefined,
-    nextState: RegionState,
-    prevState: RegionState,
+    nextState: ShellRegionState,
+    prevState: ShellRegionState,
     hasRegion: boolean,
     userCollapsed: boolean,
     collapseInitiated: boolean,
     active: Element | null,
     rootNode: Node,
     trigger: HTMLElement | undefined,
+    source: HTMLElement | null,
     interrupted: () => boolean,
   ): void {
     if (!rail || interrupted()) return;
@@ -1024,7 +1019,7 @@ export function registerShell(
     ) {
       if (userCollapsed) {
         const role = rail === regions?.primary ? "primary" : "secondary";
-        if (!focusExternalTrigger(role, rootNode, rail) && regions) {
+        if (!focusExternalTrigger(role, rootNode, rail, source) && regions) {
           focusFirstVisibleIn(regions.main, rootNode, doc);
         }
         if (interrupted()) return;
@@ -1053,7 +1048,7 @@ export function registerShell(
       rail.matches(":popover-open")
     ) {
       const role = rail === regions?.primary ? "primary" : "secondary";
-      if (!focusExternalTrigger(role, rootNode, rail) && regions) {
+      if (!focusExternalTrigger(role, rootNode, rail, source) && regions) {
         focusFirstVisibleIn(regions.main, rootNode, doc);
       }
       if (interrupted()) return;
@@ -1110,29 +1105,28 @@ export function registerShell(
     const nav = navWidth ?? 0;
     const outline = outlineWidth ?? 0;
 
+    const nextCanDockPrimary =
+      hasPrimary && slotWidth + fitTolerance >= nav + proseMin + gapPx;
     const canDockBoth =
-      hasPrimary &&
+      nextCanDockPrimary &&
       hasSecondary &&
       !userCollapsed &&
       slotWidth + fitTolerance >= nav + proseMin + outline + gapPx * 2;
-    const canDockPrimary =
-      hasPrimary &&
-      !userCollapsed &&
-      slotWidth + fitTolerance >= nav + proseMin + gapPx;
+    const dockPrimary = nextCanDockPrimary && !userCollapsed;
     const canDockOutlineOnly =
       hasSecondary &&
       (!hasPrimary || userCollapsed) &&
       slotWidth + fitTolerance >= proseMin + outline + gapPx;
 
-    let nextRegions: RegionsMode = "1";
-    let nextPrimaryState: RegionState = "disclosed";
-    let nextSecondaryState: RegionState = "disclosed";
+    let nextRegions: ShellRegionLayout = "1";
+    let nextPrimaryState: ShellRegionState = "disclosed";
+    let nextSecondaryState: ShellRegionState = "disclosed";
 
     if (canDockBoth) {
       nextRegions = "3";
       nextPrimaryState = "docked";
       nextSecondaryState = "docked";
-    } else if (canDockPrimary) {
+    } else if (dockPrimary) {
       nextRegions = "2";
       nextPrimaryState = "docked";
     } else if (canDockOutlineOnly) {
@@ -1152,11 +1146,14 @@ export function registerShell(
       const active = getActiveElement(rootNode, doc);
       const primaryTrigger = firstVisibleTrigger("primary");
       const secondaryTrigger = firstVisibleTrigger("secondary");
+      const source = pendingSource;
+      pendingSource = null;
 
       setAttrIfChanged(root, regionsAttribute, nextRegions);
       if (interrupted()) return;
       primaryState = nextPrimaryState;
       secondaryState = nextSecondaryState;
+      canDockPrimary = nextCanDockPrimary;
       prevUserCollapsed = userCollapsed;
 
       syncRegionState(
@@ -1169,6 +1166,7 @@ export function registerShell(
         active,
         rootNode,
         primaryTrigger,
+        source,
         interrupted,
       );
       if (interrupted()) return;
@@ -1182,17 +1180,17 @@ export function registerShell(
         active,
         rootNode,
         secondaryTrigger,
+        source,
         interrupted,
       );
       if (interrupted()) return;
+      const wasPublished = hasPublishedOnce;
       hasPublishedOnce = true;
 
       for (const record of Array.from(triggers.values())) {
         if (interrupted()) return;
         if (record.region === "primary") {
           if (!hasPrimary) {
-            applyInvokerAttributes(record, false, interrupted);
-            if (interrupted()) return;
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
                 focusFirstVisibleIn(main, rootNode, doc);
@@ -1202,23 +1200,13 @@ export function registerShell(
               setElementHidden(record.element, true);
               if (interrupted()) return;
             }
-          } else {
-            if (record.shellHid) {
-              record.shellHid = false;
-              setElementHidden(record.element, record.origHidden);
-              if (interrupted()) return;
-            }
-            applyInvokerAttributes(
-              record,
-              nextPrimaryState === "disclosed",
-              interrupted,
-            );
+          } else if (record.shellHid) {
+            record.shellHid = false;
+            setElementHidden(record.element, record.origHidden);
             if (interrupted()) return;
           }
         } else {
           if (!hasSecondary || nextSecondaryState === "docked") {
-            applyInvokerAttributes(record, false, interrupted);
-            if (interrupted()) return;
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
                 if (
@@ -1239,13 +1227,9 @@ export function registerShell(
               setElementHidden(record.element, true);
               if (interrupted()) return;
             }
-          } else {
-            if (record.shellHid) {
-              record.shellHid = false;
-              setElementHidden(record.element, record.origHidden);
-              if (interrupted()) return;
-            }
-            applyInvokerAttributes(record, true, interrupted);
+          } else if (record.shellHid) {
+            record.shellHid = false;
+            setElementHidden(record.element, record.origHidden);
             if (interrupted()) return;
           }
         }
@@ -1253,6 +1237,39 @@ export function registerShell(
 
       if (interrupted()) return;
       syncTriggerAria(interrupted);
+      if (interrupted()) return;
+
+      const changed =
+        !lastCommitted ||
+        lastCommitted.regions !== nextRegions ||
+        lastCommitted.collapsed !== userCollapsed ||
+        lastCommitted.primaryState !== nextPrimaryState ||
+        lastCommitted.secondaryState !== nextSecondaryState;
+      lastCommitted = {
+        regions: nextRegions,
+        collapsed: userCollapsed,
+        primaryState: nextPrimaryState,
+        secondaryState: nextSecondaryState,
+      };
+      if (
+        wasPublished &&
+        changed &&
+        typeof globalThis.CustomEvent === "function" &&
+        typeof root.dispatchEvent === "function"
+      ) {
+        root.dispatchEvent(
+          new CustomEvent<ShellChangeDetail>("axm-shell-change", {
+            bubbles: false,
+            detail: {
+              regions: nextRegions,
+              collapsed: userCollapsed,
+              primaryState: nextPrimaryState,
+              secondaryState: nextSecondaryState,
+              source,
+            },
+          }),
+        );
+      }
     });
   }
 
@@ -1333,6 +1350,10 @@ export function registerShell(
       if (disposed) return;
       disposed = true;
       decisionEpoch++;
+      canDockPrimary = false;
+      hasPublishedOnce = false;
+      pendingSource = null;
+      lastCommitted = undefined;
       shellAbort.abort();
       rootNodeAbort?.abort();
       rootNodeAbort = undefined;

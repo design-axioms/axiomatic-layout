@@ -22,7 +22,7 @@ const root = path.resolve(import.meta.dirname, "..");
 
 test("the package is built only from its own sources", async () => {
   const result = await build({
-    entryPoints: ["index.ts", "more.ts", "style.css", "more.css"],
+    entryPoints: ["index.ts", "more.ts", "style.css", "more.css", "shell.css"],
     absWorkingDir: path.join(root, "packages/layout"),
     bundle: true,
     splitting: true,
@@ -161,6 +161,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     "dist/more.css",
     "dist/more.d.ts",
     "dist/more.js",
+    "dist/shell.css",
     "dist/style.css",
     "package.json",
     "style.d.css.ts",
@@ -196,6 +197,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
   assert.deepEqual(Object.keys(manifest.exports), [
     ".",
     "./style.css",
+    "./shell.css",
     "./more",
     "./more.css",
   ]);
@@ -269,11 +271,28 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     for (const entry of [
       "@design-axioms/layout",
       "@design-axioms/layout/style.css",
+      "@design-axioms/layout/shell.css",
       "@design-axioms/layout/more",
       "@design-axioms/layout/more.css",
     ]) {
       assert.doesNotMatch(read(entry), /data-axiomatic|--axiomatic-/);
     }
+    assert.equal(
+      styleCss.match(/\\[data-axm-mechanical\\]\\s*\\{/g)?.length ?? 0,
+      1,
+      "style.css must include [data-axm-mechanical] exactly once",
+    );
+    const shellCss = read("@design-axioms/layout/shell.css");
+    assert.doesNotMatch(shellCss, /@import/);
+    assert.doesNotMatch(shellCss, /data-axm-more/);
+    assert.doesNotMatch(
+      shellCss,
+      /data-axm="?(?:Stack|Shelf|Switcher|PairList)"?/,
+    );
+    assert.match(shellCss, /\\[data-axm-mechanical\\]/);
+    assert.match(shellCss, /\\[data-axm-mechanical="?slot"?\\]/);
+    assert.match(shellCss, /\\[data-axm="?Shell"?\\]/);
+    assert.match(shellCss, /\\[data-axm-shell-region\\]/);
     const moreCss = read("@design-axioms/layout/more.css");
     assert.doesNotMatch(moreCss, /@import/);
     assert.match(moreCss, /\\[data-axm-more="?parking"?\\]/);

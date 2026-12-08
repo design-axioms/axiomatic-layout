@@ -122,7 +122,9 @@ test("Shell transitions 3 -> 2 -> 2-outline -> 1, passes 1px zero-flap sweep, an
     [threeThreshold + 2, "3"],
   ]);
 
-  // 1px sweep around 2-col threshold (640)
+  // 1px sweep around 2-col threshold (640) and confirm native commandfor preserved in all states
+  await expect(navTrigger).toHaveAttribute("commandfor", "cmd-nav");
+  await expect(outlineTrigger).toHaveAttribute("commandfor", "cmd-outline");
   const twoSweep: Array<[number, string | null]> = [];
   for (const w of [
     twoThreshold + 2,
@@ -162,7 +164,23 @@ test("Shell transitions 3 -> 2 -> 2-outline -> 1, passes 1px zero-flap sweep, an
   await expect(navTrigger).toBeVisible();
   await expect(navTrigger).toHaveAttribute("aria-expanded", "true");
 
-  // Clicking docked primaryTrigger collapses primary rail to 2-outline WITHOUT popping into top layer
+  // Clicking docked primaryTrigger collapses primary rail to 2-outline WITHOUT popping into top layer,
+  // emits axm-shell-change (bubbles: false), and preserves commandfor.
+  await shell.evaluate((el) => {
+    (window as unknown as { __shellEvents?: unknown[] }).__shellEvents = [];
+    el.addEventListener("axm-shell-change", (event) => {
+      const custom = event as CustomEvent;
+      (window as unknown as { __shellEvents: unknown[] }).__shellEvents.push({
+        bubbles: custom.bubbles,
+        regions: custom.detail.regions,
+        collapsed: custom.detail.collapsed,
+        primaryState: custom.detail.primaryState,
+        secondaryState: custom.detail.secondaryState,
+        sourceId: custom.detail?.source?.id ?? null,
+      });
+    });
+  });
+
   await navTrigger.click();
   await painted(shell);
   state = await readShellState(shell);
@@ -172,31 +190,46 @@ test("Shell transitions 3 -> 2 -> 2-outline -> 1, passes 1px zero-flap sweep, an
   expect(state.secondaryState).toBe("docked");
   expect(state.primaryPopoverOpen).toBe(false);
   await expect(navTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(navTrigger).toHaveAttribute("commandfor", "cmd-nav");
   await expect(outlineTrigger).toBeHidden();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __shellEvents: unknown[] }).__shellEvents,
+    ),
+  ).toEqual([
+    {
+      bubbles: false,
+      regions: "2-outline",
+      collapsed: true,
+      primaryState: "disclosed",
+      secondaryState: "docked",
+      sourceId: "cmd-nav-trigger",
+    },
+  ]);
 
-  // Clicking navTrigger while collapsed opens nav as popover="auto", Escape dismisses natively
+  // Second wide click on navTrigger symmetrically re-docks primary rail instead of opening a popover
   await navTrigger.click();
   await painted(shell);
   state = await readShellState(shell);
-  expect(state.primaryPopoverOpen).toBe(true);
-  await expect(navTrigger).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
-  await painted(shell);
-  state = await readShellState(shell);
+  expect(state.collapsed).toBe(false);
+  expect(state.regions).toBe("3");
+  expect(state.primaryState).toBe("docked");
   expect(state.primaryPopoverOpen).toBe(false);
-  await expect(navTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(navTrigger).toHaveAttribute("aria-expanded", "true");
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __shellEvents: unknown[] }).__shellEvents,
+    ),
+  ).toHaveLength(2);
 
-  // Uncollapsing restores 3-col docked
-  await shell.evaluate((el) => {
-    el.removeAttribute("data-axm-shell-collapsed");
-    (
-      el.closest("axiomatic-layout") as HTMLElement & { refresh(): void }
-    ).refresh();
-  });
+  // aria-controls-only trigger is ignored by Shell
+  const ariaOnlyTrigger = page.locator("#aria-only-trigger");
+  expect(await ariaOnlyTrigger.getAttribute("aria-expanded")).toBeNull();
+  await ariaOnlyTrigger.click();
   await painted(shell);
-  expect((await readShellState(shell)).regions).toBe("3");
+  expect((await readShellState(shell)).collapsed).toBe(false);
 
-  // Narrow all the way to 1-col
+  // Narrow all the way to 1-col -> native popover opens/closes on click + Escape
   await offerSlotWidth(host, shell, 420);
   state = await readShellState(shell);
   expect(state.regions).toBe("1");
@@ -204,6 +237,14 @@ test("Shell transitions 3 -> 2 -> 2-outline -> 1, passes 1px zero-flap sweep, an
   expect(state.secondaryState).toBe("disclosed");
   await expect(navTrigger).toBeVisible();
   await expect(outlineTrigger).toBeVisible();
+  await navTrigger.click();
+  await painted(shell);
+  expect((await readShellState(shell)).primaryPopoverOpen).toBe(true);
+  await expect(navTrigger).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await painted(shell);
+  expect((await readShellState(shell)).primaryPopoverOpen).toBe(false);
+  await expect(navTrigger).toHaveAttribute("aria-expanded", "false");
 
   // D6 Header agnosticism: Switcher inside header adapts independently
   await offerSlotWidth(host, shell, 360);
@@ -259,7 +300,32 @@ test("supports both commandfor and popovertarget triggers, native Escape dismiss
     await painted(shell);
     expect((await readShellState(shell)).secondaryPopoverOpen).toBe(false);
     await expect(outlineTrigger).toHaveAttribute("aria-expanded", "false");
+
+    // Wide (900px): symmetric collapse / re-dock works for both commandfor and popovertarget triggers
+    await offerSlotWidth(host, shell, 900);
+    await navTrigger.click();
+    await painted(shell);
+    expect((await readShellState(shell)).collapsed).toBe(true);
+    expect((await readShellState(shell)).primaryPopoverOpen).toBe(false);
+    await expect(navTrigger).toHaveAttribute("aria-expanded", "false");
+
+    await navTrigger.click();
+    await painted(shell);
+    expect((await readShellState(shell)).collapsed).toBe(false);
+    expect((await readShellState(shell)).primaryState).toBe("docked");
+    expect((await readShellState(shell)).primaryPopoverOpen).toBe(false);
+    await expect(navTrigger).toHaveAttribute("aria-expanded", "true");
   }
+
+  // Standalone @design-axioms/layout/shell.css export builds and is self-contained
+  const shellOnlyCss = await (
+    await page.request.get("/qualification/dist/shell-only.css")
+  ).text();
+  expect(shellOnlyCss).toMatch(/\[data-axm="?Shell"?\]/);
+  expect(shellOnlyCss).toContain("[data-axm-mechanical]");
+  expect(shellOnlyCss).not.toMatch(
+    /\[data-axm="?(?:Stack|Shelf|Switcher|PairList)"?\]/,
+  );
 });
 
 test("Pillar 3 focus continuity (I6): preserves focus across docking, trigger hiding, and disclosing", async ({
