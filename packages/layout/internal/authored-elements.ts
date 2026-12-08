@@ -105,6 +105,7 @@ import {
   type DerivedSwitcher,
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
+import { registerShell, shellKind, validateShell } from "./shell.ts";
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axm";
@@ -152,6 +153,13 @@ export function kindOf(element: Element): Kind | undefined {
     value === "PairList"
     ? value
     : undefined;
+}
+
+export function isRootKind(element: Element): boolean {
+  return (
+    kindOf(element) !== undefined ||
+    element.getAttribute(groupAttribute) === shellKind
+  );
 }
 
 /** The marked structure as found, before anything is changed. */
@@ -241,6 +249,16 @@ export interface AuthoredComposition {
   dispose(): void;
 }
 
+interface OwnedAuthoredComposition extends AuthoredComposition {
+  /** @internal */
+  readonly owner?: Claimant;
+}
+
+const validationGroupOwner: Claimant = {
+  name: "another authored composition",
+  remedy: "Refresh or dispose that one first",
+};
+
 /**
  * Each group and atom belongs to one registration at a time. An element that
  * moves between two compositions is released by refreshing or disposing the
@@ -273,6 +291,153 @@ export function registerAuthoredComposition(
   root: HTMLElement,
   coordinator: SwitcherCoordinator = switcherCoordinator(root.ownerDocument),
 ): AuthoredComposition {
+  let isShell = root.getAttribute(groupAttribute) === shellKind;
+  let active: OwnedAuthoredComposition | undefined = isShell
+    ? registerShell(root, coordinator)
+    : registerGroupComposition(root, coordinator);
+  let disposed = false;
+
+  return {
+    refresh() {
+      if (disposed) return;
+      const nextIsShell = root.getAttribute(groupAttribute) === shellKind;
+      if (!active || nextIsShell !== isShell) {
+        const ignoreOwner = active?.owner;
+        if (nextIsShell) validateShell(root, ignoreOwner);
+        else validateGroupComposition(root, ignoreOwner);
+        active?.dispose();
+        active = undefined;
+        isShell = nextIsShell;
+        active = isShell
+          ? registerShell(root, coordinator)
+          : registerGroupComposition(root, coordinator);
+        return;
+      }
+      active.refresh();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      active?.dispose();
+      active = undefined;
+    },
+  };
+}
+
+/** Validates that `root` can be registered as a non-Shell group without mutating DOM. */
+function validateGroupComposition(
+  root: HTMLElement,
+  ignoreOwner?: Claimant,
+): void {
+  readGroupOutline(root, validationGroupOwner, ignoreOwner);
+}
+
+/** Everything that can refuse a composition is found here, so that a
+ * refusal leaves the elements and this registration untouched. */
+function readGroupOutline(
+  element: Element,
+  owner: Claimant,
+  ignoreOwner?: Claimant,
+  wanted = outermost,
+): GroupOutline {
+  function refuse(
+    target: Element,
+    what: "group" | "atom" | "row",
+    rel: readonly Reliance[],
+  ) {
+    const found = conflict(owner, target, rel);
+    if (!found || found.holder === ignoreOwner) return;
+    // Something registered beneath an atom keeps it from being sealed.
+    const relation = found.held.includes("within")
+      ? "contains"
+      : "already belongs to";
+    throw new Error(
+      `This ${what} ${relation} ${found.holder.name}. ${found.holder.remedy}`,
+    );
+  }
+
+  const kind = kindOf(element);
+  if (!kind)
+    throw new Error(
+      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher" or "PairList"`,
+    );
+  const allocationAttr = element.getAttribute(allocationAttribute);
+  let allocation: Allocation;
+  if (allocationAttr !== null && allocationAttr !== "") {
+    if (kind !== "Switcher")
+      throw new Error(
+        `A ${allocationAttribute} attribute is only supported on Switcher, not ${kind}`,
+      );
+    if (allocationAttr !== "equal" && allocationAttr !== "grow")
+      throw new Error(
+        `A ${allocationAttribute} attribute is "equal" or "grow", not "${allocationAttr}"`,
+      );
+    allocation = allocationAttr;
+  }
+  refuse(element, "group", wanted);
+  if (kind === "PairList") {
+    const rows: Element[] = [];
+    for (const node of Array.from(element.childNodes)) {
+      if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
+        throw new Error(
+          `A member of an authored PairList is a row (${pairRowAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+        );
+      if (node.nodeType !== 1) continue;
+      const child = node as Element;
+      if (child.hasAttribute(mechanicalAttribute)) continue;
+      if (kindOf(child))
+        throw new Error(
+          `A member of an authored PairList must have ${pairRowAttribute}, not ${groupAttribute}: <${child.tagName.toLowerCase()}>`,
+        );
+      if (!child.hasAttribute(pairRowAttribute))
+        throw new Error(
+          `A member of an authored PairList must have ${pairRowAttribute}: <${child.tagName.toLowerCase()}>`,
+        );
+      refuse(child, "row", nested);
+      rows.push(child);
+    }
+    return { kind, allocation, element, members: [], rows };
+  }
+  const members: Outline[] = [];
+  for (const node of Array.from(element.childNodes)) {
+    // Text in a flex container is a member of its own, unless it is only
+    // the white space the browser leaves out.
+    if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
+      throw new Error(
+        `A member of an authored ${kind} is a group or an atom (${atomAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+      );
+    if (node.nodeType !== 1) continue;
+    const child = node as Element;
+    if (child.hasAttribute(mechanicalAttribute)) continue;
+    if (kindOf(child)) {
+      members.push(readGroupOutline(child, owner, ignoreOwner, nested));
+      continue;
+    }
+    if (!child.hasAttribute(atomAttribute))
+      throw new Error(
+        `A member of an authored ${kind} is a group or an atom (${atomAttribute}): <${child.tagName.toLowerCase()}>`,
+      );
+    const atomValue = child.getAttribute(atomAttribute);
+    if (atomValue !== "" && atomValue !== "wrap" && atomValue !== "container")
+      throw new Error(
+        `A ${atomAttribute} attribute is empty, "wrap" or "container", not "${atomValue}"`,
+      );
+    const atom: AtomKind =
+      atomValue === "wrap"
+        ? "wrap"
+        : atomValue === "container"
+          ? "container"
+          : "fixed";
+    refuse(child, "atom", atom === "container" ? placed : sealed);
+    members.push({ kind: "Atom", atom, element: child });
+  }
+  return { kind, allocation, element, members, rows: [] };
+}
+
+function registerGroupComposition(
+  root: HTMLElement,
+  coordinator: SwitcherCoordinator,
+): OwnedAuthoredComposition {
   const owner: Claimant = {
     name: "another authored composition",
     remedy: "Refresh or dispose that one first",
@@ -351,104 +516,6 @@ export function registerAuthoredComposition(
       updateContainerFloor(containerEl, floor);
     }
     return kept;
-  }
-
-  /** Throws if another registration relies on what this one needs. */
-  function refuse(
-    element: Element,
-    what: "group" | "atom" | "row",
-    wanted: readonly Reliance[],
-  ) {
-    const found = conflict(owner, element, wanted);
-    if (!found) return;
-    // Something registered beneath an atom keeps it from being sealed.
-    const relation = found.held.includes("within")
-      ? "contains"
-      : "already belongs to";
-    throw new Error(
-      `This ${what} ${relation} ${found.holder.name}. ${found.holder.remedy}`,
-    );
-  }
-
-  /** Everything that can refuse a composition is found here, so that a
-   * refusal leaves the elements and this registration untouched. */
-  function read(element: Element, wanted = outermost): GroupOutline {
-    const kind = kindOf(element);
-    if (!kind)
-      throw new Error(
-        `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher" or "PairList"`,
-      );
-    const allocationAttr = element.getAttribute(allocationAttribute);
-    let allocation: Allocation;
-    if (allocationAttr !== null && allocationAttr !== "") {
-      if (kind !== "Switcher")
-        throw new Error(
-          `A ${allocationAttribute} attribute is only supported on Switcher, not ${kind}`,
-        );
-      if (allocationAttr !== "equal" && allocationAttr !== "grow")
-        throw new Error(
-          `A ${allocationAttribute} attribute is "equal" or "grow", not "${allocationAttr}"`,
-        );
-      allocation = allocationAttr;
-    }
-    refuse(element, "group", wanted);
-    if (kind === "PairList") {
-      const rows: Element[] = [];
-      for (const node of Array.from(element.childNodes)) {
-        if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
-          throw new Error(
-            `A member of an authored PairList is a row (${pairRowAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
-          );
-        if (node.nodeType !== 1) continue;
-        const child = node as Element;
-        if (child.hasAttribute(mechanicalAttribute)) continue;
-        if (kindOf(child))
-          throw new Error(
-            `A member of an authored PairList must have ${pairRowAttribute}, not ${groupAttribute}: <${child.tagName.toLowerCase()}>`,
-          );
-        if (!child.hasAttribute(pairRowAttribute))
-          throw new Error(
-            `A member of an authored PairList must have ${pairRowAttribute}: <${child.tagName.toLowerCase()}>`,
-          );
-        refuse(child, "row", nested);
-        rows.push(child);
-      }
-      return { kind, allocation, element, members: [], rows };
-    }
-    const members: Outline[] = [];
-    for (const node of Array.from(element.childNodes)) {
-      // Text in a flex container is a member of its own, unless it is only
-      // the white space the browser leaves out.
-      if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
-        throw new Error(
-          `A member of an authored ${kind} is a group or an atom (${atomAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
-        );
-      if (node.nodeType !== 1) continue;
-      const child = node as Element;
-      if (child.hasAttribute(mechanicalAttribute)) continue;
-      if (kindOf(child)) {
-        members.push(read(child, nested));
-        continue;
-      }
-      if (!child.hasAttribute(atomAttribute))
-        throw new Error(
-          `A member of an authored ${kind} is a group or an atom (${atomAttribute}): <${child.tagName.toLowerCase()}>`,
-        );
-      const atomValue = child.getAttribute(atomAttribute);
-      if (atomValue !== "" && atomValue !== "wrap" && atomValue !== "container")
-        throw new Error(
-          `A ${atomAttribute} attribute is empty, "wrap" or "container", not "${atomValue}"`,
-        );
-      const atom: AtomKind =
-        atomValue === "wrap"
-          ? "wrap"
-          : atomValue === "container"
-            ? "container"
-            : "fixed";
-      refuse(child, "atom", atom === "container" ? placed : sealed);
-      members.push({ kind: "Atom", atom, element: child });
-    }
-    return { kind, allocation, element, members, rows: [] };
   }
 
   function mechanical(role: "slot" | "ruler" | "enclosure") {
@@ -684,7 +751,7 @@ export function registerAuthoredComposition(
 
   function refresh() {
     if (disposed) return;
-    const outline = read(root);
+    const outline = readGroupOutline(root, owner);
     ancestors.resubscribe();
     const current = new Set<Atom | Group>();
     const slotGroups: { group: Group; own: number; enclosing: number }[] = [];
@@ -865,6 +932,7 @@ export function registerAuthoredComposition(
 
   refresh();
   return {
+    owner,
     refresh,
     dispose() {
       if (disposed) return;

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inspect } from "node:util";
 import { registerAuthoredComposition } from "../packages/layout/internal/authored-elements.ts";
 import { Switcher } from "../documentation/components/source/composition.ts";
 import { mountComposition } from "../documentation/components/source/primitives.ts";
@@ -23,6 +24,9 @@ class FakeElement {
   constructor(tagName: string, ownerDocument: FakeDocument) {
     this.tagName = tagName.toUpperCase();
     this.ownerDocument = ownerDocument;
+  }
+  [inspect.custom](): string {
+    return `<FakeElement ${this.tagName.toLowerCase()}>`;
   }
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
@@ -65,6 +69,9 @@ class FakeElement {
   }
 }
 class FakeDocument {
+  [inspect.custom](): string {
+    return "<FakeDocument>";
+  }
   createElement(tagName: string) {
     return new FakeElement(tagName, this);
   }

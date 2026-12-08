@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { inspect } from "node:util";
 import {
   example,
   Stack,
@@ -26,6 +27,9 @@ class FakeElement {
     this.tagName = tagName;
     this.ownerDocument = ownerDocument;
   }
+  [inspect.custom](): string {
+    return `<FakeElement ${this.tagName.toLowerCase()}>`;
+  }
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
   }
@@ -51,6 +55,9 @@ class FakeElement {
   }
 }
 class FakeDocument {
+  [inspect.custom](): string {
+    return "<FakeDocument>";
+  }
   createElement(tagName: string) {
     return new FakeElement(tagName, this);
   }

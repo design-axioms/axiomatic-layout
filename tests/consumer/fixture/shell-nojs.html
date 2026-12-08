@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shell CSS-first SSR defaults (no JS)</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      :root {
+        font-size: 16px;
+      }
+      .shell-host {
+        inline-size: 1100px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <button
+        type="button"
+        id="nojs-nav-trigger"
+        popovertarget="nojs-nav"
+        aria-controls="nojs-nav"
+      >
+        Nav
+      </button>
+      <button
+        type="button"
+        id="nojs-outline-trigger"
+        command="toggle-popover"
+        commandfor="nojs-outline"
+        popovertarget="nojs-outline"
+      >
+        Outline
+      </button>
+    </header>
+    <div class="shell-host">
+      <axiomatic-layout id="nojs-boundary">
+        <div id="nojs-shell" data-axm="Shell">
+          <aside
+            id="nojs-nav"
+            popover="auto"
+            data-axm-shell-region="primary"
+            aria-label="Nav"
+          >
+            <a href="#sec">Nav link</a>
+          </aside>
+          <main id="nojs-main" data-axm-shell-region="main">
+            <h1 id="sec">No-JS Shell</h1>
+            <p>Safe 1-column prose default before or without JS.</p>
+          </main>
+          <aside
+            id="nojs-outline"
+            popover="auto"
+            data-axm-shell-region="secondary"
+            aria-label="Outline"
+          >
+            <a href="#sec">Section</a>
+          </aside>
+        </div>
+      </axiomatic-layout>
+    </div>
+  </body>
+</html>

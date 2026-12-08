@@ -9,6 +9,7 @@
  */
 
 const containerAtomAttribute = "data-axm-atom";
+const groupAttribute = "data-axm";
 
 interface ContainerHost {
   floor: number;
@@ -111,7 +112,12 @@ export function subscribeContainerAncestors(
         each;
         each = each.parentElement
       ) {
-        if (each.getAttribute(containerAtomAttribute) !== "container") continue;
+        if (
+          each.getAttribute(containerAtomAttribute) !== "container" &&
+          each.getAttribute(groupAttribute) !== "Shell"
+        ) {
+          continue;
+        }
         subscribed.add(each);
         containerHost(each).children.add(onChange);
       }
