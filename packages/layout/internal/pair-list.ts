@@ -60,16 +60,6 @@ function setStyleProperty(
   }
 }
 
-function restoreStyleProperty(
-  style: CSSStyleDeclaration,
-  name: string,
-  prevValue: string,
-  prevPriority: string,
-): void {
-  if (prevValue) style.setProperty(name, prevValue, prevPriority);
-  else style.removeProperty(name);
-}
-
 function parseKeyCeiling(raw: string): number {
   const trimmed = raw.trim();
   if (!trimmed) return defaultKeyCeiling;
@@ -90,48 +80,27 @@ function keyElementOf(row: Element): Element | undefined {
   return fallback;
 }
 
-function measureElementNaturalWidth(element: Element): number {
+function measureElementNaturalWidth(
+  element: Element,
+  beforeStyleWrite?: () => void,
+  afterStyleWrite?: () => void,
+): number {
   const rectFn = (element as Partial<HTMLElement>).getBoundingClientRect;
   if (typeof rectFn !== "function") return 0;
   const style = (element as Partial<HTMLElement>).style;
   if (!style) return rectFn.call(element).width;
 
-  const hadStyle = element.hasAttribute("style");
-  const prevWhiteSpace = style.getPropertyValue("white-space");
-  const prevWhiteSpacePriority = style.getPropertyPriority("white-space");
-  const prevInlineSize = style.getPropertyValue("inline-size");
-  const prevInlineSizePriority = style.getPropertyPriority("inline-size");
-  const prevMaxInlineSize = style.getPropertyValue("max-inline-size");
-  const prevMaxInlineSizePriority =
-    style.getPropertyPriority("max-inline-size");
-
+  const prevStyleAttr = element.getAttribute("style");
+  beforeStyleWrite?.();
   try {
     style.setProperty("white-space", "nowrap", "important");
     style.setProperty("inline-size", "max-content", "important");
     style.setProperty("max-inline-size", "none", "important");
     return rectFn.call(element).width;
   } finally {
-    restoreStyleProperty(
-      style,
-      "white-space",
-      prevWhiteSpace,
-      prevWhiteSpacePriority,
-    );
-    restoreStyleProperty(
-      style,
-      "inline-size",
-      prevInlineSize,
-      prevInlineSizePriority,
-    );
-    restoreStyleProperty(
-      style,
-      "max-inline-size",
-      prevMaxInlineSize,
-      prevMaxInlineSizePriority,
-    );
-    if (!hadStyle && element.getAttribute("style") === "") {
-      element.removeAttribute("style");
-    }
+    if (prevStyleAttr === null) element.removeAttribute("style");
+    else element.setAttribute("style", prevStyleAttr);
+    afterStyleWrite?.();
   }
 }
 
@@ -180,12 +149,65 @@ export function createPairList({
       }
     | undefined;
 
+  let mo: MutationObserver | undefined;
+
   function mechanical(role: "slot" | "ruler"): Element {
     const el = document.createElement("div");
     el.setAttribute(mechanicalAttribute, role);
     el.setAttribute("aria-hidden", "true");
     el.setAttribute("inert", "");
     return el;
+  }
+
+  function currentFontSignature(): string {
+    if (typeof view?.getComputedStyle !== "function") return "";
+    const cs = view.getComputedStyle(element);
+    return `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}|${cs.letterSpacing}`;
+  }
+
+  function classifyMutations(records: readonly MutationRecord[]): {
+    relevant: boolean;
+    keysAffected: boolean;
+  } {
+    let relevant = false;
+    let keysAffected = false;
+    for (const record of records) {
+      if (isMechanicalOnlyMutation(record)) continue;
+      relevant = true;
+      if (
+        record.type === "attributes" &&
+        record.target === element &&
+        record.attributeName === keyWrapAttribute
+      ) {
+        continue;
+      }
+      keysAffected = true;
+    }
+    return { relevant, keysAffected };
+  }
+
+  function flushPendingMutations(): void {
+    if (!mo) return;
+    const pending = mo.takeRecords();
+    if (pending.length === 0) return;
+    const { keysAffected } = classifyMutations(pending);
+    if (keysAffected) keyCacheDirty = true;
+  }
+
+  function discardOwnStyleMutations(target: Element): void {
+    if (!mo) return;
+    const records = mo.takeRecords();
+    const external = records.filter(
+      (r) =>
+        !(
+          r.type === "attributes" &&
+          r.attributeName === "style" &&
+          r.target === target
+        ),
+    );
+    if (external.length === 0) return;
+    const { keysAffected } = classifyMutations(external);
+    if (keysAffected) keyCacheDirty = true;
   }
 
   function measureMaxKeyNatural(fontSignature: string): number {
@@ -198,7 +220,11 @@ export function createPairList({
       if (child.hasAttribute("hidden")) continue;
       const keyEl = keyElementOf(child);
       if (!keyEl || keyEl.hasAttribute("hidden")) continue;
-      const width = measureElementNaturalWidth(keyEl);
+      const width = measureElementNaturalWidth(
+        keyEl,
+        flushPendingMutations,
+        () => discardOwnStyleMutations(keyEl),
+      );
       if (width > max) max = width;
     }
     cachedMaxKeyNatural = max;
@@ -209,7 +235,8 @@ export function createPairList({
 
   function currentRequirement(): number | undefined {
     if (gapPx === undefined || valueMinPx === undefined) return undefined;
-    return Math.max(cachedMaxKeyNatural, valueMinPx);
+    const maxKey = measureMaxKeyNatural(currentFontSignature());
+    return Math.max(maxKey, valueMinPx);
   }
 
   function conclude(): void {
@@ -267,7 +294,9 @@ export function createPairList({
           keyTrackProperty,
         ) || undefined;
       if (currentTrack !== nextTrack) {
+        flushPendingMutations();
         setStyleProperty(element, keyTrackProperty, nextTrack);
+        discardOwnStyleMutations(element);
       }
     });
   }
@@ -337,18 +366,12 @@ export function createPairList({
       ? globalThis.MutationObserver
       : undefined);
 
-  let mo: MutationObserver | undefined;
   if (typeof MutationObserverCtor === "function") {
     mo = new MutationObserverCtor((records) => {
       if (disposed) return;
-      if (records.every(isMechanicalOnlyMutation)) return;
-      const wrapOnly = records.every(
-        (r) =>
-          r.type === "attributes" &&
-          r.target === element &&
-          r.attributeName === keyWrapAttribute,
-      );
-      if (!wrapOnly) {
+      const { relevant, keysAffected } = classifyMutations(records);
+      if (!relevant) return;
+      if (keysAffected) {
         keyCacheDirty = true;
         onRequirementChange?.();
       }
@@ -359,7 +382,7 @@ export function createPairList({
       characterData: true,
       subtree: true,
       attributes: true,
-      attributeFilter: [keyWrapAttribute, "hidden"],
+      attributeFilter: [keyWrapAttribute, "hidden", "class", "style"],
     });
   }
 
@@ -372,6 +395,7 @@ export function createPairList({
       () => {
         if (disposed) return;
         keyCacheDirty = true;
+        onRequirementChange?.();
         decision.invalidate();
       },
       { signal: fontAbort.signal },
@@ -419,6 +443,7 @@ export function createPairList({
         element.append(slot.holder);
       }
       keyCacheDirty = true;
+      onRequirementChange?.();
       decision.invalidate();
     },
     dispose() {

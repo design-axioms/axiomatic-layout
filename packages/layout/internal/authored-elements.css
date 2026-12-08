@@ -132,11 +132,21 @@ axiomatic-layout[hidden] {
   justify-self: start;
 }
 [data-axm="Switcher"][data-axm-allocation="grow"]
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  > :is(
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
+  ) {
   flex: var(--axm-unbounded-grow-group, 0 1 auto);
 }
 [data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  > :is(
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
+  ) {
   flex: 1 0 auto;
 }
 [data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]

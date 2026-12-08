@@ -524,12 +524,42 @@ export function registerAuthoredComposition(
   /** The ruler holds the two-box gap probe (and, when a direct `container`
    * atom is present, a `--axm-start-measure` probe). Nested measured groups also
    * carry a `1px` `enclosure` probe reporting inherited inline padding + border. */
+  function enclose(group: Group, hasEnclosure: boolean) {
+    if (hasEnclosure) {
+      if (!group.enclosureProbe) {
+        const holder = mechanical("enclosure");
+        const stop = coordinator.measure(
+          holder,
+          (entry) => {
+            const size = entry.borderBoxSize[0];
+            if (!size) return;
+            const rendered = size.inlineSize > 0 || size.blockSize > 0;
+            const enclosure = rendered ? size.inlineSize : 0;
+            if (enclosure === group.enclosure) return;
+            group.enclosure = enclosure;
+            if (group.parent) invalidate(group.parent);
+          },
+          { box: "border-box" },
+        );
+        group.enclosureProbe = { holder, stop };
+      }
+      if (group.enclosureProbe.holder.parentElement !== group.element)
+        group.element.append(group.enclosureProbe.holder);
+    } else if (group.enclosureProbe) {
+      group.enclosureProbe.stop();
+      group.enclosureProbe.holder.remove();
+      group.enclosureProbe = undefined;
+      group.enclosure = 0;
+    }
+  }
+
   function rule(
     group: Group,
     measured: boolean,
     needsMeasure = false,
     hasEnclosure = false,
   ) {
+    enclose(group, hasEnclosure);
     if (!measured) {
       group.ruler?.measure?.stop();
       group.ruler?.stop();
@@ -539,10 +569,6 @@ export function registerAuthoredComposition(
       syncDividerInsets(group);
       group.measure = undefined;
       setResolvedMeasure(group.element, undefined);
-      group.enclosureProbe?.stop();
-      group.enclosureProbe?.holder.remove();
-      group.enclosureProbe = undefined;
-      group.enclosure = 0;
       return;
     }
     if (!group.ruler) {
@@ -589,32 +615,6 @@ export function registerAuthoredComposition(
       group.ruler.measure = undefined;
       group.measure = undefined;
       setResolvedMeasure(group.element, undefined);
-    }
-    if (hasEnclosure) {
-      if (!group.enclosureProbe) {
-        const holder = mechanical("enclosure");
-        const stop = coordinator.measure(
-          holder,
-          (entry) => {
-            const size = entry.borderBoxSize[0];
-            if (!size) return;
-            const rendered = size.inlineSize > 0 || size.blockSize > 0;
-            const enclosure = rendered ? size.inlineSize : 0;
-            if (enclosure === group.enclosure) return;
-            group.enclosure = enclosure;
-            if (group.parent) invalidate(group.parent);
-          },
-          { box: "border-box" },
-        );
-        group.enclosureProbe = { holder, stop };
-      }
-      if (group.enclosureProbe.holder.parentElement !== group.element)
-        group.element.append(group.enclosureProbe.holder);
-    } else if (group.enclosureProbe) {
-      group.enclosureProbe.stop();
-      group.enclosureProbe.holder.remove();
-      group.enclosureProbe = undefined;
-      group.enclosure = 0;
     }
     // The application may have emptied the group since.
     if (group.ruler.holder.parentElement !== group.element)
@@ -780,7 +780,7 @@ export function registerAuthoredComposition(
       if (element.getAttribute(levelAttribute) !== `${level}`)
         element.setAttribute(levelAttribute, `${level}`);
       if (kind === "PairList") {
-        rule(placed, false);
+        rule(placed, false, false, measured && parent !== undefined);
         if (placed.slot) {
           removeSlot(placed);
           element.removeAttribute(arrangementAttribute);
@@ -791,9 +791,7 @@ export function registerAuthoredComposition(
           placed.pairList = createPairList({
             element: element as HTMLElement,
             coordinator,
-            onRequirementChange: () => {
-              if (placed.parent) invalidate(placed.parent);
-            },
+            onRequirementChange: () => invalidate(placed),
           });
         }
         if (measured) deepest = Math.max(deepest, own + 2);

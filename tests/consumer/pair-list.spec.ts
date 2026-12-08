@@ -285,14 +285,55 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   await expect(outer).toHaveAttribute("data-axm-arrangement", "column");
   await expect(nested).toHaveAttribute("data-axm-pairs-layout", "stacked");
 
-  // 3. Live DOM mutation inside PairList (via MutationObserver) updates key width and layout.
+  // 3. Live DOM mutation & key typography changes (via MutationObserver) update key width and preserve inline longhands.
   const swapList = page.locator("#pl-swap");
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
+  expect(
+    await swapList.evaluate((el) =>
+      el.querySelector("dt")!.getAttribute("style"),
+    ),
+  ).toBe("white-space-collapse: preserve");
+
+  // Changing key typography via class invalidates cached key width without refresh().
   await swapList.evaluate((el) => {
-    el.querySelector("dt")!.textContent =
-      "extremelyLongIdentifierAddedDynamicallyToTriggerAtomicStack";
+    const dt = el.querySelector("dt")!;
+    dt.textContent = "longKeyTypographyCheck";
+    dt.classList.add("grow-key");
   });
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+
+  // Restoring class returns to aligned, and inline style typography change also invalidates.
+  await swapList.evaluate((el) => {
+    const dt = el.querySelector("dt")!;
+    dt.classList.remove("grow-key");
+  });
+  await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
+  await swapList.evaluate((el) => {
+    const dt = el.querySelector("dt")!;
+    dt.style.fontSize = "44px";
+  });
+  await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+
+  // PairList inside data-axm="Switcher" data-axm-allocation="grow" shares extra row space.
+  const growSwitcher = page.locator("#pl-grow-switcher");
+  const growList = page.locator("#pl-grow-list");
+  await expect(growSwitcher).toHaveAttribute("data-axm-arrangement", "row");
+  await expect(growList).toHaveAttribute("data-axm-pairs-layout", "aligned");
+  const growMetrics = await page.evaluate(() => {
+    const sw = document.querySelector("#pl-grow-switcher")!;
+    const atom = document.querySelector("#pl-grow-atom")!;
+    const list = document.querySelector("#pl-grow-list")!;
+    return {
+      flexGrow: getComputedStyle(list).flexGrow,
+      listWidth: list.getBoundingClientRect().width,
+      availableRow:
+        sw.getBoundingClientRect().width -
+        atom.getBoundingClientRect().width -
+        30,
+    };
+  });
+  expect(growMetrics.flexGrow).toBe("1");
+  expect(growMetrics.listWidth).toBeGreaterThan(growMetrics.availableRow);
 
   // 4. Live swap PairList -> Stack via refresh() + boundary removal disposes cleanly.
   const swapCheck = await page.evaluate(() => {

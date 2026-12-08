@@ -18,6 +18,9 @@
         overflow-x: auto;
         scrollbar-gutter: stable;
       }
+      .grow-key {
+        font-size: 40px;
+      }
       #pl-short dt,
       #pl-long dt,
       #pl-nested dt {
@@ -129,7 +132,7 @@
         <axiomatic-layout id="pl-swap-boundary">
           <dl id="pl-swap" data-axm="PairList">
             <div data-axm-pair-row>
-              <dt>one</dt>
+              <dt style="white-space-collapse: preserve">one</dt>
               <dd>First item</dd>
             </div>
             <div data-axm-pair-row>
@@ -137,6 +140,24 @@
               <dd>Second item</dd>
             </div>
           </dl>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="pl-grow-host" style="inline-size: 760px">
+        <axiomatic-layout id="pl-grow-boundary">
+          <div
+            id="pl-grow-switcher"
+            data-axm="Switcher"
+            data-axm-allocation="grow"
+          >
+            <span id="pl-grow-atom" data-axm-atom>Label</span>
+            <dl id="pl-grow-list" data-axm="PairList">
+              <div data-axm-pair-row>
+                <dt>key</dt>
+                <dd>Expands to fill extra row space under grow allocation.</dd>
+              </div>
+            </dl>
+          </div>
         </axiomatic-layout>
       </div>
     </main>

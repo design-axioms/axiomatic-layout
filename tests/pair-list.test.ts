@@ -51,6 +51,24 @@ class PairStyle {
     this.syncAttr();
     return prev;
   }
+  clear(): void {
+    this.props.clear();
+  }
+  loadFromString(raw: string): void {
+    this.props.clear();
+    for (const part of raw.split(";")) {
+      const idx = part.indexOf(":");
+      if (idx === -1) continue;
+      const name = part.slice(0, idx).trim();
+      let val = part.slice(idx + 1).trim();
+      let priority = "";
+      if (val.endsWith("!important")) {
+        priority = "important";
+        val = val.slice(0, -"!important".length).trim();
+      }
+      if (name) this.props.set(name, { value: val, priority });
+    }
+  }
   private syncAttr(): void {
     const serialized = [...this.props.entries()]
       .map(([k, v]) => `${k}: ${v.value}${v.priority ? ` !${v.priority}` : ""}`)
@@ -67,6 +85,16 @@ class PairFakeElement extends FakeElement {
   constructor(tagName: string, ownerDocument: FakeDocument) {
     super(tagName, ownerDocument);
     this.style = new PairStyle(this);
+  }
+
+  override setAttribute(name: string, value: string): void {
+    super.setAttribute(name, value);
+    if (name === "style") this.style.loadFromString(value);
+  }
+
+  override removeAttribute(name: string): void {
+    super.removeAttribute(name);
+    if (name === "style") this.style.clear();
   }
 
   getBoundingClientRect(): { width: number; height: number } {
@@ -431,4 +459,76 @@ test("PairList works with Stack/Shelf/Switcher without creating MutationObserver
   ctrl.placeSlot(0, 1);
   ctrl.refresh();
   ctrl.dispose();
+});
+
+test("PairList nested directly inside a Switcher invalidates its own requirement and preserves authored inline styles", () => {
+  const doc = new PairFakeDocument();
+  const switcher = doc.createElement("div");
+  switcher.setAttribute("data-axm", "Switcher");
+  const atom = doc.createElement("button");
+  atom.setAttribute("data-axm-atom", "");
+  const { dl, dts } = makePairList(doc, [400]);
+  dts[0]!.setAttribute("style", "white-space-collapse: preserve; color: red");
+  switcher.append(atom, dl);
+  doc.body.append(switcher);
+
+  const reg = registerAuthoredComposition(switcher as unknown as HTMLElement);
+  const observer = Deliveries.created.at(-1)!;
+  const deepest = (el: FakeElement): FakeElement =>
+    el.children.length ? deepest(el.children.at(-1)!) : el;
+  const switcherSlot = deepest(
+    switcher.children.find(
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
+    )!,
+  );
+  const switcherGap = switcher.children
+    .find((c) => c.getAttribute("data-axm-mechanical") === "ruler")!
+    .children.find((c) => !c.hasAttribute("data-axm-ruler"))!;
+  const dlEnclosure = dl.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "enclosure",
+  )!;
+
+  const dlSlot = deepest(
+    dl.children.find((c) => c.getAttribute("data-axm-mechanical") === "slot")!,
+  );
+  const dlRuler = dl.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "ruler",
+  )!;
+  const dlGap = dlRuler.children.find(
+    (c) => !c.hasAttribute("data-axm-ruler"),
+  )!;
+  const dlValueMin = dlRuler.children.find(
+    (c) => c.getAttribute("data-axm-ruler") === "value-min",
+  )!;
+  const dlCeiling = dlRuler.children.find(
+    (c) => c.getAttribute("data-axm-ruler") === "ceiling",
+  )!;
+  const dlFont = dlRuler.children.find(
+    (c) => c.getAttribute("data-axm-ruler") === "font",
+  )!;
+
+  // 500px Switcher containing 100px atom + 16px gap + PairList with 400px key -> 516px > 500px -> column.
+  observer.deliver(
+    [atom, 100, 20],
+    [switcherGap, 16, 1],
+    [dlEnclosure, 0, 1],
+    [dlGap, 20, 1],
+    [dlValueMin, 200, 1],
+    [dlCeiling, 400, 1],
+    [dlFont, 800, 1],
+    [switcherSlot, 500, 0],
+    [dlSlot, 500, 0],
+  );
+  assert.equal(switcher.getAttribute("data-axm-arrangement"), "column");
+  // Authored white-space-collapse longhand style is preserved verbatim after measurement.
+  assert.equal(
+    dts[0]!.getAttribute("style"),
+    "white-space-collapse: preserve; color: red",
+  );
+
+  // At 516px, Switcher switches to row.
+  observer.deliver([switcherSlot, 516, 0]);
+  assert.equal(switcher.getAttribute("data-axm-arrangement"), "row");
+
+  reg.dispose();
 });
