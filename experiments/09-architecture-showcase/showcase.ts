@@ -518,7 +518,14 @@ function renderPairs(presetKey: "short" | "long"): void {
   );
 }
 
-function measureMaxPairKeyWidth(): number {
+let s5CachedMaxKey = 0;
+let s5CachedFontSig = "";
+let s5KeyDirty = true;
+
+function measureMaxPairKeyWidth(fontSig: string): number {
+  if (!s5KeyDirty && s5CachedFontSig === fontSig) {
+    return s5CachedMaxKey;
+  }
   let maxKeyNatural = 0;
   const keys = Array.from(
     pairListEl.querySelectorAll<HTMLElement>(
@@ -535,10 +542,15 @@ function measureMaxPairKeyWidth(): number {
     else dt.setAttribute("style", prevStyle);
     if (w > maxKeyNatural) maxKeyNatural = w;
   }
+  s5CachedMaxKey = maxKeyNatural;
+  s5CachedFontSig = fontSig;
+  s5KeyDirty = false;
   return maxKeyNatural;
 }
 
 function refreshS5Telemetry(): void {
+  const cs = getComputedStyle(pairListEl);
+  const fontSig = `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}|${cs.letterSpacing}`;
   const layout =
     pairListEl.getAttribute("data-axm-pairs-layout") === "aligned"
       ? "aligned"
@@ -557,9 +569,9 @@ function refreshS5Telemetry(): void {
       .querySelector<HTMLElement>("[data-axm-ruler='ceiling']")
       ?.getBoundingClientRect().width ?? 400;
   const keyCeiling = ceilingProbePx > 0 ? ceilingProbePx / 1000 : 0.4;
-  const gapPx = Number.parseFloat(getComputedStyle(pairListEl).columnGap) || 0;
+  const gapPx = Number.parseFloat(cs.columnGap) || 0;
   const allowKeyWrap = pairListEl.getAttribute("data-axm-key-wrap") === "allow";
-  const maxKeyNatural = measureMaxPairKeyWidth();
+  const maxKeyNatural = measureMaxPairKeyWidth(fontSig);
   const maxAllowedKey = slotWidth * keyCeiling;
   const effectiveKeyWidth = allowKeyWrap
     ? Math.min(maxKeyNatural, maxAllowedKey)
@@ -579,6 +591,7 @@ function refreshS5Telemetry(): void {
 }
 
 renderPairs("short");
+s5KeyDirty = true;
 s5Boundary.refresh();
 
 const scheduleS5Telemetry = (): void => {
@@ -587,13 +600,18 @@ const scheduleS5Telemetry = (): void => {
 bindResizableFrame("specimen-5", 720, scheduleS5Telemetry);
 new MutationObserver(scheduleS5Telemetry).observe(pairListEl, {
   attributes: true,
-  attributeFilter: ["data-axm-pairs-layout", "data-axm-key-wrap", "style"],
+  attributeFilter: ["data-axm-pairs-layout", "data-axm-key-wrap"],
+});
+document.fonts?.addEventListener("loadingdone", () => {
+  s5KeyDirty = true;
+  scheduleS5Telemetry();
 });
 window.addEventListener("resize", scheduleS5Telemetry);
 requestAnimationFrame(refreshS5Telemetry);
 
 bindButtonGroup("[data-s5-preset]", (btn) => {
   renderPairs(btn.dataset.s5Preset === "long" ? "long" : "short");
+  s5KeyDirty = true;
   s5Boundary.refresh();
   scheduleS5Telemetry();
 });
