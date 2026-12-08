@@ -530,5 +530,26 @@ test("PairList nested directly inside a Switcher invalidates its own requirement
   observer.deliver([switcherSlot, 516, 0]);
   assert.equal(switcher.getAttribute("data-axm-arrangement"), "row");
 
+  // Even standalone PairList keeps its slot target strictly deeper than its own ruler probes.
+  const standalone = makePairList(doc, [80]);
+  const standaloneReg = registerAuthoredComposition(
+    standalone.dl as unknown as HTMLElement,
+  );
+  const domDepth = (el: FakeElement) => {
+    let d = 0;
+    for (let p = el.parentElement; p; p = p.parentElement) d++;
+    return d;
+  };
+  const standaloneSlot = deepest(
+    standalone.dl.children.find(
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
+    )!,
+  );
+  const standaloneValueMin = standalone.dl.children
+    .find((c) => c.getAttribute("data-axm-mechanical") === "ruler")!
+    .children.find((c) => c.getAttribute("data-axm-ruler") === "value-min")!;
+  assert.ok(domDepth(standaloneSlot) > domDepth(standaloneValueMin));
+  standaloneReg.dispose();
+
   reg.dispose();
 });

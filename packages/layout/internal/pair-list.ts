@@ -240,6 +240,23 @@ export function createPairList({
     return Math.ceil(Math.max(maxKey, valueMinPx));
   }
 
+  function concludeStartMeasure(): void {
+    if (disposed) return;
+    if (gapPx === undefined || valueMinPx === undefined) return;
+    const maxKey = measureMaxKeyNatural(currentFontSignature());
+    const nextStartMeasure = `${Math.ceil(Math.max(maxKey, valueMinPx))}px`;
+    coordinator.publish(() => {
+      const style = (element as Partial<HTMLElement>).style;
+      const currentStart =
+        style?.getPropertyValue(startMeasureProperty) || undefined;
+      if (currentStart !== nextStartMeasure) {
+        flushPendingMutations();
+        setStyleProperty(element, startMeasureProperty, nextStartMeasure);
+        discardOwnStyleMutations(element);
+      }
+    });
+  }
+
   function conclude(): void {
     if (disposed) return;
     if (
@@ -285,30 +302,24 @@ export function createPairList({
     const nextTrack = fitsAligned
       ? `${Math.ceil(effectiveKeyWidth)}px`
       : undefined;
-    const nextStartMeasure = `${Math.ceil(Math.max(maxKeyNatural, valueMinPx))}px`;
 
     coordinator.publish(() => {
       if (element.getAttribute(pairsLayoutAttribute) !== nextLayout) {
         element.setAttribute(pairsLayoutAttribute, nextLayout);
       }
-      const style = (element as Partial<HTMLElement>).style;
       const currentTrack =
-        style?.getPropertyValue(keyTrackProperty) || undefined;
-      const currentStart =
-        style?.getPropertyValue(startMeasureProperty) || undefined;
-      if (currentTrack !== nextTrack || currentStart !== nextStartMeasure) {
+        (element as Partial<HTMLElement>).style?.getPropertyValue(
+          keyTrackProperty,
+        ) || undefined;
+      if (currentTrack !== nextTrack) {
         flushPendingMutations();
-        if (currentTrack !== nextTrack) {
-          setStyleProperty(element, keyTrackProperty, nextTrack);
-        }
-        if (currentStart !== nextStartMeasure) {
-          setStyleProperty(element, startMeasureProperty, nextStartMeasure);
-        }
+        setStyleProperty(element, keyTrackProperty, nextTrack);
         discardOwnStyleMutations(element);
       }
     });
   }
 
+  const startMeasureDecision = coordinator.decide(concludeStartMeasure);
   const decision = coordinator.decide(conclude);
 
   // Build ruler with gap, value-min, ceiling, and font probes.
@@ -332,6 +343,7 @@ export function createPairList({
     if (next === gapPx) return;
     gapPx = next;
     onRequirementChange?.();
+    startMeasureDecision.invalidate();
     decision.invalidate();
   });
 
@@ -343,6 +355,7 @@ export function createPairList({
     if (next === valueMinPx) return;
     valueMinPx = next;
     onRequirementChange?.();
+    startMeasureDecision.invalidate();
     decision.invalidate();
   });
 
@@ -365,6 +378,7 @@ export function createPairList({
     fontProbePx = next;
     keyCacheDirty = true;
     onRequirementChange?.();
+    startMeasureDecision.invalidate();
     decision.invalidate();
   });
 
@@ -382,6 +396,7 @@ export function createPairList({
       if (keysAffected) {
         keyCacheDirty = true;
         onRequirementChange?.();
+        startMeasureDecision.invalidate();
       }
       decision.invalidate();
     });
@@ -404,6 +419,7 @@ export function createPairList({
         if (disposed) return;
         keyCacheDirty = true;
         onRequirementChange?.();
+        startMeasureDecision.invalidate();
         decision.invalidate();
       },
       { signal: fontAbort.signal },
@@ -452,11 +468,13 @@ export function createPairList({
       }
       keyCacheDirty = true;
       onRequirementChange?.();
+      startMeasureDecision.invalidate();
       decision.invalidate();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      startMeasureDecision.stop();
       decision.stop();
       mo?.disconnect();
       fontAbort?.abort();

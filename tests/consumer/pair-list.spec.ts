@@ -356,6 +356,22 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
     Math.abs(basisMetrics.listWidth - basisMetrics.startMeasure),
   ).toBeLessThanOrEqual(1);
 
+  // PairList inside Shelf (without enclosing Switcher) settles to stacked at its start-measure basis with zero ResizeObserver loops.
+  const shelfList = page.locator("#pl-shelf-list");
+  await expect(shelfList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+  const shelfMetrics = await page.evaluate(() => {
+    const list = document.querySelector("#pl-shelf-list")!;
+    return {
+      listWidth: Math.round(list.getBoundingClientRect().width),
+      startMeasure: parseFloat(
+        getComputedStyle(list).getPropertyValue("--axm-pair-start-measure"),
+      ),
+    };
+  });
+  expect(
+    Math.abs(shelfMetrics.listWidth - shelfMetrics.startMeasure),
+  ).toBeLessThanOrEqual(1);
+
   // 4. Live swap PairList -> Stack via refresh() + boundary removal disposes cleanly.
   const swapCheck = await page.evaluate(() => {
     const boundary = document.querySelector(

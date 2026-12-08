@@ -327,7 +327,10 @@ export function registerAuthoredComposition(
     for (const { group, own, enclosing } of lastSlotGroups) {
       const targetDepth =
         enclosing === 0
-          ? Math.max(own + 1, minSlotDepth)
+          ? Math.max(
+              group.kind === "PairList" ? own + 3 : own + 1,
+              minSlotDepth,
+            )
           : Math.max(lastDeepest, minSlotDepth) + enclosing;
       const isNew =
         group.kind === "PairList"

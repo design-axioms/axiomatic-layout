@@ -178,6 +178,24 @@
           </div>
         </axiomatic-layout>
       </div>
+
+      <div class="host" id="pl-shelf-host" style="inline-size: 500px">
+        <axiomatic-layout id="pl-shelf-boundary">
+          <div id="pl-shelf" data-axm="Shelf">
+            <span data-axm-atom>Nav</span>
+            <dl id="pl-shelf-list" data-axm="PairList">
+              <div data-axm-pair-row>
+                <dt>key</dt>
+                <dd>
+                  Long prose inside a Shelf PairList that shrinks to its
+                  start-measure basis in the first frame without ResizeObserver
+                  loop errors.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </axiomatic-layout>
+      </div>
     </main>
     <script type="module" src="./dist/boundary.js"></script>
   </body>
