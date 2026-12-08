@@ -69,6 +69,7 @@ axiomatic-layout[hidden] {
   --axm-unbounded-equal-display: initial;
   --axm-unbounded-grow-group: initial;
   --axm-unbounded-container-min: initial;
+  --axm-unbounded-pair-inline: initial;
   --axm-start-measure-resolved: initial;
 }
 /* Separated readable text ceiling (`--axm-readable-measure`, default `65ch`),
@@ -103,6 +104,16 @@ axiomatic-layout[hidden] {
   --axm-unbounded-grow-group: 1 0 auto;
   --axm-unbounded-container-min: 1;
 }
+:where(
+    [data-axm="Shelf"],
+    [data-axm="Switcher"][data-axm-arrangement="row"]:not(
+        [data-axm-allocation="equal"],
+        [data-axm-allocation="grow"]
+      )
+  )
+  > * {
+  --axm-unbounded-pair-inline: var(--axm-pair-start-measure, auto);
+}
 :is(
     [data-axm="Shelf"],
     [data-axm="Switcher"][data-axm-arrangement="row"]:not(
@@ -132,12 +143,22 @@ axiomatic-layout[hidden] {
   justify-self: start;
 }
 [data-axm="Switcher"][data-axm-allocation="grow"]
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  > :is(
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
+  ) {
   flex: var(--axm-unbounded-grow-group, 0 1 auto);
 }
 [data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
   > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
   flex: 1 0 auto;
+}
+[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
+  > [data-axm="PairList"] {
+  flex: 1 0 var(--axm-pair-start-measure, auto);
+  inline-size: auto;
 }
 [data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
   > [data-axm-atom="container"] {
@@ -149,7 +170,12 @@ axiomatic-layout[hidden] {
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
 :is([data-axm="Stack"], [data-axm="Switcher"])
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  > :is(
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
+  ) {
   max-inline-size: 100%;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
@@ -163,7 +189,8 @@ axiomatic-layout[hidden] {
     [data-axm-atom],
     [data-axm="Stack"],
     [data-axm="Shelf"],
-    [data-axm="Switcher"]
+    [data-axm="Switcher"],
+    [data-axm="PairList"]
   ) {
   margin: 0;
 }
@@ -179,7 +206,7 @@ axiomatic-layout[hidden] {
   contain: strict;
   column-gap: inherit;
 }
-[data-axm-mechanical="ruler"] > :not([data-axm-ruler="measure"]) {
+[data-axm-mechanical="ruler"] > :not([data-axm-ruler]) {
   display: flex;
   inline-size: max-content;
   block-size: 1px;

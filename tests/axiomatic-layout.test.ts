@@ -302,6 +302,33 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
 
     streamed.remove();
     assert.equal(observer.targets.size, 0);
+
+    // 9. <axiomatic-layout> supports PairList as a root composition, live swap, and container nesting.
+    const pairBoundary = doc.createElement(
+      "axiomatic-layout",
+    ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
+    const row = doc.createElement("div");
+    row.setAttribute("data-axm-pair-row", "");
+    row.append(doc.createElement("dt"), doc.createElement("dd"));
+    const pairList = doc.createElement("dl");
+    pairList.setAttribute("data-axm", "PairList");
+    pairList.append(row);
+    pairBoundary.append(pairList as unknown as FakeElement);
+    doc.body.append(pairBoundary);
+    assert.equal(pairList.getAttribute("data-axm-level"), "1");
+    assert.ok(observer.targets.size > 0);
+    assert.throws(
+      () => mod.registerAuthoredComposition(pairList as unknown as HTMLElement),
+      /already belongs to another authored composition/,
+    );
+    pairBoundary.remove();
+    assert.equal(pairList.hasAttribute("data-axm-level"), false);
+    assert.equal(pairList.hasAttribute("data-axm-pairs-layout"), false);
+    assert.equal(
+      pairList.children.some((c) => c.hasAttribute("data-axm-mechanical")),
+      false,
+    );
+    assert.equal(observer.targets.size, 0);
   } finally {
     if (prevHTMLElement === undefined) {
       delete (globalThis as { HTMLElement?: unknown }).HTMLElement;
