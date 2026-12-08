@@ -1,6 +1,7 @@
 node_modules/
 .docs-site/
 .local/
+.vercel/
 .DS_Store
 # Original conversations are a local research archive, not site content.
 history/

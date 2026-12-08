@@ -116,9 +116,10 @@ creates the tag before it publishes.
       the first publication, and a release moves only `alpha`. Nothing here
       relies on `latest`: every install command names `@alpha`. Moving it is
       a maintainer's `npm dist-tag` decision.
-- [ ] Deploy the guide with the
-      [static deployment procedure](README.md#publish-the-static-site) if it
-      describes the new version.
+- [ ] Ensure the live documentation on
+      [`layout.axioms.design`](README.md#publish-the-static-site) reflects the
+      published version once `Publish` finishes (Vercel Git deploys rebuild
+      `.docs-site` automatically on `main`).
 
 Plan Release runs once more when Publish finishes, so changes merged
 meanwhile are proposed as the next release.
