@@ -439,6 +439,53 @@ test("Shell validates contract before mutating DOM, participates in claims, and 
   reg2.dispose();
 });
 
+test("preserves authored hidden state on triggers, restores tabindex=-1 focus when docking, and scopes close-control marking", () => {
+  const h = makeShellHarness("commandfor");
+
+  // 1. Authored-hidden primary trigger stays hidden across disclosed & docked transitions.
+  h.primaryTrigger.setAttribute("hidden", "");
+  h.primaryTrigger.hidden = true;
+
+  // 2. Programmatically focusable heading (tabindex="-1") inside primary rail.
+  const heading = h.doc.createElement("h2");
+  heading.setAttribute("tabindex", "-1");
+  heading.tabIndex = -1;
+  h.primary.append(heading);
+
+  // 3. Nested popover inside primary rail has its own hide-popover button.
+  const nestedPop = h.doc.createElement("div");
+  nestedPop.id = "nested-pop";
+  nestedPop.setAttribute("popover", "auto");
+  const nestedClose = h.doc.createElement("button");
+  nestedClose.setAttribute("command", "hide-popover");
+  nestedClose.setAttribute("commandfor", "nested-pop");
+  nestedPop.append(nestedClose);
+  h.primary.append(nestedPop);
+
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  h.deliver({ slot: 500 });
+  assert.equal(h.primaryTrigger.hasAttribute("hidden"), true);
+  assert.equal(h.primaryTrigger.hidden, true);
+  assert.equal(h.closePrimaryBtn.hasAttribute("data-axm-shell-close"), true);
+  assert.equal(nestedClose.hasAttribute("data-axm-shell-close"), false);
+
+  // Open primary popover and focus tabindex="-1" heading, then widen to dock it.
+  h.primary.showPopover();
+  heading.focus();
+  assert.equal(h.doc.activeElement, heading);
+
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.matches(":popover-open"), false);
+  assert.equal(h.doc.activeElement, heading);
+  assert.equal(h.primaryTrigger.hidden, true);
+
+  reg.dispose();
+  assert.equal(h.closePrimaryBtn.hasAttribute("data-axm-shell-close"), false);
+  assert.equal(nestedClose.hasAttribute("data-axm-shell-close"), false);
+});
+
 test("AxiomaticLayout custom element registers Shell, supports live swap to Stack, and disposes cleanly", async () => {
   let activeDocument = new ShellFakeDocument();
   const registryMap = new Map<string, CustomElementConstructor>();

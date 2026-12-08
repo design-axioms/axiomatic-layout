@@ -32,6 +32,7 @@ const groupAttribute = "data-axm";
 const regionAttribute = "data-axm-shell-region";
 const regionsAttribute = "data-axm-shell-regions";
 const regionStateAttribute = "data-axm-shell-state";
+const closeControlAttribute = "data-axm-shell-close";
 const collapsedAttribute = "data-axm-shell-collapsed";
 const mechanicalAttribute = "data-axm-mechanical";
 const shellProbeAttribute = "data-axm-shell-probe";
@@ -55,7 +56,8 @@ interface TriggerRecord {
   readonly origPopoverTarget: string | null;
   readonly origPopoverTargetAction: string | null;
   readonly origAriaExpanded: string | null;
-  readonly origHidden: boolean;
+  origHidden: boolean;
+  shellHid: boolean;
 }
 
 export interface ShellRegistration {
@@ -172,10 +174,7 @@ function findFirstFocusable(container: HTMLElement): HTMLElement | undefined {
   while (queue.length > 0) {
     const el = queue.shift() as HTMLElement;
     if (!isLocallyVisible(el)) continue;
-    if (
-      el.getAttribute("command") === "hide-popover" ||
-      el.getAttribute("popovertargetaction") === "hide"
-    ) {
+    if (el.hasAttribute(closeControlAttribute)) {
       continue;
     }
     if (isFocusableCandidate(el)) return el;
@@ -218,6 +217,17 @@ function closestElement(
   return undefined;
 }
 
+function isHideInvokerFor(el: Element, targetId: string): boolean {
+  if (!targetId) return false;
+  const targetsRail =
+    el.getAttribute("commandfor") === targetId ||
+    el.getAttribute("popovertarget") === targetId;
+  if (!targetsRail) return false;
+  return (
+    el.getAttribute("command") === "hide-popover" ||
+    el.getAttribute("popovertargetaction") === "hide"
+  );
+}
 function isOneWayInvoker(el: Element): boolean {
   const cmd = el.getAttribute("command");
   const popAction = el.getAttribute("popovertargetaction");
@@ -389,6 +399,7 @@ export function registerShell(
   const claimedRegions = new Set<HTMLElement>();
   const regionListeners = new Map<HTMLElement, AbortController>();
   const triggers = new Map<HTMLElement, TriggerRecord>();
+  const closeControls = new Set<Element>();
 
   let currentRootNode: Node | undefined;
   let rootNodeAbort: AbortController | undefined;
@@ -567,7 +578,33 @@ export function registerShell(
     restoreAttr(element, "popovertarget", record.origPopoverTarget);
     restoreAttr(element, "popovertargetaction", record.origPopoverTargetAction);
     restoreAttr(element, "aria-expanded", record.origAriaExpanded);
-    setElementHidden(element, record.origHidden);
+    if (record.shellHid) {
+      setElementHidden(element, record.origHidden);
+      record.shellHid = false;
+    }
+  }
+
+  function syncCloseControls(next: ShellRegions): void {
+    const matched = new Set<Element>();
+    for (const rail of [next.primary, next.secondary]) {
+      if (!rail?.id) continue;
+      const railId = rail.id;
+      walkElements(rail, (el) => {
+        if (isHideInvokerFor(el, railId)) {
+          matched.add(el);
+        }
+      });
+    }
+    for (const prev of closeControls) {
+      if (!matched.has(prev)) {
+        removeAttrIfPresent(prev, closeControlAttribute);
+        closeControls.delete(prev);
+      }
+    }
+    for (const el of matched) {
+      setAttrIfChanged(el, closeControlAttribute, "");
+      closeControls.add(el);
+    }
   }
 
   function discoverTriggers(next: ShellRegions): void {
@@ -603,6 +640,9 @@ export function registerShell(
       if (existing) {
         existing.region = role;
         existing.targetId = targetId;
+        if (!existing.shellHid) {
+          existing.origHidden = isElementHidden(el);
+        }
         continue;
       }
       triggers.set(el, {
@@ -615,6 +655,7 @@ export function registerShell(
         origPopoverTargetAction: el.getAttribute("popovertargetaction"),
         origAriaExpanded: el.getAttribute("aria-expanded"),
         origHidden: isElementHidden(el),
+        shellHid: false,
       });
     }
   }
@@ -796,9 +837,14 @@ export function registerShell(
     if (nextState === "docked" && rail.matches(":popover-open")) {
       rail.hidePopover();
       if (focusedChild && getActiveElement(rootNode, doc) !== focusedChild) {
-        if (isFocusableCandidate(focusedChild)) {
+        if (
+          isLocallyVisible(focusedChild) &&
+          !(focusedChild as Partial<HTMLButtonElement>).disabled &&
+          !focusedChild.hasAttribute("disabled")
+        ) {
           focusedChild.focus({ preventScroll: true });
-        } else {
+        }
+        if (getActiveElement(rootNode, doc) !== focusedChild) {
           focusFirstVisibleIn(rail, rootNode, doc);
         }
       }
@@ -902,9 +948,13 @@ export function registerShell(
                 focusFirstVisibleIn(main, rootNode, doc);
               }
               setElementHidden(record.element, true);
+              record.shellHid = true;
             }
           } else {
-            setElementHidden(record.element, false);
+            if (record.shellHid) {
+              setElementHidden(record.element, record.origHidden);
+              record.shellHid = false;
+            }
             applyInvokerAttributes(record, nextPrimaryState === "disclosed");
           }
         } else {
@@ -928,9 +978,13 @@ export function registerShell(
                 }
               }
               setElementHidden(record.element, true);
+              record.shellHid = true;
             }
           } else {
-            setElementHidden(record.element, false);
+            if (record.shellHid) {
+              setElementHidden(record.element, record.origHidden);
+              record.shellHid = false;
+            }
             applyInvokerAttributes(record, true);
           }
         }
@@ -990,6 +1044,7 @@ export function registerShell(
     ancestors.resubscribe();
     ensureInfrastructure();
     bindRegionEvents(next);
+    syncCloseControls(next);
     discoverTriggers(next);
     bindRootNodeListener();
     decision.invalidate();
@@ -1023,6 +1078,10 @@ export function registerShell(
 
       for (const record of triggers.values()) restoreTriggerRecord(record);
       triggers.clear();
+      for (const el of closeControls) {
+        removeAttrIfPresent(el, closeControlAttribute);
+      }
+      closeControls.clear();
 
       removeAttrIfPresent(root, regionsAttribute);
       releaseClaim(owner, root);

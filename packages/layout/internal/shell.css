@@ -131,10 +131,11 @@
   box-shadow: none;
 }
 
-/* Hide popover-only close triggers while a rail is docked inline. */
+/* Hide popover-only close triggers targeting this docked rail without
+   disturbing close controls for nested popovers inside the rail. */
 [data-axm="Shell"]
   > [data-axm-shell-region][data-axm-shell-state="docked"]:not(:popover-open)
-  :is([command="hide-popover"], [popovertargetaction="hide"]) {
+  [data-axm-shell-close] {
   display: none;
 }
 

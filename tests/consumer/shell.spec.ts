@@ -303,6 +303,34 @@ test("Pillar 3 focus continuity (I6): preserves focus across docking, trigger hi
   expect(state.regions).toBe("2");
   expect(state.secondaryPopoverOpen).toBe(true);
   await expect(outlineLink1).toBeFocused();
+
+  // 4. Programmatically focused tabindex="-1" node inside disclosed rail survives docking,
+  //    and nested popover close controls remain visible while docked rail's own close button hides.
+  await offerSlotWidth(host, shell, 420);
+  await navTrigger.click();
+  await painted(shell);
+  const programmaticStop = page.locator("#cmd-nav-programmatic");
+  await programmaticStop.focus();
+  await expect(programmaticStop).toBeFocused();
+
+  await offerSlotWidth(host, shell, 900);
+  state = await readShellState(shell);
+  expect(state.regions).toBe("3");
+  expect(state.primaryPopoverOpen).toBe(false);
+  await expect(programmaticStop).toBeFocused();
+  await expect(page.locator("#cmd-nav-close")).toBeHidden();
+  expect(
+    await page
+      .locator("#cmd-nested-close")
+      .evaluate((el) => el.hasAttribute("data-axm-shell-close")),
+  ).toBe(false);
+  await page.locator("#cmd-nested-pop").evaluate((el: HTMLElement) => {
+    el.showPopover();
+  });
+  await expect(page.locator("#cmd-nested-close")).toBeVisible();
+  await page.locator("#cmd-nested-pop").evaluate((el: HTMLElement) => {
+    el.hidePopover();
+  });
 });
 
 test("axiomatic-layout handles live swap between Shell and Stack and disposes cleanly", async ({
