@@ -709,7 +709,7 @@ export function registerShell(
       el.addEventListener(
         "command",
         (event) => {
-          if (disposed) return;
+          if (disposed || event.defaultPrevented) return;
           const cmdEvent = event as Event & {
             command?: string;
             source?: Element | null;

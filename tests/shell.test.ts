@@ -407,6 +407,31 @@ test("CommandEvent drives symmetric wide collapse/re-dock and leaves native popo
   assert.equal(evNarrow.defaultPrevented, false);
 
   reg.dispose();
+
+  // Application command listener installed before registration cancels wide collapse/re-dock
+  const guarded = makeShellHarness("commandfor");
+  let cancelCmd = true;
+  guarded.primary.addEventListener("command", (event) => {
+    if (cancelCmd) event.preventDefault();
+  });
+  const guardedReg = registerAuthoredComposition(
+    guarded.shell as unknown as HTMLElement,
+  );
+  guarded.deliver({ slot: 900 });
+  guarded.doc.dispatch(guarded.primary, "command", {
+    command: "toggle-popover",
+    source: guarded.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(guarded.shell.hasAttribute("data-axm-shell-collapsed"), false);
+  assert.equal(guarded.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  cancelCmd = false;
+  guarded.doc.dispatch(guarded.primary, "command", {
+    command: "toggle-popover",
+    source: guarded.primaryTrigger,
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(guarded.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  guardedReg.dispose();
 });
 
 test("aria-controls-only buttons are ignored and popovertarget triggers preserve all native attributes", () => {
