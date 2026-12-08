@@ -1,6 +1,6 @@
 {
   "name": "@design-axioms/layout",
-  "version": "0.1.0-alpha.5",
+  "version": "0.1.0-alpha.6",
   "description": "Experimental: arranges application-owned groups of native actions, such as links and buttons, in one row when they fit and otherwise in one column.",
   "keywords": [
     "axiomatic",
