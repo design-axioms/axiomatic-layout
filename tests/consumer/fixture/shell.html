@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shell consumer qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      :root {
+        font-size: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      .shell-host {
+        inline-size: 960px;
+        border: 1px solid #cbd5e1;
+      }
+      .shell-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #cbd5e1;
+      }
+      .shell-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-inline-size: 0;
+        flex: 1 1 auto;
+        justify-content: flex-end;
+      }
+      .shell-header-actions > axiomatic-layout {
+        flex: 1 1 auto;
+        inline-size: 100%;
+      }
+      .shell-scroll {
+        block-size: 280px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        padding: 16px;
+      }
+      [data-axm-shell-region][popover="auto"] {
+        background: #ffffff;
+        color: #0f172a;
+        border: 1px solid #94a3b8;
+        border-radius: 8px;
+        padding: 12px;
+      }
+      .shell-nav-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .shell-nav-list a {
+        display: block;
+        padding: 4px 6px;
+      }
+    </style>
+    <script type="module" src="./dist/boundary.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Shell consumer qualification</h1>
+
+      <section class="shell-host" id="cmd-host">
+        <header class="shell-header">
+          <button
+            type="button"
+            id="cmd-nav-trigger"
+            command="toggle-popover"
+            commandfor="cmd-nav"
+            aria-controls="cmd-nav"
+          >
+            Nav
+          </button>
+          <div class="shell-header-actions">
+            <axiomatic-layout id="cmd-header-switcher-boundary">
+              <nav
+                id="cmd-header-switcher"
+                data-axm="Switcher"
+                aria-label="Header links"
+              >
+                <a data-axm-atom href="#docs">Documentation</a>
+                <a data-axm-atom href="#api">API Reference</a>
+                <a data-axm-atom href="#guides">Architecture Guides</a>
+              </nav>
+            </axiomatic-layout>
+            <button
+              type="button"
+              id="cmd-outline-trigger"
+              command="toggle-popover"
+              commandfor="cmd-outline"
+              aria-controls="cmd-outline"
+            >
+              Outline
+            </button>
+          </div>
+        </header>
+
+        <div class="shell-scroll" id="cmd-scroll">
+          <axiomatic-layout id="cmd-boundary">
+            <div id="cmd-shell" data-axm="Shell">
+              <aside
+                id="cmd-nav"
+                popover="auto"
+                data-axm-shell-region="primary"
+                aria-label="Chapters"
+              >
+                <button
+                  type="button"
+                  id="cmd-nav-close"
+                  command="hide-popover"
+                  commandfor="cmd-nav"
+                >
+                  Close nav
+                </button>
+                <ul class="shell-nav-list">
+                  <li><a id="cmd-nav-link-1" href="#intro">Intro</a></li>
+                  <li><a id="cmd-nav-link-2" href="#measures">Measures</a></li>
+                </ul>
+              </aside>
+              <main id="cmd-main" data-axm-shell-region="main">
+                <h2 id="intro">Introduction</h2>
+                <p>
+                  Unified shell content with intrinsic prose minimum and docking
+                  priority.
+                </p>
+                <h2 id="measures">Measures</h2>
+                <p>
+                  Prose remains readable across container widths without media
+                  queries.
+                </p>
+                <p style="block-size: 400px">Tall spacer for sticky scroll</p>
+              </main>
+              <aside
+                id="cmd-outline"
+                popover="auto"
+                data-axm-shell-region="secondary"
+                aria-label="On this page"
+              >
+                <button
+                  type="button"
+                  id="cmd-outline-close"
+                  command="hide-popover"
+                  commandfor="cmd-outline"
+                >
+                  Close outline
+                </button>
+                <ul class="shell-nav-list">
+                  <li><a id="cmd-outline-link-1" href="#intro">Intro</a></li>
+                  <li>
+                    <a id="cmd-outline-link-2" href="#measures">Measures</a>
+                  </li>
+                </ul>
+              </aside>
+            </div>
+          </axiomatic-layout>
+        </div>
+      </section>
+
+      <section class="shell-host" id="pop-host">
+        <header class="shell-header">
+          <button
+            type="button"
+            id="pop-nav-trigger"
+            popovertarget="pop-nav"
+            aria-controls="pop-nav"
+          >
+            Nav (popovertarget)
+          </button>
+          <button
+            type="button"
+            id="pop-outline-trigger"
+            popovertarget="pop-outline"
+            aria-controls="pop-outline"
+          >
+            Outline (popovertarget)
+          </button>
+        </header>
+
+        <div class="shell-scroll" id="pop-scroll">
+          <axiomatic-layout id="pop-boundary">
+            <div id="pop-shell" data-axm="Shell">
+              <aside
+                id="pop-nav"
+                popover="auto"
+                data-axm-shell-region="primary"
+                aria-label="Pop chapters"
+              >
+                <ul class="shell-nav-list">
+                  <li><a id="pop-nav-link-1" href="#pop-intro">Intro</a></li>
+                </ul>
+              </aside>
+              <main id="pop-main" data-axm-shell-region="main">
+                <h2 id="pop-intro">Popovertarget shell</h2>
+                <p>Supports zero-JS popovertarget triggers seamlessly.</p>
+              </main>
+              <aside
+                id="pop-outline"
+                popover="auto"
+                data-axm-shell-region="secondary"
+                aria-label="Pop outline"
+              >
+                <ul class="shell-nav-list">
+                  <li>
+                    <a id="pop-outline-link-1" href="#pop-intro">Intro</a>
+                  </li>
+                </ul>
+              </aside>
+            </div>
+          </axiomatic-layout>
+        </div>
+      </section>
+
+      <section class="shell-host" id="swap-host">
+        <div class="shell-scroll">
+          <axiomatic-layout id="swap-boundary">
+            <div id="swap-shell" data-axm="Shell">
+              <aside
+                id="swap-nav"
+                popover="auto"
+                data-axm-shell-region="primary"
+              >
+                <a href="#s">Swap nav</a>
+              </aside>
+              <main id="swap-main" data-axm-shell-region="main">
+                <p>Swappable shell</p>
+              </main>
+            </div>
+          </axiomatic-layout>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,542 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  registerAuthoredComposition,
+  AxiomaticLayout as SsrAxiomaticLayout,
+  defineAxiomaticLayout as ssrDefineAxiomaticLayout,
+} from "../packages/layout/index.ts";
+import { registerShell } from "../packages/layout/internal/shell.ts";
+import {
+  Deliveries,
+  FakeDocument,
+  FakeElement,
+  FakeEvent,
+} from "./more-dom.ts";
+
+class ShellFakeElement extends FakeElement {
+  get id(): string {
+    return this.getAttribute("id") ?? "";
+  }
+  set id(value: string) {
+    this.setAttribute("id", value);
+  }
+  closest(selector: string): ShellFakeElement | null {
+    if (selector === "a[href]") {
+      for (let each: FakeElement | null = this; each; each = each.parentNode) {
+        if (each.localName === "a" && each.hasAttribute("href")) {
+          return each as ShellFakeElement;
+        }
+      }
+      return null;
+    }
+    return null;
+  }
+}
+
+class ShellFakeDocument extends FakeDocument {
+  readyState: DocumentReadyState = "complete";
+  override createElement(tagName: string): ShellFakeElement {
+    return new ShellFakeElement(tagName, this);
+  }
+}
+
+interface ShellHarness {
+  doc: ShellFakeDocument;
+  shell: ShellFakeElement;
+  primary: ShellFakeElement;
+  main: ShellFakeElement;
+  secondary: ShellFakeElement;
+  primaryTrigger: ShellFakeElement;
+  secondaryTrigger: ShellFakeElement;
+  closePrimaryBtn: ShellFakeElement;
+  navLink: ShellFakeElement;
+  outlineLink: ShellFakeElement;
+  mainLink: ShellFakeElement;
+  deliver(widths: {
+    slot: number;
+    proseMin?: number;
+    navRail?: number;
+    outlineRail?: number;
+    gap?: number;
+  }): void;
+}
+
+function makeShellHarness(
+  triggerMode: "commandfor" | "popovertarget" | "both" | "aria-only" = "both",
+): ShellHarness {
+  const doc = new ShellFakeDocument();
+  const header = doc.createElement("header");
+  const primaryTrigger = doc.createElement("button");
+  primaryTrigger.id = "nav-btn";
+  primaryTrigger.setAttribute("aria-controls", "shell-nav");
+
+  const secondaryTrigger = doc.createElement("button");
+  secondaryTrigger.id = "outline-btn";
+  secondaryTrigger.setAttribute("aria-controls", "shell-outline");
+
+  if (triggerMode === "commandfor" || triggerMode === "both") {
+    primaryTrigger.setAttribute("command", "toggle-popover");
+    primaryTrigger.setAttribute("commandfor", "shell-nav");
+    secondaryTrigger.setAttribute("command", "toggle-popover");
+    secondaryTrigger.setAttribute("commandfor", "shell-outline");
+  }
+  if (triggerMode === "popovertarget" || triggerMode === "both") {
+    primaryTrigger.setAttribute("popovertarget", "shell-nav");
+    secondaryTrigger.setAttribute("popovertarget", "shell-outline");
+  }
+  header.append(primaryTrigger, secondaryTrigger);
+
+  const shell = doc.createElement("div");
+  shell.setAttribute("data-axm", "Shell");
+
+  const primary = doc.createElement("aside");
+  primary.id = "shell-nav";
+  primary.setAttribute("popover", "auto");
+  primary.setAttribute("data-axm-shell-region", "primary");
+  const closePrimaryBtn = doc.createElement("button");
+  closePrimaryBtn.setAttribute("command", "hide-popover");
+  closePrimaryBtn.setAttribute("commandfor", "shell-nav");
+  const navLink = doc.createElement("a");
+  navLink.setAttribute("href", "#intro");
+  primary.append(closePrimaryBtn, navLink);
+
+  const main = doc.createElement("main");
+  main.setAttribute("data-axm-shell-region", "main");
+  const mainLink = doc.createElement("a");
+  mainLink.setAttribute("href", "#body-sec");
+  main.append(mainLink);
+
+  const secondary = doc.createElement("aside");
+  secondary.id = "shell-outline";
+  secondary.setAttribute("popover", "auto");
+  secondary.setAttribute("data-axm-shell-region", "secondary");
+  const outlineLink = doc.createElement("a");
+  outlineLink.setAttribute("href", "#sec-a");
+  secondary.append(outlineLink);
+
+  shell.append(primary, main, secondary);
+  doc.body.append(header, shell);
+
+  const deliver = (widths: {
+    slot: number;
+    proseMin?: number;
+    navRail?: number;
+    outlineRail?: number;
+    gap?: number;
+  }) => {
+    const observer = Deliveries.created.at(-1)!;
+    const slotHolder = shell.children.find(
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
+    )!;
+    const metricsHolder = shell.children.find(
+      (c) => c.getAttribute("data-axm-mechanical") === "shell-metrics",
+    )!;
+    const probe = (name: string) =>
+      metricsHolder.children.find(
+        (c) => c.getAttribute("data-axm-shell-probe") === name,
+      )!;
+    observer.deliver(
+      [slotHolder, widths.slot, 0],
+      [probe("prose-min"), widths.proseMin ?? 384, 1],
+      [probe("nav-rail"), widths.navRail ?? 232, 1],
+      [probe("outline-rail"), widths.outlineRail ?? 184, 1],
+      [probe("gap"), widths.gap ?? 24, 1],
+    );
+  };
+
+  return {
+    doc,
+    shell,
+    primary,
+    main,
+    secondary,
+    primaryTrigger,
+    secondaryTrigger,
+    closePrimaryBtn,
+    navLink,
+    outlineLink,
+    mainLink,
+    deliver,
+  };
+}
+
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => queueMicrotask(() => resolve()));
+}
+
+test("Node/SSR import of index.ts and shell.ts never touches DOM globals", () => {
+  assert.equal(typeof globalThis.HTMLElement, "undefined");
+  assert.equal(typeof globalThis.customElements, "undefined");
+  assert.equal(typeof SsrAxiomaticLayout, "function");
+  assert.equal(ssrDefineAxiomaticLayout(), false);
+  assert.equal(typeof registerShell, "function");
+});
+
+test("Shell transitions cleanly across 3 -> 2 -> 2-outline -> 1 with 1px threshold precision and zero DOM cloning", () => {
+  const h = makeShellHarness("both");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  // Thresholds with defaults: proseMin=384, nav=232, outline=184, gap=24
+  // 2-col = 232 + 384 + 24 = 640
+  // 2-outline = 384 + 184 + 24 = 592
+  // 3-col = 232 + 384 + 184 + 48 = 848
+  h.deliver({ slot: 848 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
+  assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "docked");
+  assert.equal(h.secondaryTrigger.hidden, true);
+  assert.equal(h.primaryTrigger.hidden, false);
+  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
+  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+
+  // 1px below 3-col -> 2-col
+  h.deliver({ slot: 847 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
+  assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.secondaryTrigger.hidden, false);
+  assert.equal(h.secondaryTrigger.getAttribute("commandfor"), "shell-outline");
+  assert.equal(
+    h.secondaryTrigger.getAttribute("popovertarget"),
+    "shell-outline",
+  );
+  assert.equal(h.secondaryTrigger.getAttribute("aria-expanded"), "false");
+
+  // Back 1px up -> 3-col
+  h.deliver({ slot: 848 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  // Exact 2-col -> 1px below 2-col -> 1-col
+  h.deliver({ slot: 640 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  h.deliver({ slot: 639 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "1");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.primaryTrigger.getAttribute("command"), "toggle-popover");
+  assert.equal(h.primaryTrigger.getAttribute("commandfor"), "shell-nav");
+  assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+
+  // Exact same DOM nodes, never detached
+  assert.equal(h.primary.detached, 0);
+  assert.equal(h.main.detached, 0);
+  assert.equal(h.secondary.detached, 0);
+
+  reg.dispose();
+});
+
+test("commandfor progressive fallback works without HTMLButtonElement.commandForElement and does not pop docked rails", async () => {
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  // Narrow: disclosed
+  h.deliver({ slot: 500 });
+  assert.equal(h.primaryTrigger.getAttribute("command"), "toggle-popover");
+  assert.equal(h.primaryTrigger.getAttribute("commandfor"), "shell-nav");
+  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+
+  // Click primary trigger via progressive fallback -> opens popover
+  const clickOpen = h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(clickOpen.defaultPrevented, true);
+  assert.equal(h.primary.matches(":popover-open"), true);
+  await flushMicrotasks();
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+
+  // Click close button inside primary (command="hide-popover") -> closes popover
+  h.doc.dispatch(h.closePrimaryBtn, "click");
+  assert.equal(h.primary.matches(":popover-open"), false);
+  await flushMicrotasks();
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+
+  // If host claims native commandForElement support, fallback does not intercept
+  class MockButtonWithCommand {
+    get commandForElement(): Element | null {
+      return null;
+    }
+  }
+  const prevBtn = (globalThis as { HTMLButtonElement?: unknown })
+    .HTMLButtonElement;
+  try {
+    (globalThis as { HTMLButtonElement: unknown }).HTMLButtonElement =
+      MockButtonWithCommand;
+    const nativeHandled = h.doc.dispatch(h.primaryTrigger, "click");
+    assert.equal(nativeHandled.defaultPrevented, false);
+    assert.equal(h.primary.matches(":popover-open"), false);
+  } finally {
+    (globalThis as { HTMLButtonElement?: unknown }).HTMLButtonElement = prevBtn;
+  }
+
+  // Wide: docked. Clicking primaryTrigger collapses docked primary rail without popping into top layer
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.matches(":popover-open"), false);
+
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2-outline");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "docked");
+  assert.equal(h.primary.matches(":popover-open"), false);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "false");
+
+  // Clicking primaryTrigger again while collapsed opens nav as popover
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.primary.matches(":popover-open"), true);
+  await flushMicrotasks();
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+
+  // Removing data-axm-shell-collapsed + refresh() re-docks and closes popover
+  h.shell.removeAttribute("data-axm-shell-collapsed");
+  reg.refresh();
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.matches(":popover-open"), false);
+  assert.equal(h.primaryTrigger.getAttribute("aria-expanded"), "true");
+
+  reg.dispose();
+});
+
+test("popovertarget-only triggers preserve popovertarget when disclosed and omit it when docked", () => {
+  const h = makeShellHarness("popovertarget");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  h.deliver({ slot: 500 });
+  assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
+  assert.equal(h.primaryTrigger.hasAttribute("commandfor"), false);
+  assert.equal(
+    h.secondaryTrigger.getAttribute("popovertarget"),
+    "shell-outline",
+  );
+  assert.equal(h.secondaryTrigger.hasAttribute("commandfor"), false);
+
+  h.deliver({ slot: 900 });
+  assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.secondaryTrigger.hasAttribute("popovertarget"), false);
+  assert.equal(h.secondaryTrigger.hidden, true);
+
+  // Dispose restores original trigger attributes
+  reg.dispose();
+  assert.equal(h.primaryTrigger.getAttribute("popovertarget"), "shell-nav");
+  assert.equal(
+    h.secondaryTrigger.getAttribute("popovertarget"),
+    "shell-outline",
+  );
+  assert.equal(h.secondaryTrigger.hidden, false);
+});
+
+test("Pillar 3 focus continuity (I6): preserves focus across docking, trigger hiding, and disclosing", () => {
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  // 1. Disclosed popover open + focused inside -> widening docks it, calls hidePopover(), keeps focus on navLink
+  h.deliver({ slot: 500 });
+  h.doc.dispatch(h.primaryTrigger, "click");
+  assert.equal(h.primary.matches(":popover-open"), true);
+  h.navLink.focus();
+  assert.equal(h.doc.activeElement, h.navLink);
+
+  h.deliver({ slot: 700 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  assert.equal(h.primary.matches(":popover-open"), false);
+  assert.equal(h.doc.activeElement, h.navLink);
+
+  // 2. Focus on secondaryTrigger while in 2-col -> widening to 3-col hides trigger and transfers focus to secondary's first focusable link (skipping close btn)
+  h.secondaryTrigger.focus();
+  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.secondaryTrigger.hidden, true);
+  assert.equal(h.doc.activeElement, h.outlineLink);
+
+  // 3. Focus inside docked secondary -> narrowing to 2-col opens secondary popover and preserves focus on outlineLink
+  h.deliver({ slot: 700 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  assert.equal(h.secondary.matches(":popover-open"), true);
+  assert.equal(h.doc.activeElement, h.outlineLink);
+
+  // 4. Activating a link inside an open popover rail hides the popover
+  h.doc.dispatch(h.outlineLink, "click");
+  assert.equal(h.secondary.matches(":popover-open"), false);
+
+  reg.dispose();
+});
+
+test("beforetoggle open is prevented if a region is currently docked", () => {
+  const h = makeShellHarness("both");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 900 });
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
+
+  const dispatched = h.doc.dispatch(h.primary, "beforetoggle", {
+    newState: "open",
+  } as unknown as Partial<FakeEvent>);
+  assert.equal(dispatched.defaultPrevented, true);
+
+  reg.dispose();
+});
+
+test("Shell validates contract before mutating DOM, participates in claims, and cleans up completely on dispose", () => {
+  const doc = new ShellFakeDocument();
+  const empty = doc.createElement("div");
+  empty.setAttribute("data-axm", "Shell");
+  doc.body.append(empty);
+  assert.throws(
+    () => registerAuthoredComposition(empty as unknown as HTMLElement),
+    /requires a main region/,
+  );
+  assert.equal(empty.children.length, 0);
+
+  const missingPopover = doc.createElement("div");
+  missingPopover.setAttribute("data-axm", "Shell");
+  const badAside = doc.createElement("aside");
+  badAside.setAttribute("data-axm-shell-region", "primary");
+  const mainOnly = doc.createElement("main");
+  mainOnly.setAttribute("data-axm-shell-region", "main");
+  missingPopover.append(badAside, mainOnly);
+  doc.body.append(missingPopover);
+  assert.throws(
+    () => registerAuthoredComposition(missingPopover as unknown as HTMLElement),
+    /must declare popover="auto"/,
+  );
+  assert.equal(missingPopover.children.length, 2);
+
+  // Claims prevent double registration on Shell or its regions
+  const h = makeShellHarness("both");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  assert.throws(
+    () => registerAuthoredComposition(h.shell as unknown as HTMLElement),
+    /already belongs to a Shell/,
+  );
+
+  // Inner authored composition inside main region is allowed (placed claim on main, not sealed!)
+  const innerStack = h.doc.createElement("div");
+  innerStack.setAttribute("data-axm", "Stack");
+  const atom = h.doc.createElement("span");
+  atom.setAttribute("data-axm-atom", "");
+  innerStack.append(atom);
+  h.main.append(innerStack);
+  const innerReg = registerAuthoredComposition(
+    innerStack as unknown as HTMLElement,
+  );
+  assert.equal(innerStack.getAttribute("data-axm-level"), "1");
+  innerReg.dispose();
+
+  // Disposal removes mechanical boxes, attributes, and claims cleanly
+  const observer = Deliveries.created.at(-1)!;
+  reg.dispose();
+  assert.equal(h.shell.hasAttribute("data-axm-shell-regions"), false);
+  assert.equal(h.primary.hasAttribute("data-axm-shell-state"), false);
+  assert.equal(h.secondary.hasAttribute("data-axm-shell-state"), false);
+  assert.equal(
+    h.shell.children.some((c) => c.hasAttribute("data-axm-mechanical")),
+    false,
+  );
+  assert.equal(observer.targets.size, 0);
+
+  // Re-registering after dispose succeeds
+  const reg2 = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  reg2.dispose();
+});
+
+test("AxiomaticLayout custom element registers Shell, supports live swap to Stack, and disposes cleanly", async () => {
+  let activeDocument = new ShellFakeDocument();
+  const registryMap = new Map<string, CustomElementConstructor>();
+  const fakeRegistry = {
+    get: (name: string) => registryMap.get(name),
+    define: (name: string, ctor: CustomElementConstructor) => {
+      registryMap.set(name, ctor);
+    },
+  };
+
+  class MockHTMLElement extends ShellFakeElement {
+    disconnected: (() => void) | undefined;
+    constructor() {
+      super("axiomatic-layout", activeDocument);
+    }
+    override remove() {
+      const wasConnected = this.isConnected;
+      super.remove();
+      if (wasConnected && !this.isConnected) {
+        for (const each of [this, ...this.querySelectorAll("*")]) {
+          (each as Partial<MockHTMLElement>).disconnected?.();
+        }
+      }
+    }
+  }
+
+  class CustomShellFakeDocument extends ShellFakeDocument {
+    override createElement(tagName: string): ShellFakeElement {
+      const ctor = registryMap.get(tagName.toLowerCase());
+      if (ctor) {
+        const instance = new ctor() as unknown as MockHTMLElement & {
+          connectedCallback?: () => void;
+          disconnectedCallback?: () => void;
+        };
+        instance.connected = () => instance.connectedCallback?.();
+        instance.disconnected = () => instance.disconnectedCallback?.();
+        return instance;
+      }
+      return super.createElement(tagName);
+    }
+  }
+
+  const prevHTMLElement = (globalThis as { HTMLElement?: unknown }).HTMLElement;
+  const prevCustomElements = (globalThis as { customElements?: unknown })
+    .customElements;
+  try {
+    (globalThis as { HTMLElement: unknown }).HTMLElement = MockHTMLElement;
+    (globalThis as { customElements: unknown }).customElements = fakeRegistry;
+
+    const mod = (await import(
+      `../packages/layout/index.ts?shell-mock=${Date.now()}`
+    )) as typeof import("../packages/layout/index.ts");
+
+    const doc = new CustomShellFakeDocument();
+    activeDocument = doc;
+    const boundary = doc.createElement(
+      "axiomatic-layout",
+    ) as unknown as InstanceType<typeof mod.AxiomaticLayout> & MockHTMLElement;
+
+    const shell = doc.createElement("div");
+    shell.setAttribute("data-axm", "Shell");
+    const primary = doc.createElement("aside");
+    primary.setAttribute("popover", "auto");
+    primary.setAttribute("data-axm-shell-region", "primary");
+    const main = doc.createElement("main");
+    main.setAttribute("data-axm-shell-region", "main");
+    shell.append(primary, main);
+    boundary.append(shell);
+    doc.body.append(boundary);
+
+    assert.equal(
+      shell.children.some(
+        (c) => c.getAttribute("data-axm-mechanical") === "slot",
+      ),
+      true,
+    );
+
+    // Swap Shell for Stack + refresh()
+    const stack = doc.createElement("div");
+    stack.setAttribute("data-axm", "Stack");
+    const atom = doc.createElement("span");
+    atom.setAttribute("data-axm-atom", "");
+    stack.append(atom);
+    shell.remove();
+    boundary.append(stack);
+    boundary.refresh();
+
+    assert.equal(
+      shell.children.some((c) => c.hasAttribute("data-axm-mechanical")),
+      false,
+    );
+    assert.equal(stack.getAttribute("data-axm-level"), "1");
+
+    boundary.remove();
+    assert.equal(stack.hasAttribute("data-axm-level"), false);
+  } finally {
+    (globalThis as { HTMLElement?: unknown }).HTMLElement = prevHTMLElement;
+    (globalThis as { customElements?: unknown }).customElements =
+      prevCustomElements;
+  }
+});

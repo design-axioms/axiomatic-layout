@@ -1,0 +1,182 @@
+/* Shell: unified 1 / 2 / 2-outline / 3-region page shell. The exact same
+   <aside popover="auto"> region elements transition between sticky docked
+   grid tracks and top-layer popovers without cloning, reparenting, or
+   @media breakpoints. */
+
+[data-axm="Shell"] {
+  --axm-prose-min: 24rem;
+  --axm-prose-max: 48rem;
+  --axm-nav-rail: 14.5rem;
+  --axm-outline-rail: 11.5rem;
+  --axm-shell-gap: calc(3 * var(--axm-space, 8px));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, var(--axm-prose-max));
+  justify-content: center;
+  align-items: start;
+  gap: var(--axm-shell-gap);
+  min-inline-size: 0;
+}
+
+[data-axm="Shell"][hidden] {
+  display: none;
+}
+
+[data-axm="Shell"][data-axm-shell-regions="2"] {
+  grid-template-columns:
+    var(--axm-nav-rail)
+    minmax(var(--axm-prose-min), var(--axm-prose-max));
+}
+
+[data-axm="Shell"][data-axm-shell-regions="2-outline"] {
+  grid-template-columns:
+    minmax(var(--axm-prose-min), var(--axm-prose-max))
+    var(--axm-outline-rail);
+}
+
+[data-axm="Shell"][data-axm-shell-regions="3"] {
+  grid-template-columns:
+    var(--axm-nav-rail)
+    minmax(var(--axm-prose-min), var(--axm-prose-max))
+    var(--axm-outline-rail);
+}
+
+[data-axm="Shell"] > [data-axm-shell-region] {
+  min-inline-size: 0;
+}
+
+[data-axm="Shell"] > [data-axm-shell-region][hidden] {
+  display: none;
+}
+
+[data-axm="Shell"]:not([data-axm-shell-regions])
+  > [data-axm-shell-region="main"],
+[data-axm="Shell"][data-axm-shell-regions="1"] > [data-axm-shell-region="main"],
+[data-axm="Shell"][data-axm-shell-regions="2-outline"]
+  > [data-axm-shell-region="main"] {
+  grid-area: 1 / 1;
+}
+
+[data-axm="Shell"][data-axm-shell-regions="2"] > [data-axm-shell-region="main"],
+[data-axm="Shell"][data-axm-shell-regions="3"]
+  > [data-axm-shell-region="main"] {
+  grid-area: 1 / 2;
+}
+
+[data-axm="Shell"][data-axm-shell-regions="2"]
+  > [data-axm-shell-region="primary"][data-axm-shell-state="docked"]:not(
+    :popover-open
+  ),
+[data-axm="Shell"][data-axm-shell-regions="3"]
+  > [data-axm-shell-region="primary"][data-axm-shell-state="docked"]:not(
+    :popover-open
+  ) {
+  grid-area: 1 / 1;
+}
+
+[data-axm="Shell"][data-axm-shell-regions="2-outline"]
+  > [data-axm-shell-region="secondary"][data-axm-shell-state="docked"]:not(
+    :popover-open
+  ) {
+  grid-area: 1 / 2;
+}
+
+[data-axm="Shell"][data-axm-shell-regions="3"]
+  > [data-axm-shell-region="secondary"][data-axm-shell-state="docked"]:not(
+    :popover-open
+  ) {
+  grid-area: 1 / 3;
+}
+
+/* Disclosed popover layout defaults at zero specificity so application
+   theme classes and anchor positioning rules override cleanly. */
+:where([data-axm="Shell"] > [data-axm-shell-region][popover="auto"]) {
+  position: fixed;
+  inset-block: 4.5rem auto;
+  inset-inline: 1rem auto;
+  margin: 0;
+  max-block-size: min(75dvh, 30rem);
+  inline-size: min(20rem, calc(100vw - 2rem));
+  overflow: auto;
+}
+
+:where(
+  [data-axm="Shell"] > [data-axm-shell-region="secondary"][popover="auto"]
+) {
+  inset-inline: auto 1rem;
+}
+
+:where([data-axm="Shell"] > [data-axm-shell-region][popover="auto"])::backdrop {
+  background: oklch(0 0 0 / 0.22);
+}
+
+/* Docked rail: transitions the exact same <aside popover="auto"> element from
+   a closed top-layer popover into a sticky grid track without DOM cloning. */
+[data-axm="Shell"]
+  > [data-axm-shell-region][data-axm-shell-state="docked"]:not(
+    :popover-open
+  ):not([hidden]) {
+  display: block;
+  position: sticky;
+  inset: auto;
+  inset-block-start: var(--axm-shell-sticky-top, 1rem);
+  inline-size: auto;
+  max-block-size: calc(100% - 2 * var(--axm-shell-sticky-top, 1rem));
+  overflow: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Hide popover-only close triggers while a rail is docked inline. */
+[data-axm="Shell"]
+  > [data-axm-shell-region][data-axm-shell-state="docked"]:not(:popover-open)
+  :is([command="hide-popover"], [popovertargetaction="hide"]) {
+  display: none;
+}
+
+/* Zero-height mechanical probes resolving --axm-prose-min, --axm-nav-rail,
+   --axm-outline-rail, and Shell's column-gap in Shell's own font/spacing
+   context without reading computed styles. */
+[data-axm="Shell"] > [data-axm-mechanical="shell-metrics"] {
+  inline-size: 0;
+  block-size: 0;
+  contain: strict;
+  column-gap: inherit;
+}
+
+[data-axm="Shell"]
+  > [data-axm-mechanical="shell-metrics"]
+  > [data-axm-shell-probe] {
+  display: block;
+  block-size: 1px;
+}
+
+[data-axm="Shell"]
+  > [data-axm-mechanical="shell-metrics"]
+  > [data-axm-shell-probe="prose-min"] {
+  inline-size: var(--axm-prose-min, 24rem);
+}
+
+[data-axm="Shell"]
+  > [data-axm-mechanical="shell-metrics"]
+  > [data-axm-shell-probe="nav-rail"] {
+  inline-size: var(--axm-nav-rail, 14.5rem);
+}
+
+[data-axm="Shell"]
+  > [data-axm-mechanical="shell-metrics"]
+  > [data-axm-shell-probe="outline-rail"] {
+  inline-size: var(--axm-outline-rail, 11.5rem);
+}
+
+[data-axm="Shell"]
+  > [data-axm-mechanical="shell-metrics"]
+  > [data-axm-shell-probe="gap"] {
+  display: flex;
+  inline-size: max-content;
+  column-gap: inherit;
+}

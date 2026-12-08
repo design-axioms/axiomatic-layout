@@ -105,6 +105,7 @@ import {
   type DerivedSwitcher,
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
+import { registerShell, shellKind } from "./shell.ts";
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axm";
@@ -152,6 +153,13 @@ export function kindOf(element: Element): Kind | undefined {
     value === "PairList"
     ? value
     : undefined;
+}
+
+export function isRootKind(element: Element): boolean {
+  return (
+    kindOf(element) !== undefined ||
+    element.getAttribute(groupAttribute) === shellKind
+  );
 }
 
 /** The marked structure as found, before anything is changed. */
@@ -273,6 +281,9 @@ export function registerAuthoredComposition(
   root: HTMLElement,
   coordinator: SwitcherCoordinator = switcherCoordinator(root.ownerDocument),
 ): AuthoredComposition {
+  if (root.getAttribute(groupAttribute) === shellKind) {
+    return registerShell(root, coordinator);
+  }
   const owner: Claimant = {
     name: "another authored composition",
     remedy: "Refresh or dispose that one first",
