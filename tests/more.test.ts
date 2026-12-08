@@ -26,7 +26,7 @@ import {
 } from "./more-dom.ts";
 
 const Observer = Deliveries as unknown as typeof ResizeObserver;
-const mechanical = "data-axiomatic-mechanical";
+const mechanical = "data-axm-mechanical";
 /** A group's rendered signal: its holder, and the box that is observed. */
 const signalOf = (group: FakeElement) => {
   const holder = group.children.find(
@@ -1410,11 +1410,10 @@ test("a row the authored adapter arranges is refused, in either order of registr
   for (const authoredFirst of [true, false]) {
     const row = investigation();
     const { element, coordinator } = row;
-    element.setAttribute("data-axiomatic", "Shelf");
-    for (const member of row.members)
-      member.setAttribute("data-axiomatic-atom", "");
+    element.setAttribute("data-axm", "Shelf");
+    for (const member of row.members) member.setAttribute("data-axm-atom", "");
     for (const part of [row.trigger, row.panel, row.slot, row.gapMeasure])
-      part.setAttribute("data-axiomatic-mechanical", "");
+      part.setAttribute("data-axm-mechanical", "");
     const authored = () =>
       registerAuthoredComposition(
         element as unknown as HTMLElement,
@@ -1435,7 +1434,7 @@ test("a row the authored adapter arranges is refused, in either order of registr
         authored,
         /group already belongs to a More row\. Dispose that one first/,
       );
-      assert.equal(element.hasAttribute("data-axiomatic-level"), false);
+      assert.equal(element.hasAttribute("data-axm-level"), false);
       more.dispose();
       authored().dispose();
     }
@@ -1446,9 +1445,9 @@ test("a member still held by an authored composition is refused until that compo
   const row = investigation();
   const { follow, coordinator, document, named } = row;
   const shelf = named("div", "shelf");
-  shelf.setAttribute("data-axiomatic", "Shelf");
+  shelf.setAttribute("data-axm", "Shelf");
   const badge = named("button", "badge");
-  badge.setAttribute("data-axiomatic-atom", "");
+  badge.setAttribute("data-axm-atom", "");
   shelf.append(badge);
   document.body.append(shelf);
   const composition = registerAuthoredComposition(
@@ -1473,7 +1472,7 @@ test("a member still held by an authored composition is refused until that compo
 
   // And the other way: the composition cannot take a member back.
   shelf.append(follow);
-  follow.setAttribute("data-axiomatic-atom", "");
+  follow.setAttribute("data-axm-atom", "");
   assert.throws(
     () => composition.refresh(),
     /atom already belongs to a More row/,
@@ -1491,8 +1490,8 @@ test("a row inside an authored atom is refused, in either order of registration"
     const card = named("div", "card"),
       atom = named("div", "atom"),
       wrapper = named("div", "wrapper");
-    card.setAttribute("data-axiomatic", "Stack");
-    atom.setAttribute("data-axiomatic-atom", "");
+    card.setAttribute("data-axm", "Stack");
+    atom.setAttribute("data-axm-atom", "");
     card.append(atom);
     atom.append(wrapper);
     wrapper.append(element);
@@ -1511,7 +1510,7 @@ test("a row inside an authored atom is refused, in either order of registration"
     } else {
       const more = row.install(onlyOpen);
       assert.throws(authored, /atom contains a More row\. Dispose that one/);
-      assert.equal(card.hasAttribute("data-axiomatic-level"), false);
+      assert.equal(card.hasAttribute("data-axm-level"), false);
       more.dispose();
       authored().dispose();
     }
@@ -1524,8 +1523,8 @@ test("a More row inside a container atom succeeds in either order of registratio
     const { element, coordinator, document, named } = row;
     const card = named("div", "card");
     const atom = named("div", "atom");
-    card.setAttribute("data-axiomatic", "Stack");
-    atom.setAttribute("data-axiomatic-atom", "container");
+    card.setAttribute("data-axm", "Stack");
+    atom.setAttribute("data-axm-atom", "container");
     card.append(atom);
     atom.append(element);
     document.body.append(card);
@@ -1553,10 +1552,10 @@ test("an authored group is not refused by name: a member may be a composition's 
       pair = named("div", "pair"),
       alert = named("a", "alert"),
       follow = named("button", "follow");
-    related.setAttribute("data-axiomatic", "Shelf");
-    pair.setAttribute("data-axiomatic", "Stack");
+    related.setAttribute("data-axm", "Shelf");
+    pair.setAttribute("data-axm", "Stack");
     for (const atom of [runs, alert, follow])
-      atom.setAttribute("data-axiomatic-atom", "");
+      atom.setAttribute("data-axm-atom", "");
     pair.append(alert, follow);
     related.append(runs, pair);
     const row = context.row(open, related);
@@ -1570,14 +1569,14 @@ test("an authored group is not refused by name: a member may be a composition's 
     const late = composition ?? authored();
 
     // The composition arranges inside the member, and More places it.
-    assert.equal(related.getAttribute("data-axiomatic-level"), "2");
+    assert.equal(related.getAttribute("data-axm-level"), "2");
     row.report(84, [28, 55]);
     assert.deepEqual(row.inPanel(), ["related"]);
     late.refresh();
     assert.deepEqual(ownChildren(related), [runs, pair]);
     more.dispose();
     assert.deepEqual(row.inRow(), ["open", "related"]);
-    assert.equal(related.getAttribute("data-axiomatic-level"), "2");
+    assert.equal(related.getAttribute("data-axm-level"), "2");
     late.dispose();
   }
 });
@@ -1757,11 +1756,11 @@ test("a handler can mark the row as its emptied panel closes", async () => {
 function authoredSwitcher(context: ReturnType<typeof page>) {
   const { named, document, coordinator } = context;
   const group = named("div", "switcher");
-  group.setAttribute("data-axiomatic", "Switcher");
+  group.setAttribute("data-axm", "Switcher");
   const first = named("a", "first"),
     second = named("a", "second");
   for (const atom of [first, second]) {
-    atom.setAttribute("data-axiomatic-atom", "");
+    atom.setAttribute("data-axm-atom", "");
     group.append(atom);
   }
   document.body.append(group);
@@ -1771,7 +1770,7 @@ function authoredSwitcher(context: ReturnType<typeof page>) {
   );
   const mechanical = (role: string) =>
     group.children.find(
-      (child) => child.getAttribute("data-axiomatic-mechanical") === role,
+      (child) => child.getAttribute("data-axm-mechanical") === role,
     )!;
   let slot = mechanical("slot");
   while (slot.children[0]) slot = slot.children[0];
@@ -2739,17 +2738,17 @@ test("Switcher > Switcher > container > More pads More slot deeper than inner Sw
     for (const supplySlot of [false, true]) {
       const { document, observer, coordinator, named } = page();
       const outer = document.createElement("div");
-      outer.setAttribute("data-axiomatic", "Switcher");
+      outer.setAttribute("data-axm", "Switcher");
       const inner = document.createElement("div");
-      inner.setAttribute("data-axiomatic", "Switcher");
+      inner.setAttribute("data-axm", "Switcher");
       const container = document.createElement("div");
-      container.setAttribute("data-axiomatic-atom", "container");
+      container.setAttribute("data-axm-atom", "container");
       // Deep Stack chain pushes `lastDeepest` past `moreSlotHolder`'s depth so `neededBelow > 1`.
       let deepBranch: FakeElement = named("a", "sibling");
-      deepBranch.setAttribute("data-axiomatic-atom", "");
+      deepBranch.setAttribute("data-axm-atom", "");
       for (let i = 0; i < 4; i++) {
         const stack = document.createElement("div");
-        stack.setAttribute("data-axiomatic", "Stack");
+        stack.setAttribute("data-axm", "Stack");
         stack.append(deepBranch);
         deepBranch = stack;
       }

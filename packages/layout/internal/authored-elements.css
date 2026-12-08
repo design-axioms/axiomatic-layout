@@ -2,13 +2,13 @@
    geometry in `primitives.css`. Load both in the same scope; neither depends
    on the other's order. Nothing here names a kind of content or sets type. */
 
-/* An atom's width is its own. By default (`data-axiomatic-atom=""`) it does not
+/* An atom's width is its own. By default (`data-axm-atom=""`) it does not
    shrink, wrap or stretch, so its border box is the same in a row and in a
    column, and a Switcher can be decided from it. In a row it sits on the row's
    baseline; across a column `baseline` is `flex-start`, which keeps it from
    stretching.
 
-   With `data-axiomatic-atom="wrap"`, an atom keeps its natural one-line width
+   With `data-axm-atom="wrap"`, an atom keeps its natural one-line width
    whenever its slot can hold it (`inline-size: max-content`), and wraps cleanly
    within its slot (`max-inline-size: 100%`) when narrower in a column or Stack
    instead of overflowing or reporting ragged fit-content widths. Under a Shelf
@@ -17,12 +17,12 @@
    These declarations, and the margin below, are the contract the Switcher's
    sum relies on. They have ordinary specificity. Application CSS that
    overrides one of them is outside the contract, and nothing reports it. */
-[data-axiomatic-atom] {
+[data-axm-atom] {
   flex: none;
   align-self: baseline;
   white-space: nowrap;
 }
-[data-axiomatic-atom="wrap"] {
+[data-axm-atom="wrap"] {
   box-sizing: border-box;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -30,12 +30,12 @@
   max-inline-size: 100%;
   min-inline-size: 0;
 }
-[data-axiomatic="Shelf"] > [data-axiomatic-atom="wrap"] {
+[data-axm="Shelf"] > [data-axm-atom="wrap"] {
   max-inline-size: none;
 }
 /* Explicit container ownership boundary (`<axiomatic-layout>`): establishes
    an inline-size container without clobbering parent-resolved sizing when
-   the boundary itself acts as a `data-axiomatic-atom="container"` member. */
+   the boundary itself acts as a `data-axm-atom="container"` member. */
 axiomatic-layout {
   display: block;
   container-type: inline-size;
@@ -47,7 +47,7 @@ axiomatic-layout[hidden] {
 
 /* An opaque container atom fills its column or Stack (`inline-size: 100%`) while
    isolating its contents from ancestors (`container-type: inline-size`). */
-[data-axiomatic-atom="container"] {
+[data-axm-atom="container"] {
   box-sizing: border-box;
   container-type: inline-size;
   white-space: normal;
@@ -55,116 +55,115 @@ axiomatic-layout[hidden] {
   align-self: stretch;
   inline-size: 100%;
   min-inline-size: calc(
-    var(--axiomatic-unbounded-container-min, 0) *
-      var(--axiomatic-measure-resolved, var(--axiomatic-measure, 0px))
+    var(--axm-unbounded-container-min, 0) *
+      var(--axm-start-measure-resolved, var(--axm-start-measure, 0px))
   );
 }
-/* Clear inherited spacing, row-context, and resolved measure on the interior
-   children of `<axiomatic-layout>` and `data-axiomatic-atom="container"` at
-   zero specificity so nested compositions decide from their own slot and keep
-   their own `[data-axiomatic-level]` spacing without clobbering the boundary's
-   own parent-resolved `--axiomatic-measure-resolved`. */
-:where(axiomatic-layout, [data-axiomatic-atom="container"]) > * {
-  --axiomatic-gap: initial;
-  --axiomatic-unbounded-direction: initial;
-  --axiomatic-unbounded-equal-display: initial;
-  --axiomatic-unbounded-grow-group: initial;
-  --axiomatic-unbounded-container-min: initial;
-  --axiomatic-measure-resolved: initial;
+/* Clear inherited row-context and resolved measure on the interior children of
+   `<axiomatic-layout>` and `data-axm-atom="container"` at zero specificity so
+   nested compositions decide from their own slot without clobbering the
+   boundary's own parent-resolved `--axm-start-measure-resolved` or nested
+   `:where([data-axm-level])` spacing (`primitives.css` resets `--axm-gap*`). */
+:where(axiomatic-layout, [data-axm-atom="container"]) > * {
+  --axm-unbounded-direction: initial;
+  --axm-unbounded-equal-display: initial;
+  --axm-unbounded-grow-group: initial;
+  --axm-unbounded-container-min: initial;
+  --axm-start-measure-resolved: initial;
+}
+/* Separated readable text ceiling (`--axm-readable-measure`, default `65ch`),
+   independent of `--axm-start-measure` and outer equal-track allocation. */
+[data-axm-readable-box]:not([hidden]) {
+  display: block;
+  max-inline-size: var(--axm-readable-measure, 65ch);
+}
+/* Coordinated enclosure surface (`data-axm-enclosure="card"`). When placed on
+   a nested group, the `enclosure` probe reads its inline padding + border. */
+[data-axm-enclosure="card"] {
+  box-sizing: border-box;
+  padding: var(--axm-enclosure-pad-block, calc(1.5 * var(--axm-space, 8px)))
+    var(--axm-enclosure-pad-inline, calc(2 * var(--axm-space, 8px)));
+  border: 1px solid
+    var(
+      --axm-enclosure-border,
+      var(
+        --axm-border-decorative,
+        color-mix(in srgb, currentColor 22%, transparent)
+      )
+    );
+  border-radius: var(--axm-enclosure-radius, 8px);
+  min-inline-size: 0;
 }
 /* Under a fitting Shelf or Switcher row, row-context custom properties inherit
    through intervening Stacks so equal Switchers, growing groups, and container
    starting widths hold at any Stack depth until a container atom resets them. */
-:where(
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"][data-axiomatic-arrangement="row"]
-  )
+:where([data-axm="Shelf"], [data-axm="Switcher"][data-axm-arrangement="row"])
   > * {
-  --axiomatic-unbounded-equal-display: grid;
-  --axiomatic-unbounded-grow-group: 1 0 auto;
-  --axiomatic-unbounded-container-min: 1;
+  --axm-unbounded-equal-display: grid;
+  --axm-unbounded-grow-group: 1 0 auto;
+  --axm-unbounded-container-min: 1;
 }
 :is(
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"][data-axiomatic-arrangement="row"]:not(
-        [data-axiomatic-allocation="equal"]
+    [data-axm="Shelf"],
+    [data-axm="Switcher"][data-axm-arrangement="row"]:not(
+        [data-axm-allocation="equal"]
       )
   )
-  > [data-axiomatic-atom="container"] {
-  inline-size: var(--axiomatic-measure-resolved, var(--axiomatic-measure, 0px));
+  > [data-axm-atom="container"] {
+  inline-size: var(--axm-start-measure-resolved, var(--axm-start-measure, 0px));
 }
 /* Row allocation for Switchers: `equal` gives equal Grid tracks (`n × max`);
    `grow` shares extra row space among groups and `container` atoms from their
    starts. Direct fixed/wrap atoms stay at their natural sizes (`justify-self:
    start` in Grid, `flex: none` in Flex) so observed sizes remain invariant
    across arrangements. Applies to both published and CSS-inherited rows. */
-[data-axiomatic="Switcher"][data-axiomatic-allocation="equal"]:not([hidden]) {
-  display: var(--axiomatic-unbounded-equal-display, flex);
+[data-axm="Switcher"][data-axm-allocation="equal"]:not([hidden]) {
+  display: var(--axm-unbounded-equal-display, flex);
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
-[data-axiomatic="Switcher"][data-axiomatic-allocation="equal"][data-axiomatic-arrangement="row"]:not(
+[data-axm="Switcher"][data-axm-allocation="equal"][data-axm-arrangement="row"]:not(
     [hidden]
   ) {
   display: grid;
 }
-[data-axiomatic="Switcher"][data-axiomatic-allocation="equal"]
-  > [data-axiomatic-atom]:not([data-axiomatic-atom="container"]) {
+[data-axm="Switcher"][data-axm-allocation="equal"]
+  > [data-axm-atom]:not([data-axm-atom="container"]) {
   justify-self: start;
 }
-[data-axiomatic="Switcher"][data-axiomatic-allocation="grow"]
-  > :is(
-    [data-axiomatic="Stack"],
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"]
-  ) {
-  flex: var(--axiomatic-unbounded-grow-group, 0 1 auto);
+[data-axm="Switcher"][data-axm-allocation="grow"]
+  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+  flex: var(--axm-unbounded-grow-group, 0 1 auto);
 }
-[data-axiomatic="Switcher"][data-axiomatic-allocation="grow"][data-axiomatic-arrangement="row"]
-  > :is(
-    [data-axiomatic="Stack"],
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"]
-  ) {
+[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
+  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
   flex: 1 0 auto;
 }
-[data-axiomatic="Switcher"][data-axiomatic-allocation="grow"][data-axiomatic-arrangement="row"]
-  > [data-axiomatic-atom="container"] {
-  flex: 1 0 var(--axiomatic-measure-resolved, var(--axiomatic-measure, 0px));
+[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
+  > [data-axm-atom="container"] {
+  flex: 1 0 var(--axm-start-measure-resolved, var(--axm-start-measure, 0px));
   inline-size: auto;
 }
 /* Nested groups inside a Stack or Switcher stay bounded by their parent's
    inline size, so a wrapping atom's border box stays `min(natural, slot)` in
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
-:is([data-axiomatic="Stack"], [data-axiomatic="Switcher"])
-  > :is(
-    [data-axiomatic="Stack"],
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"]
-  ) {
+:is([data-axm="Stack"], [data-axm="Switcher"])
+  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
   max-inline-size: 100%;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
    over the browser's own rule for `hidden`. */
-:is(
-  [data-axiomatic="Stack"],
-  [data-axiomatic="Shelf"],
-  [data-axiomatic="Switcher"]
-)[hidden] {
+:is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"])[hidden] {
   display: none;
 }
 /* Separation between members is the group's gap, and nothing else. */
-:is(
-    [data-axiomatic="Stack"],
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"]
-  )
+:is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"])
   > :is(
-    [data-axiomatic-atom],
-    [data-axiomatic="Stack"],
-    [data-axiomatic="Shelf"],
-    [data-axiomatic="Switcher"]
+    [data-axm-atom],
+    [data-axm="Stack"],
+    [data-axm="Shelf"],
+    [data-axm="Switcher"]
   ) {
   margin: 0;
 }
@@ -174,24 +173,24 @@ axiomatic-layout[hidden] {
    holder contains it, as the guide's requirement holder contains its copy:
    nothing inside can become scrollable extent. The row is 1px tall so that a
    rendered group never reports 0x0. */
-[data-axiomatic-mechanical="ruler"] {
+[data-axm-mechanical="ruler"] {
   inline-size: 0;
   block-size: 0;
   contain: strict;
   column-gap: inherit;
 }
-[data-axiomatic-mechanical="ruler"] > :not([data-axiomatic-ruler="measure"]) {
+[data-axm-mechanical="ruler"] > :not([data-axm-ruler="measure"]) {
   display: flex;
   inline-size: max-content;
   block-size: 1px;
   column-gap: inherit;
 }
-[data-axiomatic-mechanical="ruler"] > [data-axiomatic-ruler="measure"] {
+[data-axm-mechanical="ruler"] > [data-axm-ruler="measure"] {
   display: block;
-  inline-size: var(--axiomatic-measure, 0px);
+  inline-size: var(--axm-start-measure, 0px);
   block-size: 1px;
 }
-[data-axiomatic-mechanical="enclosure"] {
+[data-axm-mechanical="enclosure"] {
   box-sizing: content-box;
   inline-size: 0;
   block-size: 1px;

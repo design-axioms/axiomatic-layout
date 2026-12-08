@@ -2,9 +2,10 @@
  * Arranges elements an application already owns.
  *
  * The application marks its own elements: a group with
- * `data-axiomatic="Stack" | "Shelf" | "Switcher"` (optionally paired with
- * `data-axiomatic-allocation="equal" | "grow"` on a `Switcher`), and each other
- * member with `data-axiomatic-atom` (`""` | `"wrap"` | `"container"`). This
+ * `data-axm="Stack" | "Shelf" | "Switcher"` (optionally paired with
+ * `data-axm-allocation="equal" | "grow"`, `data-axm-attachment`,
+ * `data-axm-divider="row-only"`, and `data-axm-enclosure="card"`), and each
+ * other member with `data-axm-atom` (`""` | `"wrap"` | `"container"`). This
  * module adds what `primitives.css` needs to lay those groups out and what the
  * shared coordinator needs to decide each Switcher. It never creates, replaces,
  * clones, moves or reorders an authored element, so focus, state, values and
@@ -12,15 +13,15 @@
  *
  * An atom keeps a mode-independent fit requirement (`authored-elements.css`):
  *
- * - default `data-axiomatic-atom=""` never wraps, shrinks or stretches;
- * - `data-axiomatic-atom="wrap"` takes its natural one-line width when room
+ * - default `data-axm-atom=""` never wraps, shrinks or stretches;
+ * - `data-axm-atom="wrap"` takes its natural one-line width when room
  *   exists (`inline-size: max-content`) and wraps inside its slot
  *   (`max-inline-size: 100%; box-sizing: border-box`) when narrower in a column
  *   or Stack (keeping `max-inline-size: none` inside a Shelf);
- * - `data-axiomatic-atom="container"` isolates its interior with
+ * - `data-axm-atom="container"` isolates its interior with
  *   `container-type: inline-size`, fills its parent's slot, and contributes the
- *   enclosing group's `--axiomatic-measure` length (published in px as
- *   `--axiomatic-measure-resolved` so font-relative units resolve in the group's
+ *   enclosing group's `--axm-start-measure` length (published in px as
+ *   `--axm-start-measure-resolved` so font-relative units resolve in the group's
  *   typography without live box observation on the container itself).
  *
  * Nested groups inside a Stack or Switcher stay bounded by
@@ -29,9 +30,9 @@
  * fit requirement faithful without cloning DOM:
  *
  * - a fixed or wrap atom requires its border-box inline size, and a `container`
- *   atom requires its parent group's resolved `--axiomatic-measure`;
+ *   atom requires its parent group's resolved `--axm-start-measure`;
  * - a Stack requires its widest member plus its inline enclosure;
- * - a Switcher with `data-axiomatic-allocation="equal"` requires every member at
+ * - a Switcher with `data-axm-allocation="equal"` requires every member at
  *   the largest member requirement plus row gaps; otherwise a Shelf or Switcher
  *   requires its members side by side with row gaps between them.
  *
@@ -42,17 +43,18 @@
  *
  * What this adds to the application's elements, and removes on disposal:
  *
- * - `data-axiomatic-level` on each group, the structural spacing level;
+ * - `data-axm-level` on each group, the structural spacing level;
  * - the coordinator's arrangement attribute on each Switcher;
- * - appended children marked `data-axiomatic-mechanical`, hidden from
+ * - appended children marked `data-axm-mechanical`, hidden from
  *   assistive technology and inert. A Switcher gets a `slot`. Every group at
- *   or below a Switcher gets a `ruler` (gap, plus resolved `--axiomatic-measure`
+ *   or below a Switcher gets a `ruler` (gap, plus resolved `--axm-start-measure`
  *   when it has a direct `container` child), and nested measured groups get an
  *   `enclosure` probe.
  *
- * Those names, and every other attribute beginning `data-axiomatic-`, are
- * reserved: the application sets only `data-axiomatic`,
- * `data-axiomatic-allocation` and `data-axiomatic-atom`.
+ * Those names, and every other attribute beginning `data-axm-`, are
+ * reserved: the application sets only `data-axm`, `data-axm-allocation`,
+ * `data-axm-attachment`, `data-axm-divider`, `data-axm-enclosure`,
+ * `data-axm-readable-box`, and `data-axm-atom`.
  *
  * ## What the sums assume
  *
@@ -69,7 +71,7 @@
  *   Toggling `hidden` on a direct `container` atom calls `refresh()`.
  * - A group inside a Switcher has zero inline margin and length-resolved
  *   padding, border, and `column-gap`. Percentage gaps or paddings, and
- *   content ceilings smaller than `--axiomatic-measure`, are outside this.
+ *   content ceilings smaller than `--axm-start-measure`, are outside this.
  *
  * Still open, and neither supported nor ruled out: row-only one-line stops,
  * ceilings narrower than starting measure, vertical writing, and a composition
@@ -100,25 +102,37 @@ import {
 } from "./switcher-coordinator.ts";
 
 /** Marks a group, with the name of its primitive. */
-export const groupAttribute = "data-axiomatic";
+export const groupAttribute = "data-axm";
 /** Marks a Switcher's row-allocation relationship (`"equal"` or `"grow"`). */
-export const allocationAttribute = "data-axiomatic-allocation";
+export const allocationAttribute = "data-axm-allocation";
 /** Marks a member that is not a group and meets the atom contract. */
-export const atomAttribute = "data-axiomatic-atom";
+export const atomAttribute = "data-axm-atom";
 /** Marks the boxes this module adds. Skip them when listing members. */
-export const mechanicalAttribute = "data-axiomatic-mechanical";
-const levelAttribute = "data-axiomatic-level";
-const resolvedMeasureProperty = "--axiomatic-measure-resolved";
+export const mechanicalAttribute = "data-axm-mechanical";
+const levelAttribute = "data-axm-level";
+const resolvedMeasureProperty = "--axm-start-measure-resolved";
+const dividerInsetProperty = "--axm-divider-inset";
 
-function setResolvedMeasure(element: Element, value: number | undefined) {
+function setStyleProperty(
+  element: Element,
+  name: string,
+  value: string | undefined,
+) {
   const style = (element as Partial<HTMLElement>).style;
   if (!style) return;
-  if (value !== undefined)
-    style.setProperty(resolvedMeasureProperty, `${value}px`);
+  if (value !== undefined) style.setProperty(name, value);
   else {
-    style.removeProperty(resolvedMeasureProperty);
+    style.removeProperty(name);
     if (element.getAttribute("style") === "") element.removeAttribute("style");
   }
+}
+
+function setResolvedMeasure(element: Element, value: number | undefined) {
+  setStyleProperty(
+    element,
+    resolvedMeasureProperty,
+    value !== undefined ? `${value}px` : undefined,
+  );
 }
 
 type Kind = "Stack" | "Shelf" | "Switcher";
@@ -184,7 +198,7 @@ interface Group {
   /** The separation between members of a row, as the ruler reports it.
    * `undefined` while the group is not rendered. */
   gap: number | undefined;
-  /** The resolved `--axiomatic-measure` length for direct `container` atoms,
+  /** The resolved `--axm-start-measure` length for direct `container` atoms,
    * or `undefined` while no `container` child is present / unrendered. */
   measure: number | undefined;
   /** The nested group's inline padding + border width (`enclosure` probe),
@@ -198,7 +212,7 @@ interface Group {
 export interface AuthoredComposition {
   /**
    * Reads the marked structure again. Call it after inserting or moving a
-   * member, adding a group, or changing a `data-axiomatic` attribute, and
+   * member, adding a group, or changing a `data-axm` attribute, and
    * after removing a member so that the element is released. Changes of
    * size, text, font, spacing and visibility need no call: the browser
    * reports them.
@@ -256,7 +270,32 @@ export function registerAuthoredComposition(
   const document = root.ownerDocument;
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
+  const dividerInsetOwners = new Map<Element, Group>();
   let disposed = false;
+
+  function syncDividerInsets(group: Group) {
+    if (group.kind !== "Switcher" || group.gap === undefined) {
+      for (const [el, holder] of dividerInsetOwners) {
+        if (holder !== group) continue;
+        setStyleProperty(el, dividerInsetProperty, undefined);
+        dividerInsetOwners.delete(el);
+      }
+      return;
+    }
+    const inset = `${-0.5 * group.gap}px`;
+    const currentMembers = new Set<Element>();
+    for (const member of group.members) {
+      currentMembers.add(member.element);
+      setStyleProperty(member.element, dividerInsetProperty, inset);
+      dividerInsetOwners.set(member.element, group);
+    }
+    for (const [el, holder] of dividerInsetOwners) {
+      if (holder === group && !currentMembers.has(el)) {
+        setStyleProperty(el, dividerInsetProperty, undefined);
+        dividerInsetOwners.delete(el);
+      }
+    }
+  }
   let lastSwitchers: { group: Group; own: number; enclosing: number }[] = [];
   let lastDeepest = 0;
   let ownedContainers = new Map<
@@ -444,7 +483,7 @@ export function registerAuthoredComposition(
   }
 
   /** The ruler holds the two-box gap probe (and, when a direct `container`
-   * atom is present, a `--axiomatic-measure` probe). Nested measured groups also
+   * atom is present, a `--axm-start-measure` probe). Nested measured groups also
    * carry a `1px` `enclosure` probe reporting inherited inline padding + border. */
   function rule(
     group: Group,
@@ -458,6 +497,7 @@ export function registerAuthoredComposition(
       group.ruler?.holder.remove();
       group.ruler = undefined;
       group.gap = undefined;
+      syncDividerInsets(group);
       group.measure = undefined;
       setResolvedMeasure(group.element, undefined);
       group.enclosureProbe?.stop();
@@ -478,6 +518,7 @@ export function registerAuthoredComposition(
         const gap = rendered ? size.inlineSize : undefined;
         if (gap === group.gap) return;
         group.gap = gap;
+        syncDividerInsets(group);
         invalidate(group);
       });
       group.ruler = { holder, stop };
@@ -485,7 +526,7 @@ export function registerAuthoredComposition(
     if (needsMeasure) {
       if (!group.ruler.measure) {
         const probe = document.createElement("div");
-        probe.setAttribute("data-axiomatic-ruler", "measure");
+        probe.setAttribute("data-axm-ruler", "measure");
         group.ruler.holder.append(probe);
         const stop = coordinator.measure(probe, (entry) => {
           const size = entry.contentBoxSize[0];
@@ -694,6 +735,7 @@ export function registerAuthoredComposition(
       if (element.getAttribute(levelAttribute) !== `${level}`)
         element.setAttribute(levelAttribute, `${level}`);
       rule(placed, measured, needsMeasure, measured && parent !== undefined);
+      syncDividerInsets(placed);
       if (measured) deepest = Math.max(deepest, own + 2);
       if (kind === "Switcher")
         switchers.push({ group: placed, own, enclosing });
@@ -760,6 +802,9 @@ export function registerAuthoredComposition(
         releaseClaim(owner, atom.element);
       }
       for (const group of groups.values()) release(group);
+      for (const el of dividerInsetOwners.keys())
+        setStyleProperty(el, dividerInsetProperty, undefined);
+      dividerInsetOwners.clear();
       atoms.clear();
       groups.clear();
     },

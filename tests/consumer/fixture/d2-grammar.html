@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>D2 Concept 2 grammar qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      .host {
+        inline-size: 760px;
+        overflow-x: auto;
+        scrollbar-gutter: stable;
+      }
+      [data-axm-atom] {
+        padding: 4px 10px;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-decoration: none;
+      }
+      .card-link {
+        color: inherit;
+        text-decoration: none;
+      }
+      .card-link > [data-axm-atom="container"],
+      .card-link > small {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+      }
+      #d2-heading {
+        font-size: 16px;
+      }
+      #d2-actions {
+        font-size: 12px;
+      }
+      #d2-deep {
+        font-size: 20px;
+      }
+      #d2-chapters {
+        --axm-start-measure: 20ch;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>D2 grammar qualification</h1>
+
+      <div class="host" id="d2-attachment-host">
+        <axiomatic-layout id="d2-attachment-boundary">
+          <div
+            id="d2-attachment-card"
+            data-axm="Stack"
+            data-axm-enclosure="card"
+          >
+            <div
+              id="d2-tight-stack"
+              data-axm="Stack"
+              data-axm-attachment="tight"
+            >
+              <small data-axm-atom>Eyebrow</small>
+              <span data-axm-atom>Tight pair inside enclosed card</span>
+            </div>
+            <div id="d2-level-child" data-axm="Stack">
+              <div data-axm="Stack">
+                <span data-axm-atom>Child using level 2</span>
+              </div>
+            </div>
+          </div>
+        </axiomatic-layout>
+
+        <axiomatic-layout id="d2-island-boundary">
+          <div
+            id="d2-distinct-island"
+            data-axm="Switcher"
+            data-axm-attachment="distinct"
+          >
+            <span data-axm-atom>Left island</span>
+            <span data-axm-atom>Right island</span>
+          </div>
+        </axiomatic-layout>
+
+        <axiomatic-layout id="d2-related-boundary">
+          <div
+            id="d2-related-group"
+            data-axm="Switcher"
+            data-axm-attachment="related"
+          >
+            <span data-axm-atom>A</span>
+            <span data-axm-atom>B</span>
+          </div>
+        </axiomatic-layout>
+
+        <axiomatic-layout id="d2-section-boundary">
+          <div
+            id="d2-section-group"
+            data-axm="Stack"
+            data-axm-attachment="section"
+          >
+            <span data-axm-atom>Section 1</span>
+            <span data-axm-atom>Section 2</span>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="d2-divider-host">
+        <axiomatic-layout id="d2-divider-boundary">
+          <div
+            id="d2-heading"
+            data-axm="Switcher"
+            data-axm-attachment="distinct"
+            data-axm-divider="row-only"
+          >
+            <span id="d2-crumb" data-axm-atom="wrap"
+              >packages / layout / internal / primitives.css</span
+            >
+            <nav
+              id="d2-actions"
+              data-axm="Switcher"
+              data-axm-attachment="related"
+              data-axm-divider="row-only"
+              aria-label="Actions"
+            >
+              <a data-axm-atom href="#doc">Docs</a>
+              <nav
+                id="d2-deep"
+                data-axm="Switcher"
+                data-axm-attachment="related"
+                data-axm-divider="row-only"
+                aria-label="References"
+              >
+                <a data-axm-atom href="#api">API</a>
+                <a id="d2-deep-spec" data-axm-atom href="#spec">Spec</a>
+              </nav>
+            </nav>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="host" id="d2-chapters-host">
+        <axiomatic-layout id="d2-chapters-boundary">
+          <nav
+            id="d2-chapters"
+            data-axm="Switcher"
+            data-axm-allocation="equal"
+            aria-label="Chapters"
+          >
+            <a
+              id="d2-card-prev"
+              class="card-link"
+              data-axm="Stack"
+              data-axm-enclosure="card"
+              data-axm-attachment="tight"
+              href="#prev"
+            >
+              <small data-axm-atom>Previous</small>
+              <span data-axm-atom="container">
+                <span id="d2-box-prev" data-axm-readable-box
+                  >Make the plugin understand the full workspace topology
+                  cleanly</span
+                >
+              </span>
+            </a>
+            <a
+              id="d2-card-next"
+              class="card-link"
+              data-axm="Stack"
+              data-axm-enclosure="card"
+              data-axm-attachment="tight"
+              href="#next"
+            >
+              <small data-axm-atom>Continue</small>
+              <span data-axm-atom="container">
+                <span id="d2-box-next" data-axm-readable-box
+                  >Read the authentication and boundary configuration
+                  reference</span
+                >
+              </span>
+            </a>
+          </nav>
+        </axiomatic-layout>
+      </div>
+    </main>
+    <script type="module" src="./dist/boundary.js"></script>
+  </body>
+</html>

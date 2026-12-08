@@ -76,7 +76,7 @@
    extra width. Equal shares are what this rule does, not a selected sharing
    rule. It belongs to a row. In a column it is absent, and each card takes
    the column's width. */
-.chapters[data-widths="own"][data-axiomatic-arrangement="row"],
+.chapters[data-widths="own"][data-axm-arrangement="row"],
 .chapters-start[data-widths="own"] {
   flex-direction: row;
 
@@ -87,7 +87,7 @@
 
 /* Equal widths: the row is two equal tracks, which fill it. The browser
    sizes the starting row as twice the larger card's start plus the gap. */
-.chapters[data-widths="equal"][data-axiomatic-arrangement="row"],
+.chapters[data-widths="equal"][data-axm-arrangement="row"],
 .chapters-start[data-widths="equal"] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -147,7 +147,7 @@
   inline-size: max-content;
   max-inline-size: var(--title-start);
 }
-.chapters[data-widths="own"][data-growth="one-line"][data-axiomatic-arrangement="row"],
+.chapters[data-widths="own"][data-growth="one-line"][data-axm-arrangement="row"],
 .chapters-start[data-widths="own"][data-growth="one-line"] {
   /* A specified intrinsic width with an automatic basis. Using the basis
      alone clamps a card at its starting size in WebKit. */

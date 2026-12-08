@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, and overflow rows without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles a Switcher's whole-group row-or-column fit decision (and `More` row admission). The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axiomatic*` attributes, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Prose measure and prose ceilings, general spacing and hierarchy algebra, page shells, and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Page shells, aligned multi-row pairs, proportional inline switchers, and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -22,12 +22,12 @@ Wrap an existing action group in `<axiomatic-layout>` (or attach `registerAuthor
 ```html
 <div class="slot">
   <axiomatic-layout>
-    <nav id="actions" data-axiomatic="Switcher" aria-label="Session">
-      <a data-axiomatic-atom href="#session">Open session</a>
-      <button data-axiomatic-atom id="follow" type="button" aria-pressed="false">
+    <nav id="actions" data-axm="Switcher" aria-label="Session">
+      <a data-axm-atom href="#session">Open session</a>
+      <button data-axm-atom id="follow" type="button" aria-pressed="false">
         Follow
       </button>
-      <a data-axiomatic-atom href="#runs">Other runs</a>
+      <a data-axm-atom href="#runs">Other runs</a>
     </nav>
   </axiomatic-layout>
 </div>
@@ -57,46 +57,50 @@ Your host container supplies the actual available inline space—no authored col
 
 | Attribute | On | Meaning |
 | --- | --- | --- |
-| `data-axiomatic="Stack"` | a group | Its members stay in a column. |
-| `data-axiomatic="Shelf"` | a group | Its members stay in a row, which scrolls when it is too narrow. |
-| `data-axiomatic="Switcher"` | a group | Its members share one row when they all fit, and otherwise one column. |
-| `data-axiomatic-allocation="equal" \| "grow"` | a `Switcher` | `equal` gives all members matching Grid tracks (`n × max(member) + gaps`); `grow` shares extra row space across nested groups and `container` atoms from their starts while direct fixed/wrap atoms stay at their natural widths. When omitted, row members keep their starting sizes. |
-| `data-axiomatic-atom` | every other member | An action or label on one line at its natural width, such as a link or a button. |
-| `data-axiomatic-atom="wrap"` | wrappable member | A label, link, or breadcrumb that measures at its natural one-line width when space allows and wraps inside its slot when narrower in a column or Stack (scrolling unwrapped inside a Shelf). |
-| `data-axiomatic-atom="container"` | isolated subtree | Applies `container-type: inline-size`, fills its parent's slot, and draws its starting requirement from `--axiomatic-measure` on its enclosing group (call `refresh()` after toggling `hidden`). May host an independent nested composition or `More` row. |
+| `data-axm="Stack"` | a group | Its members stay in a column. |
+| `data-axm="Shelf"` | a group | Its members stay in a row, which scrolls when it is too narrow. |
+| `data-axm="Switcher"` | a group | Its members share one row when they all fit, and otherwise one column. |
+| `data-axm-allocation="equal" \| "grow"` | a `Switcher` | `equal` gives all members matching Grid tracks (`n × max(member) + gaps`); `grow` shares extra row space across nested groups and `container` atoms from their starts while direct fixed/wrap atoms stay at their natural widths. When omitted, row members keep their starting sizes. |
+| `data-axm-attachment="tight" \| "related" \| "distinct" \| "section"` | a group | Semantic spacing override (`0.5× / 1× / 2× / 4×` of `--axm-space`; `related` inline `max(1em, 1×)`, `distinct` inline `max(1.5em, 2×)`), overriding zero-specificity `data-axm-level` immediately without JS. |
+| `data-axm-divider="row-only"` | a `Switcher` | Sets an arrangement-invariant row gap (`max(2.25em, 3 × --axm-space)`) and draws a centered `1px` `::before` hairline between authored members in row mode using `--axm-divider-color` / `--axm-border-decorative`. |
+| `data-axm-enclosure="card"` | a group or surface | Coordinated card padding (`--axm-enclosure-pad-block`, `--axm-enclosure-pad-inline`), border (`--axm-enclosure-border` / `--axm-border-decorative`), and radius (`--axm-enclosure-radius`). |
+| `data-axm-atom` | every other member | An action or label on one line at its natural width, such as a link or a button. |
+| `data-axm-atom="wrap"` | wrappable member | A label, link, or breadcrumb that measures at its natural one-line width when space allows and wraps inside its slot when narrower in a column or Stack (scrolling unwrapped inside a Shelf). |
+| `data-axm-atom="container"` | isolated subtree | Applies `container-type: inline-size`, fills its parent's slot, and draws its starting requirement from `--axm-start-measure` on its enclosing group (call `refresh()` after toggling `hidden`). May host an independent nested composition or `More` row. |
+| `data-axm-readable-box` | inner text/content block | Bounds reading width to `--axm-readable-measure` (`65ch` default) independently of `--axm-start-measure` and outer equal-track allocation. |
 | `hidden` | a group or an atom | The member takes no room and no gap. The others keep adapting. |
 
 Every direct child of a group is another marked group or an atom, so wrap text inside an atom rather than placing bare text directly inside a group. Groups nest. An empty group and a group with one member are still groups.
 
-Every other attribute beginning `data-axiomatic-` belongs to the package.
+Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm-arrangement`, `data-axm-mechanical`, `data-axm-ruler`) belongs to the package.
 
 ## The stylesheet, first-paint defaults, and spacing
 
 `@design-axioms/layout/style.css` is one self-contained stylesheet (no `@import` rules). Load it in the document or shadow root that holds the composition. If your bundler emits a separate CSS file from the import, include it with `<link rel="stylesheet">`. It owns each group's flow, gap, overflow, and arrangement, and it keeps each atom on one line at its natural width.
 
-Authored `[data-axiomatic]` groups carry CSS-first geometry immediately (`display: flex; align-items: stretch; min-inline-size: 0; gap: var(--axiomatic-gap, var(--axiomatic-space, 8px))`): before registration—or without JavaScript—a `Stack` renders as a column, a `Shelf` renders as a scrolling row, and a `Switcher` renders safely as a column without any application `:not([data-axiomatic-arrangement])` or `:where(...)` fallback CSS. Your application only needs to keep JavaScript-only controls `disabled` until wired. Registration adds `data-axiomatic-level` to refine `--axiomatic-gap` across nesting levels.
+Authored `[data-axm]` groups carry CSS-first geometry immediately (`display: flex; align-items: stretch; min-inline-size: 0; gap: var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px))) var(--axm-gap-inline, var(--axm-gap, var(--axm-space, 8px)))`): before registration—or without JavaScript—a `Stack` renders as a column, a `Shelf` renders as a scrolling row, and a `Switcher` renders safely as a column without any application `:not([data-axm-arrangement])` or `:where(...)` fallback CSS. Your application only needs to keep JavaScript-only controls `disabled` until wired. Registration adds zero-specificity `data-axm-level` to refine `--axm-gap` across nesting levels, while explicit `data-axm-attachment` tiers override it cleanly in CSS.
 
-Spacing follows nesting provisionally: a group's gap is one step larger than the largest gap inside it, in three steps of `8px`, `16px`, and `32px`. Set `--axiomatic-space` to change the `8px` unit. Members of a row are at least `1em` apart.
+Spacing follows nesting provisionally by default: a group's gap is one step larger than the largest gap inside it, in three steps of `8px`, `16px`, and `32px`. Set `--axm-space` to change the `8px` unit. Members of a row are at least `1em` apart unless an explicit attachment tier (such as `tight`) overrides `--axm-gap-inline`.
 
 ## Lifecycle (`<axiomatic-layout>` and `registerAuthoredComposition`)
 
 ### Declarative boundary (`<axiomatic-layout>`)
 
-`<axiomatic-layout>` (`AxiomaticLayout`, registered via `defineAxiomaticLayout()` and on module load when `HTMLElement`/`customElements` exist; safe to import in Node/SSR) acts as an explicit inline-size container ownership boundary (`display: block; container-type: inline-size; min-inline-size: 0`, resetting inherited `--axiomatic-gap` and row-context variables). It automatically calls `registerAuthoredComposition` on its root composition in `connectedCallback` and `dispose()` in `disconnectedCallback`—handling live DOM swaps, Shadow DOM, and nested boundaries inside `data-axiomatic-atom="container"` natively without a `MutationObserver`.
+`<axiomatic-layout>` (`AxiomaticLayout`, registered via `defineAxiomaticLayout()` and on module load when `HTMLElement`/`customElements` exist; safe to import in Node/SSR) acts as an explicit inline-size container ownership boundary (`display: block; container-type: inline-size; min-inline-size: 0`), resetting inherited spacing and row-context variables on its interior children (`:where(axiomatic-layout, [data-axm-atom="container"]) > *`) without clobbering parent-resolved `--axm-start-measure-resolved` when acting as a `container` atom itself. It automatically calls `registerAuthoredComposition` on its root composition in `connectedCallback` (retrying once on `DOMContentLoaded` if defined while `readyState === "loading"` before streamed children parse) and `dispose()` in `disconnectedCallback`—handling live DOM swaps, Shadow DOM, and nested boundaries inside `data-axm-atom="container"` natively without a `MutationObserver`.
 
 Direct-child contract for `<axiomatic-layout>`:
 
-- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axiomatic="Stack" | "Shelf" | "Switcher"`).
-- **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axiomatic` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axiomatic="Stack"` or separate `<axiomatic-layout>` boundaries.
+- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher"`).
+- **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axm` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axm="Stack"` or separate `<axiomatic-layout>` boundaries.
 - **Updates:** call `layout.refresh()` after populating an empty `<axiomatic-layout>`, swapping its root child, or editing group membership inside the existing root group.
 
 ### Imperative registration (`registerAuthoredComposition`)
 
 Register the outermost group once after mount, passing that group's `HTMLElement`. Inside a shadow root, load `@design-axioms/layout/style.css` inside that shadow root, pass the outermost group `HTMLElement` within the shadow root—not the `ShadowRoot` itself—and keep each registered composition within one DOM tree. Registration throws before changing anything if that element is not a group, if a group has a child that is neither a group nor an atom (including bare text), or if any of the elements already belongs to another registration.
 
-Changes to labels, fonts, spacing (`--axiomatic-space`), `hidden` visibility, and available host width update automatically.
+Changes to labels, fonts, spacing (`--axm-space`), `hidden` visibility, and available host width update automatically.
 
-Call `refresh()` after adding, moving, or removing a member, or after changing a group's `data-axiomatic` kind. Call it where the application makes that DOM change: an event handler, a task, or an animation frame. It throws on the same conditions as registration and leaves the existing registration intact without rolling back the application's DOM edits.
+Call `refresh()` after adding, moving, or removing a member, or after changing a group's `data-axm` kind. Call it where the application makes that DOM change: an event handler, a task, or an animation frame. It throws on the same conditions as registration and leaves the existing registration intact without rolling back the application's DOM edits.
 
 Call `dispose()` when unmounting or stopping management. It removes every attribute and inert measurement box the package added and releases element ownership. To move an element between two registered compositions, call `refresh()` or `dispose()` on the composition it leaves before calling `refresh()` on the one it joins.
 
@@ -107,9 +111,9 @@ Load one copy of the package in a page. Registrations made through that copy sha
 A Switcher is decided from the natural widths of the atoms below it and the gaps between them. That holds within these boundaries. A composition outside them is unsupported, and the package reports nothing about it.
 
 - **Independently sized host:** the host gives the outermost group an inline size that does not depend on the composition's height. A scrolling host with classic scrollbars needs `scrollbar-gutter: stable` so a scrollbar appearing when a Switcher stacks does not shrink the slot out from under it.
-- **Natural, wrapped, or isolated container atoms:** visual styling (colors, padding, borders, typography) remains app-owned with zero margin. Default `data-axiomatic-atom` does not wrap, shrink, stretch, and has at least one nonzero rendered dimension (`0×0` means hidden). `data-axiomatic-atom="wrap"` keeps natural single-line width whenever its slot fits and wraps cleanly inside its slot (`max-inline-size: 100%`) when narrower in a column or Stack (or scrolls unwrapped in a Shelf). `data-axiomatic-atom="container"` isolates arbitrary content with `container-type: inline-size` and draws its starting width from `--axiomatic-measure` resolved in its enclosing group's typography (call `refresh()` after toggling `hidden`).
-- **Enclosed nested groups:** a nested group may carry length-resolved inline padding and border (measured automatically via an inert `enclosure` probe) with zero inline margin. Inside a `Stack` or `Switcher`, nested groups stay bounded by `max-inline-size: 100%`. Row allocation (`equal` / `grow`) and container starting widths propagate cleanly through nested `Stack`s and CSS-inherited rows.
-- **Length gaps and measures:** a group's `column-gap`, nested inline padding/border, and `--axiomatic-measure` resolve to lengths (percentage values are outside this contract).
+- **Natural, wrapped, or isolated container atoms:** visual styling (colors, padding, borders, typography) remains app-owned with zero margin (or coordinated via `data-axm-enclosure="card"`). Default `data-axm-atom` does not wrap, shrink, stretch, and has at least one nonzero rendered dimension (`0×0` means hidden). `data-axm-atom="wrap"` keeps natural single-line width whenever its slot fits and wraps cleanly inside its slot (`max-inline-size: 100%`) when narrower in a column or Stack (or scrolls unwrapped in a Shelf). `data-axm-atom="container"` isolates arbitrary content with `container-type: inline-size` and draws its starting width from `--axm-start-measure` resolved in its enclosing group's typography (call `refresh()` after toggling `hidden`). Use `data-axm-readable-box` with `--axm-readable-measure` (`65ch` default) when inner prose/title width should be bounded independently of `--axm-start-measure`.
+- **Enclosed nested groups:** a nested group may carry length-resolved inline padding and border (for example via `data-axm-enclosure="card"`, measured automatically via an inert `enclosure` probe) with zero inline margin. Inside a `Stack` or `Switcher`, nested groups stay bounded by `max-inline-size: 100%`. Row allocation (`equal` / `grow`) and container starting widths propagate cleanly through nested `Stack`s and CSS-inherited rows.
+- **Length gaps and measures:** a group's `column-gap`, nested inline padding/border, and `--axm-start-measure` resolve to lengths (percentage values are outside this contract).
 - **Inert measurement `div` children:** a group accepts appended `div` children. They are inert and take no room, and they count for `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks. Containers with restricted children such as `<ul>` or `<table>` need a different integration; arbitrary framework reconciliation is not qualified.
 - **One DOM tree, horizontal writing:** the composition is in horizontal writing mode and within one DOM tree.
 
@@ -124,7 +128,7 @@ For application-owned action rows that move overflowing items behind a popover o
 
 `installMore(parts, preferred?)` accepts `{ row, trigger, members }` plus either a native `popover` `panel` surface or a non-popover `inert` `parking` surface (for hosts that open their own chooser popover). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them cleanly on `dispose()` (app-supplied boxes remain untouched). The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
 
-`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axiomatic-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
+`@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axm-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
 
 ## Building a local archive from source
 

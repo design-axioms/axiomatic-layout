@@ -70,12 +70,12 @@ function button(label: string) {
   const el = document.createElement("button");
   el.type = "button";
   el.textContent = label;
-  el.setAttribute("data-axiomatic-atom", "");
+  el.setAttribute("data-axm-atom", "");
   return el;
 }
 function group(kind: GroupKind, ...children: HTMLElement[]) {
   const el = document.createElement("div");
-  el.dataset.axiomatic = kind;
+  el.dataset.axm = kind;
   el.append(...children);
   return el;
 }
@@ -83,8 +83,7 @@ function members(el: Element) {
   return [...el.children].filter(
     (x): x is HTMLElement =>
       x instanceof HTMLElement &&
-      (x.hasAttribute("data-axiomatic-atom") ||
-        x.hasAttribute("data-axiomatic")) &&
+      (x.hasAttribute("data-axm-atom") || x.hasAttribute("data-axm")) &&
       !x.hidden,
   );
 }
@@ -92,11 +91,9 @@ function mode(el: HTMLElement) {
   return getComputedStyle(el).flexDirection;
 }
 function needed(el: HTMLElement): number {
-  if (el.hasAttribute("data-axiomatic-atom"))
-    return el.getBoundingClientRect().width;
+  if (el.hasAttribute("data-axm-atom")) return el.getBoundingClientRect().width;
   const children = members(el);
-  if (el.dataset.axiomatic === "Stack")
-    return Math.max(0, ...children.map(needed));
+  if (el.dataset.axm === "Stack") return Math.max(0, ...children.map(needed));
   const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
   return (
     children.reduce((sum, child) => sum + needed(child), 0) +
@@ -365,10 +362,10 @@ async function run() {
         b.hidden = false;
         b.textContent = "Other runs";
         await settle();
-        root.style.setProperty("--axiomatic-space", "40px");
+        root.style.setProperty("--axm-space", "40px");
         await settle();
         assert(mode(root) === "column", "Gap change did not invalidate");
-        root.style.removeProperty("--axiomatic-space");
+        root.style.removeProperty("--axm-space");
         root.style.fontSize = "28px";
         await settle();
         assert(mode(root) === "column", "Font-size change did not invalidate");
@@ -431,7 +428,7 @@ async function run() {
       try {
         await settle();
         assert(
-          empty.isConnected && empty.dataset.axiomatic === "Switcher",
+          empty.isConnected && empty.dataset.axm === "Switcher",
           "Empty group erased",
         );
         const only = button("Other runs");
@@ -472,7 +469,7 @@ async function run() {
       try {
         await settle();
         assert(
-          root.getAttribute("data-axiomatic-arrangement") !== "row",
+          root.getAttribute("data-axm-arrangement") !== "row",
           "Hidden mount decided from zeros",
         );
         f.host.hidden = false;
@@ -501,7 +498,7 @@ async function run() {
         el.parentElement ? 1 + depth(el.parentElement) : 0;
       const slot = (el: Element): Element => {
         let node = [...el.children].find(
-          (x) => x.getAttribute("data-axiomatic-mechanical") === "slot",
+          (x) => x.getAttribute("data-axm-mechanical") === "slot",
         )!;
         while (node.firstElementChild) node = node.firstElementChild;
         return node;
@@ -653,7 +650,7 @@ async function run() {
       }
       assert(root.contains(a), "Disposal removed application content");
       assert(
-        !root.querySelector("[data-axiomatic-mechanical]"),
+        !root.querySelector("[data-axm-mechanical]"),
         "Disposal leaked mechanical boxes",
       );
       assert(
@@ -688,7 +685,7 @@ async function run() {
           "Rejected input changed application nodes",
         );
         assert(
-          !root.querySelector("[data-axiomatic-mechanical]"),
+          !root.querySelector("[data-axm-mechanical]"),
           "Rejected registration left targets",
         );
       } finally {
@@ -715,7 +712,7 @@ async function run() {
         }
         assert(rejected, "Destination accepted an atom still owned by source");
         assert(
-          !added.hasAttribute("data-axiomatic-level") && !added.children.length,
+          !added.hasAttribute("data-axm-level") && !added.children.length,
           "Failed destination refresh partly modified a group",
         );
         assert(
@@ -748,7 +745,7 @@ async function run() {
       }
       assert(rejected, "Bare text was silently excluded from the requirement");
       assert(
-        !root.hasAttribute("data-axiomatic-level"),
+        !root.hasAttribute("data-axm-level"),
         "Invalid text input was partly registered",
       );
     } finally {

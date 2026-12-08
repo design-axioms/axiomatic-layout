@@ -10,5 +10,5 @@ export function compositionMembers(element: HTMLElement): HTMLElement[] {
 
 /** Names are local to the rendered composition's anchor-scope. */
 export function compositionAnchorName(path: string): string {
-  return `--axiomatic-node-${path.replaceAll(".", "-")}`;
+  return `--axm-node-${path.replaceAll(".", "-")}`;
 }

@@ -4,14 +4,14 @@
  *
  * Each rendered box answers two separate questions with separate hooks:
  *
- * - What it is, for layout: `data-axiomatic` and the spacing metadata. The
+ * - What it is, for layout: `data-axm` and the spacing metadata. The
  *   stylesheet uses only these, so measurement copies are styled exactly like
  *   the boxes they stand for.
  * - Which authored node it is, for selection and inspection: `.node`/`.leaf`,
  *   `data-kind` and `data-path`. Only real boxes carry these, so a consumer
  *   that queries them never meets a measurement box.
  *
- * Everything else under a `data-axiomatic-mechanical` element exists for
+ * Everything else under a `data-axm-mechanical` element exists for
  * measurement. It is hidden from assistive technology and holds no authored
  * content of its own.
  */
@@ -23,7 +23,7 @@ import {
 } from "./switcher-coordinator.ts";
 
 /** Matches the measurement boxes a Switcher owns, and nothing authored. */
-export const mechanicalSelector = "[data-axiomatic-mechanical]";
+export const mechanicalSelector = "[data-axm-mechanical]";
 
 /**
  * Structural spacing for a composition, computed when the tree changes.
@@ -83,15 +83,15 @@ export function renderComposition(
     const element = document.createElement(
       branch ? "div" : value.kind === "Heading" ? "h3" : "p",
     );
-    element.setAttribute("data-axiomatic", value.kind);
-    if (branch) element.setAttribute("data-axiomatic-level", `${levels.level}`);
+    element.setAttribute("data-axm", value.kind);
+    if (branch) element.setAttribute("data-axm-level", `${levels.level}`);
     else element.textContent = value.text;
     return element;
   }
 
   function mechanical(role: "slot" | "requirement", content: HTMLElement) {
     const element = document.createElement("div");
-    element.setAttribute("data-axiomatic-mechanical", role);
+    element.setAttribute("data-axm-mechanical", role);
     element.setAttribute("aria-hidden", "true");
     element.setAttribute("inert", "");
     element.append(content);
@@ -128,7 +128,7 @@ export function renderComposition(
         copy !== undefined,
       );
       if (levels.cue && index > 0)
-        member.real.setAttribute("data-axiomatic-cue", `${levels.level}`);
+        member.real.setAttribute("data-axm-cue", `${levels.level}`);
       real.append(member.real);
       if (member.copy) copy?.append(member.copy);
     });

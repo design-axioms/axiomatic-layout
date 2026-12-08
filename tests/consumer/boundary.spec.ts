@@ -208,22 +208,20 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
     (window as unknown as { keptOld?: Element }).keptOld = oldSwitcher;
     swapHost.innerHTML = `
       <axiomatic-layout id="swap-boundary-next">
-        <div id="swap-switcher-next" data-axiomatic="Switcher">
-          <a data-axiomatic-atom href="#one">First action</a>
-          <a data-axiomatic-atom href="#two">Second action</a>
+        <div id="swap-switcher-next" data-axm="Switcher">
+          <a data-axm-atom href="#one">First action</a>
+          <a data-axm-atom href="#two">Second action</a>
         </div>
       </axiomatic-layout>
     `;
     const kept = (window as unknown as { keptOld: Element }).keptOld;
     return {
-      oldHasLevel: kept.hasAttribute("data-axiomatic-level"),
-      oldHasArrangement: kept.hasAttribute("data-axiomatic-arrangement"),
-      oldHasMechanical: Boolean(
-        kept.querySelector("[data-axiomatic-mechanical]"),
-      ),
+      oldHasLevel: kept.hasAttribute("data-axm-level"),
+      oldHasArrangement: kept.hasAttribute("data-axm-arrangement"),
+      oldHasMechanical: Boolean(kept.querySelector("[data-axm-mechanical]")),
       newLevel: document
         .querySelector("#swap-switcher-next")!
-        .getAttribute("data-axiomatic-level"),
+        .getAttribute("data-axm-level"),
     };
   });
   expect(swapResult).toEqual({
@@ -262,9 +260,9 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
     const reusedAtom = oldSwitcher.querySelector("a")!;
     const nextGroup = document.createElement("div");
     nextGroup.id = "swap-switcher-reused";
-    nextGroup.setAttribute("data-axiomatic", "Switcher");
+    nextGroup.setAttribute("data-axm", "Switcher");
     const secondAtom = document.createElement("a");
-    secondAtom.setAttribute("data-axiomatic-atom", "");
+    secondAtom.setAttribute("data-axm-atom", "");
     secondAtom.href = "#reused";
     secondAtom.textContent = "Reused";
     nextGroup.append(reusedAtom, secondAtom);
@@ -296,9 +294,9 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
     };
     document.body.append(boundary);
     const g1 = document.createElement("div");
-    g1.setAttribute("data-axiomatic", "Stack");
+    g1.setAttribute("data-axm", "Stack");
     const g2 = document.createElement("div");
-    g2.setAttribute("data-axiomatic", "Stack");
+    g2.setAttribute("data-axm", "Stack");
     boundary.append(g1, g2);
 
     let multiThrew = false;
@@ -308,8 +306,7 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
       multiThrew = true;
     }
     const multiLeftLevel =
-      g1.hasAttribute("data-axiomatic-level") ||
-      g2.hasAttribute("data-axiomatic-level");
+      g1.hasAttribute("data-axm-level") || g2.hasAttribute("data-axm-level");
     boundary.remove();
 
     const selfBoundary = document.createElement(
@@ -318,7 +315,7 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
       refresh(): void;
     };
     document.body.append(selfBoundary);
-    selfBoundary.setAttribute("data-axiomatic", "Switcher");
+    selfBoundary.setAttribute("data-axm", "Switcher");
     let selfThrew = false;
     try {
       selfBoundary.refresh();
@@ -375,11 +372,9 @@ test("<axiomatic-layout> inside Shadow DOM connects, adapts, and disposes on hos
     const switcher = host.shadowRoot!.querySelector("#shadow-switcher")!;
     host.remove();
     return {
-      hasLevel: switcher.hasAttribute("data-axiomatic-level"),
-      hasArrangement: switcher.hasAttribute("data-axiomatic-arrangement"),
-      hasMechanical: Boolean(
-        switcher.querySelector("[data-axiomatic-mechanical]"),
-      ),
+      hasLevel: switcher.hasAttribute("data-axm-level"),
+      hasArrangement: switcher.hasAttribute("data-axm-arrangement"),
+      hasMechanical: Boolean(switcher.querySelector("[data-axm-mechanical]")),
     };
   });
   expect(removedTargets).toEqual({
@@ -390,53 +385,41 @@ test("<axiomatic-layout> inside Shadow DOM connects, adapts, and disposes on hos
   expect(await observedCount(page)).toBeLessThan(beforeRemoval);
 });
 
-test("nested <axiomatic-layout> inside data-axiomatic-atom='container' adapts without observer loops and disposes cleanly", async ({
+test("nested <axiomatic-layout> inside data-axm-atom='container' adapts without observer loops and disposes cleanly", async ({
   page,
 }) => {
   await page.goto("/qualification/boundary.html");
 
-  // Pattern A: <axiomatic-layout> inside <div data-axiomatic-atom="container">
+  // Pattern A: <axiomatic-layout> inside <div data-axm-atom="container">
   const nestedHost = page.locator("#nested-boundary-host");
   const outer = page.locator("#nested-outer-switcher");
   const inner = page.locator("#nested-inner-switcher");
   await painted(outer);
 
   await offer(nestedHost, outer, 860);
-  await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
-  await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+  await expect(outer).toHaveAttribute("data-axm-arrangement", "row");
+  await expect(inner).toHaveAttribute("data-axm-arrangement", "row");
 
   await offer(nestedHost, outer, 620);
-  await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "row");
-  await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "column");
+  await expect(outer).toHaveAttribute("data-axm-arrangement", "row");
+  await expect(inner).toHaveAttribute("data-axm-arrangement", "column");
 
   await offer(nestedHost, outer, 440);
-  await expect(outer).toHaveAttribute("data-axiomatic-arrangement", "column");
-  await expect(inner).toHaveAttribute("data-axiomatic-arrangement", "row");
+  await expect(outer).toHaveAttribute("data-axm-arrangement", "column");
+  await expect(inner).toHaveAttribute("data-axm-arrangement", "row");
 
-  // Pattern B: <axiomatic-layout data-axiomatic-atom="container"> directly as member
+  // Pattern B: <axiomatic-layout data-axm-atom="container"> directly as member
   const directHost = page.locator("#direct-container-boundary-host");
   const directOuter = page.locator("#direct-outer-switcher");
   const directInner = page.locator("#direct-inner-switcher");
 
   await offer(directHost, directOuter, 420);
-  await expect(directOuter).toHaveAttribute(
-    "data-axiomatic-arrangement",
-    "row",
-  );
-  await expect(directInner).toHaveAttribute(
-    "data-axiomatic-arrangement",
-    "row",
-  );
+  await expect(directOuter).toHaveAttribute("data-axm-arrangement", "row");
+  await expect(directInner).toHaveAttribute("data-axm-arrangement", "row");
 
   await offer(directHost, directOuter, 260);
-  await expect(directOuter).toHaveAttribute(
-    "data-axiomatic-arrangement",
-    "column",
-  );
-  await expect(directInner).toHaveAttribute(
-    "data-axiomatic-arrangement",
-    "column",
-  );
+  await expect(directOuter).toHaveAttribute("data-axm-arrangement", "column");
+  await expect(directInner).toHaveAttribute("data-axm-arrangement", "column");
 
   // Removing outer boundary cleans up outer while inner keeps working if moved or stays clean when removed.
   await page.evaluate(() => {
@@ -446,10 +429,10 @@ test("nested <axiomatic-layout> inside data-axiomatic-atom='container' adapts wi
   const leftover = await page.evaluate(() => ({
     outerLevel: document
       .querySelector("#nested-outer-switcher")
-      ?.hasAttribute("data-axiomatic-level"),
+      ?.hasAttribute("data-axm-level"),
     innerLevel: document
       .querySelector("#nested-inner-switcher")
-      ?.hasAttribute("data-axiomatic-level"),
+      ?.hasAttribute("data-axm-level"),
   }));
   // Disconnected nodes have both outer and inner detached, so both are disposed.
   expect(leftover).toEqual({
@@ -475,11 +458,11 @@ test("nested compositions keep registered level 2/3 spacing and boundary contain
     )!;
     const bareGroup = document.createElement("div");
     bareGroup.id = "bare-level2-group";
-    bareGroup.setAttribute("data-axiomatic", "Stack");
+    bareGroup.setAttribute("data-axm", "Stack");
     const inner = document.createElement("div");
-    inner.setAttribute("data-axiomatic", "Stack");
+    inner.setAttribute("data-axm", "Stack");
     const item = document.createElement("span");
-    item.setAttribute("data-axiomatic-atom", "");
+    item.setAttribute("data-axm-atom", "");
     item.textContent = "Bare";
     inner.append(item);
     bareGroup.append(inner);
@@ -507,7 +490,7 @@ test("nested compositions keep registered level 2/3 spacing and boundary contain
   });
   void outerDirectBoundary;
 
-  // 2. <axiomatic-layout data-axiomatic-atom="container"> with mismatched font-size retains parent's resolved measure.
+  // 2. <axiomatic-layout data-axm-atom="container"> with mismatched font-size retains parent's resolved measure.
   const fontHost = page.locator("#font-boundary-host");
   const fontOuter = page.locator("#font-boundary-outer");
   const fontInnerBoundary = page.locator("#font-boundary-inner-boundary");
@@ -515,7 +498,7 @@ test("nested compositions keep registered level 2/3 spacing and boundary contain
   await painted(fontOuter);
 
   await offer(fontHost, fontOuter, 360);
-  await expect(fontOuter).toHaveAttribute("data-axiomatic-arrangement", "row");
+  await expect(fontOuter).toHaveAttribute("data-axm-arrangement", "row");
   expect(
     Math.abs((await fontInnerBoundary.boundingBox())!.width - 240),
   ).toBeLessThan(2);
@@ -527,12 +510,12 @@ test("nested compositions keep registered level 2/3 spacing and boundary contain
     boundaryResolved: getComputedStyle(
       document.querySelector("#font-boundary-inner-boundary")!,
     )
-      .getPropertyValue("--axiomatic-measure-resolved")
+      .getPropertyValue("--axm-start-measure-resolved")
       .trim(),
     interiorResolved: getComputedStyle(
       document.querySelector("#font-boundary-inner-switcher")!,
     )
-      .getPropertyValue("--axiomatic-measure-resolved")
+      .getPropertyValue("--axm-start-measure-resolved")
       .trim(),
   }));
   expect(resolvedVars.boundaryResolved).toBe("240px");
@@ -548,7 +531,7 @@ test("<axiomatic-layout> registers streamed children after parsing when defined 
   const switcher = page.locator("#streamed-switcher");
   await painted(switcher);
 
-  await expect(switcher).toHaveAttribute("data-axiomatic-level", "1");
+  await expect(switcher).toHaveAttribute("data-axm-level", "1");
   const need = await rowWidth(switcher);
   await offer(host, switcher, need);
   expect(await arrangement(switcher)).toBe("row");

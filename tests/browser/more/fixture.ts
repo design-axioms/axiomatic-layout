@@ -139,10 +139,10 @@ function authored(): {
   dispose(): void;
 } {
   const root = document.createElement("div");
-  root.dataset.axiomatic = "Switcher";
+  root.dataset.axm = "Switcher";
   root.style.cssText = "inline-size:400px;gap:10px";
   const members = [button("One"), button("Two"), button("Three")];
-  for (const member of members) member.setAttribute("data-axiomatic-atom", "");
+  for (const member of members) member.setAttribute("data-axm-atom", "");
   root.append(...members);
   stage.append(root);
   const registration = registerAuthoredComposition(root);
@@ -190,7 +190,7 @@ async function continuation(
     );
     check(
       `${destination}: trigger disappears`,
-      !f.row.hasAttribute("data-axiomatic-more-disclosing"),
+      !f.row.hasAttribute("data-axm-more-disclosing"),
     );
     if (destination === "row") {
       check(
@@ -265,7 +265,7 @@ async function callback(): Promise<void> {
       () => {
         first.members[2]!.remove();
         first.refresh();
-        immediate = first.root.getAttribute("data-axiomatic-arrangement");
+        immediate = first.root.getAttribute("data-axm-arrangement");
         f.controller.mark([true, false]);
       },
       { once: true },
@@ -278,7 +278,7 @@ async function callback(): Promise<void> {
     check("native focus callback refreshes synchronously", immediate === "row");
     check(
       "independent Switcher also finishes",
-      later.root.getAttribute("data-axiomatic-arrangement") === "column",
+      later.root.getAttribute("data-axm-arrangement") === "column",
     );
   } finally {
     f.dispose();
@@ -582,7 +582,7 @@ async function decidedReentry(): Promise<void> {
       order.push(`first ${where()}`);
       first.members[2]!.remove();
       first.refresh();
-      immediate = first.root.getAttribute("data-axiomatic-arrangement");
+      immediate = first.root.getAttribute("data-axm-arrangement");
       more.mark([true, false]);
     });
     more.whenDecided(() => order.push(`second ${where()}`));
@@ -645,12 +645,12 @@ async function parkingSurface() {
   try {
     await settle();
     check(
-      "parking surface carries data-axiomatic-more=parking, inert, and aria-hidden",
-      parking.getAttribute("data-axiomatic-more") === "parking" &&
+      "parking surface carries data-axm-more=parking, inert, and aria-hidden",
+      parking.getAttribute("data-axm-more") === "parking" &&
         parking.hasAttribute("inert") &&
         parking.getAttribute("aria-hidden") === "true",
       {
-        part: parking.getAttribute("data-axiomatic-more"),
+        part: parking.getAttribute("data-axm-more"),
         inert: parking.hasAttribute("inert"),
         hidden: parking.getAttribute("aria-hidden"),
       },
@@ -658,7 +658,7 @@ async function parkingSurface() {
     check(
       "parking overflows members cleanly without adding horizontal scroll to the row",
       d.parentNode === parking &&
-        row.hasAttribute("data-axiomatic-more-disclosing") &&
+        row.hasAttribute("data-axm-more-disclosing") &&
         row.scrollWidth <= row.clientWidth + 1,
       {
         dParent: d.parentNode === parking ? "parking" : "row",
@@ -716,11 +716,11 @@ async function parkingSurface() {
     check(
       "widening returns all parked members without dismissing an external host chooser",
       members.every((m) => m.parentNode === row) &&
-        !row.hasAttribute("data-axiomatic-more-disclosing") &&
+        !row.hasAttribute("data-axm-more-disclosing") &&
         chooser.matches(":popover-open"),
       {
         allInRow: members.every((m) => m.parentNode === row),
-        disclosing: row.hasAttribute("data-axiomatic-more-disclosing"),
+        disclosing: row.hasAttribute("data-axm-more-disclosing"),
         chooserOpen: chooser.matches(":popover-open"),
       },
     );
@@ -733,12 +733,12 @@ async function parkingSurface() {
     check(
       "disposing a parking More row returns members and restores authored attributes",
       members.every((m) => m.parentNode === row) &&
-        !parking.hasAttribute("data-axiomatic-more") &&
+        !parking.hasAttribute("data-axm-more") &&
         !parking.hasAttribute("inert") &&
         !parking.hasAttribute("aria-hidden"),
       {
         allInRow: members.every((m) => m.parentNode === row),
-        part: parking.getAttribute("data-axiomatic-more"),
+        part: parking.getAttribute("data-axm-more"),
         inert: parking.hasAttribute("inert"),
         hidden: parking.getAttribute("aria-hidden"),
       },
@@ -755,17 +755,17 @@ async function containerHostedMore(): Promise<void> {
   const host = document.createElement("div");
   host.style.inlineSize = "760px";
   const outer = document.createElement("div");
-  outer.setAttribute("data-axiomatic", "Switcher");
-  outer.setAttribute("data-axiomatic-allocation", "equal");
+  outer.setAttribute("data-axm", "Switcher");
+  outer.setAttribute("data-axm-allocation", "equal");
   const card = document.createElement("div");
-  card.setAttribute("data-axiomatic", "Stack");
+  card.setAttribute("data-axm", "Stack");
   card.style.padding = "8px 12px";
   card.style.border = "1px solid";
   const cardBody = document.createElement("div");
-  cardBody.setAttribute("data-axiomatic-atom", "container");
-  card.style.setProperty("--axiomatic-measure", "12ch");
+  cardBody.setAttribute("data-axm-atom", "container");
+  card.style.setProperty("--axm-start-measure", "12ch");
   const sibling = button("Continue");
-  sibling.setAttribute("data-axiomatic-atom", "");
+  sibling.setAttribute("data-axm-atom", "");
 
   const row = document.createElement("nav");
   row.className = "row";
@@ -805,21 +805,21 @@ async function containerHostedMore(): Promise<void> {
     await settle();
     check(
       "container-hosted More settles with enclosing equal Switcher in row mode",
-      outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+      outer.getAttribute("data-axm-arrangement") === "row" &&
         members.every((m) => m.parentNode === row),
-      { arrangement: outer.getAttribute("data-axiomatic-arrangement") },
+      { arrangement: outer.getAttribute("data-axm-arrangement") },
     );
 
     host.style.inlineSize = "220px";
     await settle();
     check(
       "container-hosted More adapts cleanly when outer Switcher stacks to column",
-      outer.getAttribute("data-axiomatic-arrangement") === "column" &&
+      outer.getAttribute("data-axm-arrangement") === "column" &&
         members[0]!.parentNode === row &&
         members[2]!.parentNode === panel &&
-        row.hasAttribute("data-axiomatic-more-disclosing"),
+        row.hasAttribute("data-axm-more-disclosing"),
       {
-        arrangement: outer.getAttribute("data-axiomatic-arrangement"),
+        arrangement: outer.getAttribute("data-axm-arrangement"),
         inPanel: members.filter((m) => m.parentNode === panel).length,
       },
     );
@@ -828,9 +828,9 @@ async function containerHostedMore(): Promise<void> {
     await settle();
     check(
       "container-hosted More returns members when outer width recovers",
-      outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+      outer.getAttribute("data-axm-arrangement") === "row" &&
         members.every((m) => m.parentNode === row),
-      { arrangement: outer.getAttribute("data-axiomatic-arrangement") },
+      { arrangement: outer.getAttribute("data-axm-arrangement") },
     );
   } finally {
     controller.dispose();
@@ -874,19 +874,15 @@ async function autoMeasurementBoxes(): Promise<void> {
     );
     try {
       await settle();
-      const autoSlot = row.querySelector<HTMLElement>(
-        '[data-axiomatic-more="slot"]',
-      );
-      const autoGap = row.querySelector<HTMLElement>(
-        '[data-axiomatic-more="gap"]',
-      );
+      const autoSlot = row.querySelector<HTMLElement>('[data-axm-more="slot"]');
+      const autoGap = row.querySelector<HTMLElement>('[data-axm-more="gap"]');
       check(
         `auto-created slot and gapMeasure settle overflow cleanly (${kind})`,
         Boolean(autoSlot?.hasAttribute("inert")) &&
           autoSlot?.getAttribute("aria-hidden") === "true" &&
           Boolean(autoGap?.hasAttribute("inert")) &&
           autoGap?.getAttribute("aria-hidden") === "true" &&
-          row.hasAttribute("data-axiomatic-more-disclosing") &&
+          row.hasAttribute("data-axm-more-disclosing") &&
           members[0]!.parentNode === row &&
           members[2]!.parentNode === surface,
         {
@@ -899,7 +895,7 @@ async function autoMeasurementBoxes(): Promise<void> {
       await settle();
       check(
         `auto-created boxes return members when widened (${kind})`,
-        !row.hasAttribute("data-axiomatic-more-disclosing") &&
+        !row.hasAttribute("data-axm-more-disclosing") &&
           members.every((m) => m.parentNode === row),
         { inRow: members.filter((m) => m.parentNode === row).length },
       );
@@ -907,8 +903,8 @@ async function autoMeasurementBoxes(): Promise<void> {
       controller.dispose();
       check(
         `disposing auto-created boxes removes them from DOM (${kind})`,
-        row.querySelector('[data-axiomatic-more="slot"]') === null &&
-          row.querySelector('[data-axiomatic-more="gap"]') === null &&
+        row.querySelector('[data-axm-more="slot"]') === null &&
+          row.querySelector('[data-axm-more="gap"]') === null &&
           row.children.length === members.length + 2,
         { childCount: row.children.length },
       );
@@ -926,24 +922,24 @@ async function nestedSwitcherContainerMore(): Promise<void> {
     const host = document.createElement("div");
     host.style.inlineSize = "900px";
     const outer = document.createElement("div");
-    outer.setAttribute("data-axiomatic", "Switcher");
-    outer.setAttribute("data-axiomatic-allocation", "grow");
+    outer.setAttribute("data-axm", "Switcher");
+    outer.setAttribute("data-axm-allocation", "grow");
     const inner = document.createElement("div");
-    inner.setAttribute("data-axiomatic", "Switcher");
-    inner.setAttribute("data-axiomatic-allocation", "grow");
+    inner.setAttribute("data-axm", "Switcher");
+    inner.setAttribute("data-axm-allocation", "grow");
     const card = document.createElement("div");
-    card.setAttribute("data-axiomatic", "Stack");
+    card.setAttribute("data-axm", "Stack");
     card.style.padding = "6px 10px";
-    card.style.setProperty("--axiomatic-measure", "18ch");
+    card.style.setProperty("--axm-start-measure", "18ch");
     const cardBody = document.createElement("div");
-    cardBody.setAttribute("data-axiomatic-atom", "container");
+    cardBody.setAttribute("data-axm-atom", "container");
     const innerSibling = button("Inspect");
-    innerSibling.setAttribute("data-axiomatic-atom", "");
+    innerSibling.setAttribute("data-axm-atom", "");
     let outerSibling: HTMLElement = button("Continue");
-    outerSibling.setAttribute("data-axiomatic-atom", "");
+    outerSibling.setAttribute("data-axm-atom", "");
     for (let i = 0; i < 4; i++) {
       const stack = document.createElement("div");
-      stack.setAttribute("data-axiomatic", "Stack");
+      stack.setAttribute("data-axm", "Stack");
       stack.append(outerSibling);
       outerSibling = stack;
     }
@@ -985,16 +981,15 @@ async function nestedSwitcherContainerMore(): Promise<void> {
       await settle();
       check(
         `nested Switcher > Switcher > container > More settles wide [outerFirst=${outerFirst}]`,
-        outer.getAttribute("data-axiomatic-arrangement") === "row" &&
-          inner.getAttribute("data-axiomatic-arrangement") === "row" &&
+        outer.getAttribute("data-axm-arrangement") === "row" &&
+          inner.getAttribute("data-axm-arrangement") === "row" &&
           members.every((m) => m.parentNode === row) &&
-          row.querySelector('[data-axiomatic-more="slot"]')?.children.length ===
-            1,
+          row.querySelector('[data-axm-more="slot"]')?.children.length === 1,
         {
-          outer: outer.getAttribute("data-axiomatic-arrangement"),
-          inner: inner.getAttribute("data-axiomatic-arrangement"),
+          outer: outer.getAttribute("data-axm-arrangement"),
+          inner: inner.getAttribute("data-axm-arrangement"),
           inRow: members.filter((m) => m.parentNode === row).length,
-          slotPaddingChildren: row.querySelector('[data-axiomatic-more="slot"]')
+          slotPaddingChildren: row.querySelector('[data-axm-more="slot"]')
             ?.children.length,
         },
       );
@@ -1003,10 +998,10 @@ async function nestedSwitcherContainerMore(): Promise<void> {
       await settle();
       check(
         `nested composition stacks outer Switcher at medium width [outerFirst=${outerFirst}]`,
-        outer.getAttribute("data-axiomatic-arrangement") === "column",
+        outer.getAttribute("data-axm-arrangement") === "column",
         {
-          outer: outer.getAttribute("data-axiomatic-arrangement"),
-          inner: inner.getAttribute("data-axiomatic-arrangement"),
+          outer: outer.getAttribute("data-axm-arrangement"),
+          inner: inner.getAttribute("data-axm-arrangement"),
         },
       );
 
@@ -1014,14 +1009,14 @@ async function nestedSwitcherContainerMore(): Promise<void> {
       await settle();
       check(
         `nested More discloses overflow at narrow width [outerFirst=${outerFirst}]`,
-        outer.getAttribute("data-axiomatic-arrangement") === "column" &&
-          inner.getAttribute("data-axiomatic-arrangement") === "column" &&
-          row.hasAttribute("data-axiomatic-more-disclosing") &&
+        outer.getAttribute("data-axm-arrangement") === "column" &&
+          inner.getAttribute("data-axm-arrangement") === "column" &&
+          row.hasAttribute("data-axm-more-disclosing") &&
           members[0]!.parentNode === row &&
           members[2]!.parentNode === panel,
         {
-          outer: outer.getAttribute("data-axiomatic-arrangement"),
-          inner: inner.getAttribute("data-axiomatic-arrangement"),
+          outer: outer.getAttribute("data-axm-arrangement"),
+          inner: inner.getAttribute("data-axm-arrangement"),
           inPanel: members.filter((m) => m.parentNode === panel).length,
         },
       );
@@ -1030,10 +1025,10 @@ async function nestedSwitcherContainerMore(): Promise<void> {
       await settle();
       check(
         `nested Switcher + More recover at wide width [outerFirst=${outerFirst}]`,
-        outer.getAttribute("data-axiomatic-arrangement") === "row" &&
+        outer.getAttribute("data-axm-arrangement") === "row" &&
           members.every((m) => m.parentNode === row),
         {
-          outer: outer.getAttribute("data-axiomatic-arrangement"),
+          outer: outer.getAttribute("data-axm-arrangement"),
           inRow: members.filter((m) => m.parentNode === row).length,
         },
       );

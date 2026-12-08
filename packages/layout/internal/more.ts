@@ -173,19 +173,19 @@ import {
  * Names each part for `more.css`. The controller adds it at installation
  * and removes it at disposal; the application does not write it.
  */
-export const partAttribute = "data-axiomatic-more";
+export const partAttribute = "data-axm-more";
 /**
  * Present on the row while a rendered member is behind More, which is
  * exactly while the trigger takes room in the row. Published by the
  * decision, and written only when it changes.
  */
-export const disclosingAttribute = "data-axiomatic-more-disclosing";
+export const disclosingAttribute = "data-axm-more-disclosing";
 /**
  * Marks the boxes the package adds, as the authored adapter marks its own.
  * That adapter skips a child carrying it, so a signal inside a member that
  * is an authored group is not read as one of the group's members.
  */
-const mechanicalAttribute = "data-axiomatic-mechanical";
+const mechanicalAttribute = "data-axm-mechanical";
 /** The role of a group's rendered signal among the mechanical boxes. */
 export const signalRole = "rendered";
 

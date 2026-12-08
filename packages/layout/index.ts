@@ -61,9 +61,9 @@ export function registerAuthoredComposition(root: HTMLElement): {
  * that registration on `disconnectedCallback`.
  *
  * Accepts either zero element children (idle until populated and `refresh()`
- * is called) or a single root group (`data-axiomatic="Stack" | "Shelf" | "Switcher"`).
+ * is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher"`).
  * Multiple element children, non-whitespace direct text, non-group single
- * children, or `data-axiomatic` on `<axiomatic-layout>` itself throw before
+ * children, or `data-axm` on `<axiomatic-layout>` itself throw before
  * mutating the DOM.
  */
 export class AxiomaticLayout extends BaseElement {

@@ -5,7 +5,7 @@
   margin: 1.5rem 0 2rem;
   --ink: var(--color-link, #386d98);
   --line: var(--color-accent, #dce3db);
-  --axiomatic-cue-color: var(--line);
+  --axm-cue-color: var(--line);
   --paper: var(--color-background, #fff);
   --quiet: var(--color-text-aside, #64706a);
 }
@@ -41,7 +41,7 @@ button {
   padding-inline-end: 24px;
 }
 .viewport {
-  anchor-scope: --axiomatic-resize-handle;
+  anchor-scope: --axm-resize-handle;
   position: relative;
   max-inline-size: 100%;
   inline-size: 600px;
@@ -102,7 +102,7 @@ button {
   background: var(--paper);
 }
 .resize {
-  anchor-name: --axiomatic-resize-handle;
+  anchor-name: --axm-resize-handle;
   position: absolute;
   inset-inline-end: -30px;
   inset-block-start: 0;
@@ -131,7 +131,7 @@ button {
 .resize[data-dragging="true"]::after {
   position: fixed;
   top: var(--grip-y);
-  left: anchor(--axiomatic-resize-handle center);
+  left: anchor(--axm-resize-handle center);
   transform: translate(-50%, -50%);
 }
 .resize:hover::after,
@@ -139,7 +139,7 @@ button {
   opacity: 1;
   color: var(--ink);
 }
-[data-axiomatic="Meta"] {
+[data-axm="Meta"] {
   color: var(--quiet);
 }
 .caption {
