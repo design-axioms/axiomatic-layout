@@ -2,7 +2,7 @@
 
 An exploration of composing layouts that preserve meaningful relationships as content and available space change.
 
-Visit the [live Axiomatic guide](https://axiomatic-layout.vercel.app) and [playground](https://axiomatic-layout.vercel.app/_media/documentation/playground/index.html).
+Visit the [live Axiomatic guide](https://layout.axioms.design) and [playground](https://layout.axioms.design/_media/documentation/playground/index.html).
 
 Start locally with the [core concepts guide](documentation/onboarding/index.md), then [try the investigation study](experiments/01-reading-path/README.md). The guide teaches candidate primitives through executable compositions; the library API remains open.
 
@@ -27,7 +27,7 @@ pnpm docs:dev
 
 Open <http://127.0.0.1:4326/getting-started/index.html>. `pnpm docs:build` writes `.docs-site`; `pnpm docs:serve` serves it on the same port after stopping the development reader. `pnpm study` runs the standalone investigation study on port 8786.
 
-The [standalone playground](http://127.0.0.1:4326/_media/documentation/playground/index.html) keeps named drafts in this browser, including Undo history. **Copy snapshot link** captures the authored composition as a fixed, read-only link; **Edit a copy** creates a separate draft. The guide's **Open in playground** carries its current composition into a new draft. The guide and playground are deployed together at `axiomatic-layout.vercel.app`. Local links remain local; copy snapshots from the hosted playground to share them across devices.
+The [standalone playground](http://127.0.0.1:4326/_media/documentation/playground/index.html) keeps named drafts in this browser, including Undo history. **Copy snapshot link** captures the authored composition as a fixed, read-only link; **Edit a copy** creates a separate draft. The guide's **Open in playground** carries its current composition into a new draft. The guide and playground are deployed together at `layout.axioms.design`. Local links remain local; copy snapshots from the hosted playground to share them across devices.
 
 Drafts use browser-local storage, not an account or cloud backup. This first version keeps up to 20 drafts within a 2 MiB character budget and accepts snapshot payloads up to 16,384 characters. Limits and save failures preserve existing work. **Remove draft** preserves the last removed draft for **Undo removal** in the same tab, including reload. That recovery lasts until another removal replaces it or the tab closes. Removing the last draft leaves an empty workspace. The hosted handoff and fixed snapshot links are qualified in Chromium. Drafts belong to their browser and origin; localhost drafts do not automatically migrate to the hosted site. The local implementation and acceptance record is `documentation/review/TAKE-WITH-YOU-ACCEPTANCE.md`, excluded from the generated site.
 
@@ -38,17 +38,20 @@ The recovered sources and design constraints remain available locally under `his
 
 ## Publish the static site
 
-The Vercel project is `axiomatic-layout` in `yehuda-katzs-projects` (Yehuda Katz’s projects). Its production origin is <https://axiomatic-layout.vercel.app>. The root opens the guide; the playground keeps its existing snapshot path.
+The Vercel project is `axiomatic-layout` in `yehuda-katzs-projects` (Yehuda Katz’s projects). Its production origin is <https://layout.axioms.design> (also aliased at <https://axiomatic-layout.vercel.app>). The root redirects to `/getting-started/index.html`; the playground keeps its existing snapshot path.
+
+Root `vercel.json` configures Vercel's Git integration directly (`pnpm install --frozen-lockfile`, `pnpm docs:build`, output `.docs-site`) so pushes to `main` deploy automatically to production and pull requests receive preview deployments.
+
+To verify the staged static bundle locally without deploying:
 
 ```sh
 pnpm docs:build
 node scripts/stage-site.ts
-vercel deploy --prod --yes --scope yehuda-katzs-projects --project axiomatic-layout --cwd .local/vercel-static
 ```
 
-The staging script copies only the generated reader artifact, with static-host configuration, into `.local/vercel-static`. It replaces that generated staging directory each time; it leaves the local preview build and research workspace intact. Deployment is explicit through the CLI; GitHub checks do not deploy automatically.
+The optional staging script copies only the generated reader artifact, with static-host configuration, into `.local/vercel-static`. It replaces that generated staging directory each time and leaves the local preview build and research workspace intact.
 
-Deploy documentation that describes a new `@design-axioms/layout` version after that version's publication has been verified, as in [RELEASING.md](RELEASING.md).
+For new package releases, update/verify documentation against the published `@alpha` version as described in [RELEASING.md](RELEASING.md).
 
 ## Contribute
 
