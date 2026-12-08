@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { inspect } from "node:util";
 import {
   registerAuthoredComposition,
   AxiomaticLayout as SsrAxiomaticLayout,
@@ -38,6 +39,27 @@ class ShellFakeDocument extends FakeDocument {
   override createElement(tagName: string): ShellFakeElement {
     return new ShellFakeElement(tagName, this);
   }
+}
+
+function describeNode(node: FakeElement | null | undefined): string {
+  if (node === null) return "null";
+  if (node === undefined) return "undefined";
+  const id = node.getAttribute("id");
+  const region = node.getAttribute("data-axm-shell-region");
+  const role = region ? `[${region}]` : "";
+  return `<${node.constructor.name} ${node.localName}${id ? `#${id}` : ""}${role}>`;
+}
+
+function assertSameNode(
+  actual: FakeElement | null,
+  expected: FakeElement | null,
+  label?: string,
+): void {
+  if (actual === expected) return;
+  const prefix = label ? `${label}: ` : "";
+  assert.fail(
+    `${prefix}expected ${describeNode(expected)}, got ${describeNode(actual)}`,
+  );
 }
 
 interface ShellHarness {
@@ -334,26 +356,26 @@ test("Pillar 3 focus continuity (I6): preserves focus across docking, trigger hi
   h.doc.dispatch(h.primaryTrigger, "click");
   assert.equal(h.primary.matches(":popover-open"), true);
   h.navLink.focus();
-  assert.equal(h.doc.activeElement, h.navLink);
+  assertSameNode(h.doc.activeElement, h.navLink);
 
   h.deliver({ slot: 700 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
   assert.equal(h.primary.matches(":popover-open"), false);
-  assert.equal(h.doc.activeElement, h.navLink);
+  assertSameNode(h.doc.activeElement, h.navLink);
 
   // 2. Focus on secondaryTrigger while in 2-col -> widening to 3-col hides trigger and transfers focus to secondary's first focusable link (skipping close btn)
   h.secondaryTrigger.focus();
-  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+  assertSameNode(h.doc.activeElement, h.secondaryTrigger);
   h.deliver({ slot: 900 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
   assert.equal(h.secondaryTrigger.hidden, true);
-  assert.equal(h.doc.activeElement, h.outlineLink);
+  assertSameNode(h.doc.activeElement, h.outlineLink);
 
   // 3. Focus inside docked secondary -> narrowing to 2-col opens secondary popover and preserves focus on outlineLink
   h.deliver({ slot: 700 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
   assert.equal(h.secondary.matches(":popover-open"), true);
-  assert.equal(h.doc.activeElement, h.outlineLink);
+  assertSameNode(h.doc.activeElement, h.outlineLink);
 
   // 4. Activating a link inside an open popover rail hides the popover
   h.doc.dispatch(h.outlineLink, "click");
@@ -473,12 +495,12 @@ test("preserves authored hidden state on triggers, restores tabindex=-1 focus wh
   // Open primary popover and focus tabindex="-1" heading, then widen to dock it.
   h.primary.showPopover();
   heading.focus();
-  assert.equal(h.doc.activeElement, heading);
+  assertSameNode(h.doc.activeElement, heading);
 
   h.deliver({ slot: 900 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
   assert.equal(h.primary.matches(":popover-open"), false);
-  assert.equal(h.doc.activeElement, heading);
+  assertSameNode(h.doc.activeElement, heading);
   assert.equal(h.primaryTrigger.hidden, true);
 
   reg.dispose();
@@ -554,11 +576,11 @@ test("moves focus out of collapsing docked primary rail, re-dispatches in-place 
 
   // Focus innerToggle inside docked rail and click it -> focus moves to visible external primaryTrigger
   innerToggle.focus();
-  assert.equal(h.doc.activeElement, innerToggle);
+  assertSameNode(h.doc.activeElement, innerToggle);
   h.doc.dispatch(innerToggle, "click");
   assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
   assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
-  assert.equal(h.doc.activeElement, h.primaryTrigger);
+  assertSameNode(h.doc.activeElement, h.primaryTrigger);
 
   // Uncollapse and remove external primaryTrigger; collapsing from inside rail moves focus to main
   h.shell.removeAttribute("data-axm-shell-collapsed");
@@ -569,7 +591,7 @@ test("moves focus out of collapsing docked primary rail, re-dispatches in-place 
   innerToggle.focus();
   h.doc.dispatch(innerToggle, "click");
   assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
-  assert.equal(h.doc.activeElement, h.mainLink);
+  assertSameNode(h.doc.activeElement, h.mainLink);
 
   // Visibility probe invalidation: hide secondary and deliver probe size change -> drops to 1
   h.shell.removeAttribute("data-axm-shell-collapsed");
@@ -723,11 +745,11 @@ test("keeps reopened collapsed popover open across width changes, stops publicat
   h.doc.dispatch(h.primaryTrigger, "click");
   assert.equal(h.primary.matches(":popover-open"), true);
   h.navLink.focus();
-  assert.equal(h.doc.activeElement, h.navLink);
+  assertSameNode(h.doc.activeElement, h.navLink);
 
   h.deliver({ slot: 901 });
   assert.equal(h.primary.matches(":popover-open"), true);
-  assert.equal(h.doc.activeElement, h.navLink);
+  assertSameNode(h.doc.activeElement, h.navLink);
 
   // 2. Retargeting a trigger to an application panel preserves the new target on refresh()
   h.primaryTrigger.setAttribute("commandfor", "application-panel");
@@ -748,7 +770,7 @@ test("keeps reopened collapsed popover open across width changes, stops publicat
   h.deliver({ slot: 700 });
   assert.equal(h.secondaryTrigger.hidden, false);
   h.secondaryTrigger.focus();
-  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+  assertSameNode(h.doc.activeElement, h.secondaryTrigger);
   h.outlineLink.addEventListener("focusin", () => {
     reg.dispose();
   });
@@ -859,10 +881,10 @@ test("falls back to main focus when external rail trigger is disabled or fails t
 
   // 1. Disabled external trigger: collapse from inside rail falls back to main content
   inRailToggle.focus();
-  assert.equal(h.doc.activeElement, inRailToggle);
+  assertSameNode(h.doc.activeElement, inRailToggle);
   h.doc.dispatch(inRailToggle, "click");
   assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
-  assert.equal(h.doc.activeElement, h.mainLink);
+  assertSameNode(h.doc.activeElement, h.mainLink);
 
   // 2. Enabled external trigger whose focus() fails to move activeElement also falls back to main
   h.shell.removeAttribute("data-axm-shell-collapsed");
@@ -873,7 +895,7 @@ test("falls back to main focus when external rail trigger is disabled or fails t
   inRailToggle.focus();
   h.doc.dispatch(inRailToggle, "click");
   assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
-  assert.equal(h.doc.activeElement, h.mainLink);
+  assertSameNode(h.doc.activeElement, h.mainLink);
 
   reg.dispose();
 });
@@ -995,7 +1017,7 @@ test("preserves application focusin redirects instead of falling back to rail co
   h.deliver({ slot: 700 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
   h.secondaryTrigger.focus();
-  assert.equal(h.doc.activeElement, h.secondaryTrigger);
+  assertSameNode(h.doc.activeElement, h.secondaryTrigger);
 
   h.outlineLink.addEventListener("focusin", () => {
     h.mainLink.focus();
@@ -1003,7 +1025,7 @@ test("preserves application focusin redirects instead of falling back to rail co
 
   h.deliver({ slot: 900 });
   assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
-  assert.equal(h.doc.activeElement, h.mainLink);
+  assertSameNode(h.doc.activeElement, h.mainLink);
   assert.equal(h.secondary.hasAttribute("tabindex"), false);
 
   // 2. Collapsing docked primary rail from inside preserves an external trigger focusin redirect
@@ -1025,7 +1047,7 @@ test("preserves application focusin redirects instead of falling back to rail co
   });
   h.doc.dispatch(inRailToggle, "click");
   assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
-  assert.equal(h.doc.activeElement, customDest);
+  assertSameNode(h.doc.activeElement, customDest);
 
   reg.dispose();
 });
@@ -1054,4 +1076,30 @@ test("stops invoker attribute writes cleanly when a trigger attribute reaction d
   assert.equal(h.primaryTrigger.hasAttribute("popovertarget"), false);
   assert.equal(h.primaryTrigger.hasAttribute("popovertargetaction"), false);
   assert.equal(h.primaryTrigger.hasAttribute("aria-expanded"), false);
+});
+
+test("fake-DOM inspect.custom and assertSameNode stay compact without circular AssertionError graphs", () => {
+  const h = makeShellHarness("commandfor");
+  h.navLink.focus();
+  assert.equal(inspect(h.primary), "<ShellFakeElement aside#shell-nav>");
+  assert.equal(inspect(h.doc.activeElement), "<ShellFakeElement a>");
+  assert.equal(inspect(h.doc), "<ShellFakeDocument>");
+  assert.equal(inspect(h.doc.defaultView), "<FakeWindow>");
+
+  let mismatch: assert.AssertionError | undefined;
+  try {
+    assertSameNode(h.doc.activeElement, h.mainLink, "active element");
+  } catch (err) {
+    mismatch = err as assert.AssertionError;
+  }
+  assert.ok(mismatch);
+  assert.match(
+    mismatch.message,
+    /active element: expected <ShellFakeElement a>, got <ShellFakeElement a>/,
+  );
+  assert.equal("actual" in mismatch && mismatch.actual !== undefined, false);
+  assert.equal(
+    "expected" in mismatch && mismatch.expected !== undefined,
+    false,
+  );
 });

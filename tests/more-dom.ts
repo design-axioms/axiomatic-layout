@@ -4,6 +4,8 @@
 // deliveries the test controls. It models what the platform specifies, not
 // one engine. Real engines are qualified separately.
 
+import { inspect } from "node:util";
+
 type Listener = (event: FakeEvent) => void;
 interface Registration {
   readonly type: string;
@@ -74,6 +76,9 @@ class Target {
 
 export class FakeWindow extends Target {
   readonly ResizeObserver = Deliveries as unknown as typeof ResizeObserver;
+  [inspect.custom](): string {
+    return `<${this.constructor.name}>`;
+  }
 }
 
 const bubbling = new Set([
@@ -118,6 +123,10 @@ export class FakeElement extends Target {
     this.tagName = tagName.toUpperCase();
     this.ownerDocument = ownerDocument;
     if (this.tagName === "A" || this.tagName === "BUTTON") this.tabIndex = 0;
+  }
+  [inspect.custom](): string {
+    const id = this.getAttribute("id");
+    return `<${this.constructor.name} ${this.localName}${id ? `#${id}` : ""}>`;
   }
 
   get localName() {
@@ -270,6 +279,9 @@ export class FakeDocument extends Target {
   constructor() {
     super();
     this.body = new FakeElement("body", this);
+  }
+  [inspect.custom](): string {
+    return `<${this.constructor.name}>`;
   }
   createElement(tagName: string) {
     return new FakeElement(tagName, this);
