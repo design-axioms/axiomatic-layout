@@ -207,10 +207,10 @@ test.describe("Living Architecture Showcase", () => {
     expect(await page.locator("#s4-header-more-wrap").isVisible()).toBe(false);
 
     await page.click("#specimen-4 [data-width-preset='820']");
-    await page.waitForTimeout(150);
-    expect(
-      await page.locator("#s4-shell").getAttribute("data-axm-shell-regions"),
-    ).toBe("2");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "2",
+    );
     expect(
       await page.locator("#s4-outline-trigger").getAttribute("command"),
     ).toBe("toggle-popover");
@@ -219,25 +219,27 @@ test.describe("Living Architecture Showcase", () => {
     ).toBe("s4-shell-outline");
 
     await page.click("#s4-outline-trigger");
-    await page.waitForTimeout(100);
-    expect(
-      await page.evaluate(() =>
-        document.getElementById("s4-shell-outline")!.matches(":popover-open"),
-      ),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.getElementById("s4-shell-outline")!.matches(":popover-open"),
+        ),
+      )
+      .toBe(true);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(100);
-    expect(
-      await page.evaluate(() =>
-        document.getElementById("s4-shell-outline")!.matches(":popover-open"),
-      ),
-    ).toBe(false);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.getElementById("s4-shell-outline")!.matches(":popover-open"),
+        ),
+      )
+      .toBe(false);
 
     await page.click("#specimen-4 [data-width-preset='360']");
-    await page.waitForTimeout(150);
-    expect(
-      await page.locator("#s4-shell").getAttribute("data-axm-shell-regions"),
-    ).toBe("1");
+    await expect(page.locator("#s4-shell")).toHaveAttribute(
+      "data-axm-shell-regions",
+      "1",
+    );
     expect(await page.locator("#s4-identity-telemetry").textContent()).toBe(
       "true (0 clones)",
     );
@@ -337,66 +339,73 @@ test.describe("Living Architecture Showcase", () => {
       });
 
     await page.click("#specimen-4 [data-s4-header='more']");
-    await page.waitForTimeout(120);
-    expect(
-      await page.evaluate(() =>
-        document
-          .getElementById("s4-header-more-row")!
-          .hasAttribute("data-axm-more"),
-      ),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document
+            .getElementById("s4-header-more-row")!
+            .hasAttribute("data-axm-more"),
+        ),
+      )
+      .toBe(true);
 
     // -------------------------------------------------------------------------
     // 5. Working Study 5: PairList (atomic stack vs D4 opt-in key wrap)
     // -------------------------------------------------------------------------
-    expect(
-      await page.locator("#s5-api-index").getAttribute("data-axm-arrangement"),
-    ).toBe("aligned");
+    await expect(page.locator("#s5-api-index")).toHaveAttribute(
+      "data-axm-arrangement",
+      "aligned",
+    );
 
     await page.click("#specimen-5 [data-s5-preset='long']");
-    await page.waitForTimeout(100);
-    expect(
-      await page.locator("#s5-api-index").getAttribute("data-axm-arrangement"),
-    ).toBe("stacked");
+    await expect(page.locator("#s5-api-index")).toHaveAttribute(
+      "data-axm-arrangement",
+      "stacked",
+    );
 
     await page.click("#specimen-5 [data-s5-wrap='allow']");
-    await page.waitForTimeout(100);
-    expect(
-      await page.locator("#s5-api-index").getAttribute("data-axm-arrangement"),
-    ).toBe("aligned");
+    await expect(page.locator("#s5-api-index")).toHaveAttribute(
+      "data-axm-arrangement",
+      "aligned",
+    );
 
     // -------------------------------------------------------------------------
     // 6. Working Study 6: Proportional InlineSwitcher
     // -------------------------------------------------------------------------
     const sigTextBefore = await page.locator("#s6-sig").textContent();
     await page.click("#specimen-6 [data-width-preset='1140']");
-    await page.waitForTimeout(120);
-    expect(
-      await page.evaluate(() =>
-        Array.from(
-          document.querySelectorAll("#s6-sig [data-axm-inline='group']"),
-        ).map((g) => g.getAttribute("data-axm-inline-state")),
-      ),
-    ).toEqual(["flat", "flat", "flat"]);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Array.from(
+            document.querySelectorAll("#s6-sig [data-axm-inline='group']"),
+          ).map((g) => g.getAttribute("data-axm-inline-state")),
+        ),
+      )
+      .toEqual(["flat", "flat", "flat"]);
 
     await page.click("#specimen-6 [data-width-preset='310']");
-    await page.waitForTimeout(150);
-    const s6Narrow = await page.evaluate(() => {
-      const sig = document.getElementById("s6-sig")!;
-      const frame = document.querySelector<HTMLElement>(
-        "#specimen-6 [data-resizable-frame]",
-      )!;
-      return {
-        states: Array.from(
-          sig.querySelectorAll("[data-axm-inline='group']"),
-        ).map((g) => g.getAttribute("data-axm-inline-state")),
-        text: sig.textContent,
-        overflow: frame.scrollWidth > frame.clientWidth + 1,
-      };
-    });
-    expect(s6Narrow.states).toEqual(["break", "break", "break"]);
-    expect(s6Narrow.text).toBe(sigTextBefore);
-    expect(s6Narrow.overflow).toBe(false);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const sig = document.getElementById("s6-sig")!;
+          const frame = document.querySelector<HTMLElement>(
+            "#specimen-6 [data-resizable-frame]",
+          )!;
+          return {
+            states: Array.from(
+              sig.querySelectorAll("[data-axm-inline='group']"),
+            ).map((g) => g.getAttribute("data-axm-inline-state")),
+            text: sig.textContent,
+            overflow: frame.scrollWidth > frame.clientWidth + 1,
+          };
+        }),
+      )
+      .toEqual({
+        states: ["break", "break", "break"],
+        text: sigTextBefore,
+        overflow: false,
+      });
 
     // 7. Theme toggle (--axm-* light-dark)
     await page.click("[data-theme-choice='dark']");
