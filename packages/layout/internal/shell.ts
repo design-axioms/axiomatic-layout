@@ -18,7 +18,11 @@ import {
   type Claimant,
   type Reliance,
 } from "./claims.ts";
-import { domDepth, subscribeContainerAncestors } from "./container-depth.ts";
+import {
+  domDepth,
+  subscribeContainerAncestors,
+  updateContainerFloor,
+} from "./container-depth.ts";
 import {
   fitTolerance,
   switcherCoordinator,
@@ -67,6 +71,8 @@ interface TriggerRecord {
 }
 
 export interface ShellRegistration {
+  /** @internal */
+  readonly owner?: Claimant;
   refresh(): void;
   dispose(): void;
 }
@@ -290,13 +296,42 @@ function invokePopoverAction(
   }
 }
 
-function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
+function conflictUnless(
+  owner: Claimant,
+  element: Element,
+  wanted: readonly Reliance[],
+  ignoreOwner?: Claimant,
+) {
+  const found = conflict(owner, element, wanted);
+  return found && found.holder === ignoreOwner ? undefined : found;
+}
+
+const validationOwner: Claimant = {
+  name: "a Shell",
+  remedy: "Refresh or dispose that one first",
+};
+
+/** Validates that `root` can be registered as a Shell without mutating DOM. */
+export function validateShell(root: HTMLElement, ignoreOwner?: Claimant): void {
+  readShell(root, validationOwner, ignoreOwner);
+}
+
+function readShell(
+  root: HTMLElement,
+  owner: Claimant,
+  ignoreOwner?: Claimant,
+): ShellRegions {
   if (root.getAttribute(groupAttribute) !== shellKind) {
     throw new Error(
       `A Shell composition starts at ${groupAttribute}="${shellKind}"`,
     );
   }
-  const rootConflict = conflict(owner, root, containerChildren);
+  const rootConflict = conflictUnless(
+    owner,
+    root,
+    containerChildren,
+    ignoreOwner,
+  );
   if (rootConflict) {
     throw new Error(
       `This Shell already belongs to ${rootConflict.holder.name}. ${rootConflict.holder.remedy}`,
@@ -304,7 +339,7 @@ function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
   }
   const around: Element[] = [];
   for (let each = root.parentElement; each; each = each.parentElement) {
-    const found = conflict(owner, each, beneath);
+    const found = conflictUnless(owner, each, beneath, ignoreOwner);
     if (found) {
       throw new Error(
         `This Shell is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
@@ -333,7 +368,7 @@ function readShell(root: HTMLElement, owner: Claimant): ShellRegions {
         `A direct child of an authored Shell must declare ${regionAttribute}="primary", "main" or "secondary": <${child.tagName.toLowerCase()}>`,
       );
     }
-    const found = conflict(owner, child, placed);
+    const found = conflictUnless(owner, child, placed, ignoreOwner);
     if (found) {
       const relation = found.held.includes("within")
         ? "contains"
@@ -454,7 +489,11 @@ export function registerShell(
     const holderDepth = domDepth(slotHolder);
     const neededBelow =
       extFloor > 0 ? Math.max(1, extFloor - holderDepth + 2) : 1;
-    if (slotBelow === neededBelow && stopSlot) return;
+    const slotTargetDepth = holderDepth + neededBelow - 1;
+    if (slotBelow === neededBelow && stopSlot) {
+      updateContainerFloor(root, slotTargetDepth);
+      return;
+    }
     stopSlot?.();
     stopSlot = undefined;
     slotPadding?.remove();
@@ -478,6 +517,7 @@ export function registerShell(
       slotWidth = next;
       decision.invalidate();
     });
+    updateContainerFloor(root, slotTargetDepth);
   }
 
   function ensureInfrastructure(): void {
@@ -890,6 +930,27 @@ export function registerShell(
     }
   }
 
+  function focusExternalTrigger(
+    role: "primary" | "secondary",
+    rootNode: Node,
+    excludeContainer?: Element,
+  ): boolean {
+    for (const record of triggers.values()) {
+      const el = record.element;
+      if (
+        record.region === role &&
+        !isElementHidden(el) &&
+        !(el as Partial<HTMLButtonElement>).disabled &&
+        !el.hasAttribute("disabled") &&
+        (!excludeContainer || !excludeContainer.contains(el))
+      ) {
+        el.focus({ preventScroll: true });
+        if (getActiveElement(rootNode, doc) === el) return true;
+      }
+    }
+    return false;
+  }
+
   function firstVisibleTrigger(
     role: "primary" | "secondary",
     excludeContainer?: Element,
@@ -898,6 +959,8 @@ export function registerShell(
       if (
         record.region === role &&
         !isElementHidden(record.element) &&
+        !(record.element as Partial<HTMLButtonElement>).disabled &&
+        !record.element.hasAttribute("disabled") &&
         (!excludeContainer || !excludeContainer.contains(record.element))
       ) {
         return record.element;
@@ -944,13 +1007,8 @@ export function registerShell(
       !rail.matches(":popover-open")
     ) {
       if (userCollapsed) {
-        const externalTrigger = firstVisibleTrigger(
-          rail === regions?.primary ? "primary" : "secondary",
-          rail,
-        );
-        if (externalTrigger) {
-          externalTrigger.focus({ preventScroll: true });
-        } else if (regions) {
+        const role = rail === regions?.primary ? "primary" : "secondary";
+        if (!focusExternalTrigger(role, rootNode, rail) && regions) {
           focusFirstVisibleIn(regions.main, rootNode, doc);
         }
         if (interrupted()) return;
@@ -958,6 +1016,7 @@ export function registerShell(
         return;
       }
       setAttrIfChanged(rail, regionStateAttribute, nextState);
+      if (interrupted()) return;
       const withShow = rail as HTMLElement & {
         showPopover?: (options?: { source?: HTMLElement }) => void;
       };
@@ -977,22 +1036,19 @@ export function registerShell(
       focusedChild &&
       rail.matches(":popover-open")
     ) {
-      const externalTrigger = firstVisibleTrigger(
-        rail === regions?.primary ? "primary" : "secondary",
-        rail,
-      );
-      if (externalTrigger) {
-        externalTrigger.focus({ preventScroll: true });
-      } else if (regions) {
+      const role = rail === regions?.primary ? "primary" : "secondary";
+      if (!focusExternalTrigger(role, rootNode, rail) && regions) {
         focusFirstVisibleIn(regions.main, rootNode, doc);
       }
       if (interrupted()) return;
       setAttrIfChanged(rail, regionStateAttribute, nextState);
+      if (interrupted()) return;
       rail.hidePopover();
       return;
     }
 
     setAttrIfChanged(rail, regionStateAttribute, nextState);
+    if (interrupted()) return;
     if (nextState === "docked" && rail.matches(":popover-open")) {
       rail.hidePopover();
       if (interrupted()) return;
@@ -1079,6 +1135,7 @@ export function registerShell(
       const secondaryTrigger = firstVisibleTrigger("secondary");
 
       setAttrIfChanged(root, regionsAttribute, nextRegions);
+      if (interrupted()) return;
       primaryState = nextPrimaryState;
       secondaryState = nextSecondaryState;
       prevUserCollapsed = userCollapsed;
@@ -1142,13 +1199,11 @@ export function registerShell(
                   secondary
                 ) {
                   focusFirstVisibleIn(secondary, rootNode, doc);
-                } else {
-                  const fallbackPrimary = firstVisibleTrigger("primary");
-                  if (fallbackPrimary && hasPrimary) {
-                    fallbackPrimary.focus({ preventScroll: true });
-                  } else {
-                    focusFirstVisibleIn(main, rootNode, doc);
-                  }
+                } else if (
+                  !hasPrimary ||
+                  !focusExternalTrigger("primary", rootNode)
+                ) {
+                  focusFirstVisibleIn(main, rootNode, doc);
                 }
                 if (interrupted()) return;
               }
@@ -1197,6 +1252,7 @@ export function registerShell(
 
   function refresh(): void {
     if (disposed) return;
+    decisionEpoch++;
     const next = readShell(root, owner);
     regions = next;
 
@@ -1240,6 +1296,7 @@ export function registerShell(
   refresh();
 
   return {
+    owner,
     refresh,
     dispose() {
       if (disposed) return;
@@ -1253,6 +1310,7 @@ export function registerShell(
 
       decision.stop();
       ancestors.dispose();
+      updateContainerFloor(root, 0);
       stopSlot?.();
       stopSlot = undefined;
       for (const stop of metricStops) stop();

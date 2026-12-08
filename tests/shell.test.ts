@@ -756,3 +756,233 @@ test("keeps reopened collapsed popover open across width changes, stops publicat
   assert.equal(h.secondaryTrigger.hidden, false);
   assert.equal(h.secondaryTrigger.hasAttribute("hidden"), false);
 });
+
+function nodeDepth(el: FakeElement | null): number {
+  let depth = 0;
+  for (let cur = el; cur; cur = cur.parentNode) depth++;
+  return depth;
+}
+
+function deepestObservedSlotTarget(
+  group: FakeElement,
+  deliveries: Deliveries,
+): FakeElement | undefined {
+  const slotHolder = group.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "slot",
+  );
+  if (!slotHolder) return undefined;
+  let cur: FakeElement | undefined = slotHolder;
+  while (cur && cur.children.length > 0) {
+    cur = cur.children[0];
+  }
+  if (!cur) return undefined;
+  return deliveries.targets.has(cur) ? cur : undefined;
+}
+
+test("propagates Shell slot depth floor to nested Switchers and clears it on dispose", () => {
+  const doc = new ShellFakeDocument();
+  const outer = doc.createElement("div");
+  outer.setAttribute("data-axm", "Switcher");
+  const outerAtom = doc.createElement("div");
+  outerAtom.setAttribute("data-axm-atom", "");
+  const mid = doc.createElement("div");
+  mid.setAttribute("data-axm", "Switcher");
+  const midAtom = doc.createElement("div");
+  midAtom.setAttribute("data-axm-atom", "");
+  const deep = doc.createElement("div");
+  deep.setAttribute("data-axm", "Switcher");
+  const deepAtom = doc.createElement("div");
+  deepAtom.setAttribute("data-axm-atom", "");
+  const container = doc.createElement("div");
+  container.setAttribute("data-axm-atom", "container");
+
+  const shell = doc.createElement("div");
+  shell.setAttribute("data-axm", "Shell");
+  const main = doc.createElement("main");
+  main.setAttribute("data-axm-shell-region", "main");
+  const inner = doc.createElement("div");
+  inner.setAttribute("data-axm", "Switcher");
+  const innerA = doc.createElement("div");
+  innerA.setAttribute("data-axm-atom", "");
+  const innerB = doc.createElement("div");
+  innerB.setAttribute("data-axm-atom", "");
+  inner.append(innerA, innerB);
+  main.append(inner);
+  shell.append(main);
+  container.append(shell);
+  deep.append(container, deepAtom);
+  mid.append(deep, midAtom);
+  outer.append(mid, outerAtom);
+  doc.body.append(outer);
+
+  const innerReg = registerAuthoredComposition(inner as unknown as HTMLElement);
+  const shellReg = registerAuthoredComposition(shell as unknown as HTMLElement);
+  const outerReg = registerAuthoredComposition(outer as unknown as HTMLElement);
+  const deliveries = Deliveries.created.at(-1)!;
+
+  const deepOuterTarget = deepestObservedSlotTarget(deep, deliveries)!;
+  const shellTarget = deepestObservedSlotTarget(shell, deliveries)!;
+  const innerTarget = deepestObservedSlotTarget(inner, deliveries)!;
+  assert.ok(deepOuterTarget && shellTarget && innerTarget);
+  assert.equal(nodeDepth(shellTarget) > nodeDepth(deepOuterTarget), true);
+  assert.equal(nodeDepth(innerTarget) > nodeDepth(shellTarget), true);
+
+  const depthWhileShellActive = nodeDepth(innerTarget);
+  // Disposing Shell clears its floor on root, automatically updating nested subscribers
+  shellReg.dispose();
+  const innerTargetAfterDispose = deepestObservedSlotTarget(inner, deliveries)!;
+  assert.equal(
+    nodeDepth(innerTargetAfterDispose) < depthWhileShellActive,
+    true,
+  );
+  assert.equal(
+    nodeDepth(innerTargetAfterDispose) > nodeDepth(deepOuterTarget),
+    true,
+  );
+
+  innerReg.dispose();
+  outerReg.dispose();
+});
+
+test("falls back to main focus when external rail trigger is disabled or fails to take focus on collapse", () => {
+  const h = makeShellHarness("commandfor");
+  const inRailToggle = h.doc.createElement("button");
+  inRailToggle.setAttribute("command", "toggle-popover");
+  inRailToggle.setAttribute("commandfor", "shell-nav");
+  h.primary.append(inRailToggle);
+
+  h.primaryTrigger.setAttribute("disabled", "");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  // 1. Disabled external trigger: collapse from inside rail falls back to main content
+  inRailToggle.focus();
+  assert.equal(h.doc.activeElement, inRailToggle);
+  h.doc.dispatch(inRailToggle, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.doc.activeElement, h.mainLink);
+
+  // 2. Enabled external trigger whose focus() fails to move activeElement also falls back to main
+  h.shell.removeAttribute("data-axm-shell-collapsed");
+  h.primaryTrigger.removeAttribute("disabled");
+  reg.refresh();
+  h.deliver({ slot: 900 });
+  h.primaryTrigger.focus = () => {};
+  inRailToggle.focus();
+  h.doc.dispatch(inRailToggle, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assert.equal(h.doc.activeElement, h.mainLink);
+
+  reg.dispose();
+});
+
+test("interrupts stale publish cleanly when regions attribute reaction sets collapsed and refreshes", () => {
+  const h = makeShellHarness("commandfor");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 700 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
+
+  // Track every primary region-state write after the reaction triggers refresh()
+  const stateWrites: string[] = [];
+  const origPrimarySetAttr = h.primary.setAttribute.bind(h.primary);
+  let reacted = false;
+  h.primary.setAttribute = (name: string, value: string) => {
+    origPrimarySetAttr(name, value);
+    if (reacted && name === "data-axm-shell-state") stateWrites.push(value);
+  };
+
+  const origRootSetAttr = h.shell.setAttribute.bind(h.shell);
+  h.shell.setAttribute = (name: string, value: string) => {
+    origRootSetAttr(name, value);
+    if (!reacted && name === "data-axm-shell-regions" && value === "3") {
+      reacted = true;
+      origRootSetAttr("data-axm-shell-collapsed", "");
+      reg.refresh();
+    }
+  };
+
+  // Widening triggers 2 -> 3, reaction collapses and calls refresh(), aborting stale publish
+  h.deliver({ slot: 900 });
+  assert.equal(reacted, true);
+  assert.deepEqual(stateWrites, ["disclosed"]);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "2-outline");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "disclosed");
+  assert.equal(h.secondary.getAttribute("data-axm-shell-state"), "docked");
+
+  reg.dispose();
+});
+
+test("validates kind swaps before disposing active registration in registerAuthoredComposition", () => {
+  // 1. Switcher -> invalid Shell (missing region attribute / main) keeps Switcher intact
+  const doc = new ShellFakeDocument();
+  const group = doc.createElement("div");
+  group.setAttribute("data-axm", "Switcher");
+  const a = doc.createElement("div");
+  a.setAttribute("data-axm-atom", "");
+  const b = doc.createElement("div");
+  b.setAttribute("data-axm-atom", "");
+  group.append(a, b);
+  doc.body.append(group);
+
+  const reg = registerAuthoredComposition(group as unknown as HTMLElement);
+  assert.equal(group.getAttribute("data-axm-level"), "1");
+  group.setAttribute("data-axm", "Shell");
+  assert.throws(() => reg.refresh(), /must declare data-axm-shell-region/);
+  // Previous Switcher registration was not disposed
+  assert.equal(group.getAttribute("data-axm-level"), "1");
+  assert.equal(
+    group.children.some(
+      (c) => c.getAttribute("data-axm-mechanical") === "slot",
+    ),
+    true,
+  );
+  reg.dispose();
+
+  // 2. Shell -> conflicting Stack (main already claimed separately) keeps Shell intact
+  const h = makeShellHarness("commandfor");
+  const nestedStack = h.doc.createElement("div");
+  nestedStack.setAttribute("data-axm", "Stack");
+  const innerAtom = h.doc.createElement("span");
+  innerAtom.setAttribute("data-axm-atom", "");
+  nestedStack.append(innerAtom);
+  h.main.append(nestedStack);
+  const innerReg = registerAuthoredComposition(
+    nestedStack as unknown as HTMLElement,
+  );
+
+  const shellReg = registerAuthoredComposition(
+    h.shell as unknown as HTMLElement,
+  );
+  h.deliver({ slot: 900 });
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  // Swapping Shell -> Stack fails validation because child regions lack data-axm-atom/group
+  // and/or conflict, leaving Shell active and regions attribute intact
+  h.shell.setAttribute("data-axm", "Stack");
+  assert.throws(() => shellReg.refresh(), /group or an atom/);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+  assert.equal(h.primary.getAttribute("data-axm-shell-state"), "docked");
+
+  // Conflict check with external group claiming a direct child during swap
+  h.primary.remove();
+  h.secondary.remove();
+  h.mainLink.remove();
+  h.main.setAttribute("data-axm", "Stack");
+  const mainSubAtom = h.doc.createElement("span");
+  mainSubAtom.setAttribute("data-axm-atom", "");
+  nestedStack.remove();
+  h.main.append(mainSubAtom);
+  const externalMainReg = registerAuthoredComposition(
+    h.main as unknown as HTMLElement,
+  );
+  // Swapping Shell -> Stack fails claim check against externalMainReg while keeping Shell intact
+  assert.throws(() => shellReg.refresh(), /already belongs to/);
+  assert.equal(h.shell.getAttribute("data-axm-shell-regions"), "3");
+
+  externalMainReg.dispose();
+  innerReg.dispose();
+  shellReg.dispose();
+});
