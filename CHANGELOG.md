@@ -1,5 +1,23 @@
 # Changelog
 
+## Release (2026-12-08)
+
+* @design-axioms/layout 0.1.0-alpha.6 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#29](https://github.com/design-axioms/axiomatic-layout/pull/29) Converge on data-axm* / --axm-* namespace and add Concept 2 semantic grammar ([@wycats](https://github.com/wycats))
+  * [#28](https://github.com/design-axioms/axiomatic-layout/pull/28) Add <axiomatic-layout> boundary, CSS-first authored defaults, and retire ./experimental/more ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* Other
+  * [#30](https://github.com/design-axioms/axiomatic-layout/pull/30) Add Living Architecture Showcase (/studies/showcase/) ([@wycats](https://github.com/wycats))
+* `@design-axioms/layout`
+  * [#26](https://github.com/design-axioms/axiomatic-layout/pull/26) Refresh 0.1.0-alpha.5 docs and vendored ts-docs reader ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-07)
 
 * @design-axioms/layout 0.1.0-alpha.5 (minor)
