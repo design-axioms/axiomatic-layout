@@ -2,6 +2,22 @@
 
 ## Release (2026-12-08)
 
+* @design-axioms/layout 0.1.0-alpha.7 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#32](https://github.com/design-axioms/axiomatic-layout/pull/32) feat(layout): add Shell primitive (D1 / D3 / D5 / D6) ([@wycats](https://github.com/wycats))
+  * [#31](https://github.com/design-axioms/axiomatic-layout/pull/31) feat(layout): add PairList primitive (D1 / D4) ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* `@design-axioms/layout`
+  * [#33](https://github.com/design-axioms/axiomatic-layout/pull/33) docs(showcase): graduate PairList and Shell to shipped packages/layout ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
+## Release (2026-12-08)
+
 * @design-axioms/layout 0.1.0-alpha.6 (minor)
 
 #### :rocket: Enhancement
