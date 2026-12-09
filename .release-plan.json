@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.7",
-      "newVersion": "0.1.0-alpha.8",
+      "oldVersion": "0.1.0-alpha.8",
+      "newVersion": "0.1.0-alpha.9",
       "tagName": "alpha",
       "constraints": [
         {
@@ -14,5 +14,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-08)\n\n* @design-axioms/layout 0.1.0-alpha.8 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#35](https://github.com/design-axioms/axiomatic-layout/pull/35) feat(shell): standalone shell.css, native-only triggers, CommandEvent collapse, and axm-shell-change ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-09)\n\n* @design-axioms/layout 0.1.0-alpha.9 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#39](https://github.com/design-axioms/axiomatic-layout/pull/39) feat(inline): graduate InlineSwitcher (@design-axioms/layout/inline) and Showcase 6/6 ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#38](https://github.com/design-axioms/axiomatic-layout/pull/38) chore(docs): vendor ts-docs-fresh 9856128 (True 2-rail Shell + ternary guard) ([@wycats](https://github.com/wycats))\n\n#### :house: Internal\n* [#37](https://github.com/design-axioms/axiomatic-layout/pull/37) chore(deploy): configure root vercel.json for automatic Git deploys ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
