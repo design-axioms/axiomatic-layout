@@ -30,7 +30,7 @@
   max-inline-size: 100%;
   min-inline-size: 0;
 }
-[data-axm="Shelf"] > [data-axm-atom="wrap"] {
+[data-axm="Shelf" i] > [data-axm-atom="wrap"] {
   max-inline-size: none;
 }
 /* Explicit container ownership boundary (`<axiomatic-layout>`): establishes
@@ -98,15 +98,18 @@ axiomatic-layout[hidden] {
 /* Under a fitting Shelf or Switcher row, row-context custom properties inherit
    through intervening Stacks so equal Switchers, growing groups, and container
    starting widths hold at any Stack depth until a container atom resets them. */
-:where([data-axm="Shelf"], [data-axm="Switcher"][data-axm-arrangement="row"])
+:where(
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i][data-axm-arrangement="row"]
+  )
   > * {
   --axm-unbounded-equal-display: grid;
   --axm-unbounded-grow-group: 1 0 auto;
   --axm-unbounded-container-min: 1;
 }
 :where(
-    [data-axm="Shelf"],
-    [data-axm="Switcher"][data-axm-arrangement="row"]:not(
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i][data-axm-arrangement="row"]:not(
         [data-axm-allocation="equal"],
         [data-axm-allocation="grow"]
       )
@@ -115,8 +118,8 @@ axiomatic-layout[hidden] {
   --axm-unbounded-pair-inline: var(--axm-pair-start-measure, auto);
 }
 :is(
-    [data-axm="Shelf"],
-    [data-axm="Switcher"][data-axm-arrangement="row"]:not(
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i][data-axm-arrangement="row"]:not(
         [data-axm-allocation="equal"]
       )
   )
@@ -128,39 +131,39 @@ axiomatic-layout[hidden] {
    starts. Direct fixed/wrap atoms stay at their natural sizes (`justify-self:
    start` in Grid, `flex: none` in Flex) so observed sizes remain invariant
    across arrangements. Applies to both published and CSS-inherited rows. */
-[data-axm="Switcher"][data-axm-allocation="equal"]:not([hidden]) {
+[data-axm="Switcher" i][data-axm-allocation="equal"]:not([hidden]) {
   display: var(--axm-unbounded-equal-display, flex);
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
-[data-axm="Switcher"][data-axm-allocation="equal"][data-axm-arrangement="row"]:not(
+[data-axm="Switcher" i][data-axm-allocation="equal"][data-axm-arrangement="row"]:not(
     [hidden]
   ) {
   display: grid;
 }
-[data-axm="Switcher"][data-axm-allocation="equal"]
+[data-axm="Switcher" i][data-axm-allocation="equal"]
   > [data-axm-atom]:not([data-axm-atom="container"]) {
   justify-self: start;
 }
-[data-axm="Switcher"][data-axm-allocation="grow"]
+[data-axm="Switcher" i][data-axm-allocation="grow"]
   > :is(
-    [data-axm="Stack"],
-    [data-axm="Shelf"],
-    [data-axm="Switcher"],
-    [data-axm="PairList"]
+    [data-axm="Stack" i],
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i],
+    [data-axm="PairList" i]
   ) {
   flex: var(--axm-unbounded-grow-group, 0 1 auto);
 }
-[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
-  > :is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+[data-axm="Switcher" i][data-axm-allocation="grow"][data-axm-arrangement="row"]
+  > :is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i]) {
   flex: 1 0 auto;
 }
-[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
-  > [data-axm="PairList"] {
+[data-axm="Switcher" i][data-axm-allocation="grow"][data-axm-arrangement="row"]
+  > [data-axm="PairList" i] {
   flex: 1 0 var(--axm-pair-start-measure, auto);
   inline-size: auto;
 }
-[data-axm="Switcher"][data-axm-allocation="grow"][data-axm-arrangement="row"]
+[data-axm="Switcher" i][data-axm-allocation="grow"][data-axm-arrangement="row"]
   > [data-axm-atom="container"] {
   flex: 1 0 var(--axm-start-measure-resolved, var(--axm-start-measure, 0px));
   inline-size: auto;
@@ -169,28 +172,32 @@ axiomatic-layout[hidden] {
    inline size, so a wrapping atom's border box stays `min(natural, slot)` in
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
-:is([data-axm="Stack"], [data-axm="Switcher"])
+:is([data-axm="Stack" i], [data-axm="Switcher" i])
   > :is(
-    [data-axm="Stack"],
-    [data-axm="Shelf"],
-    [data-axm="Switcher"],
-    [data-axm="PairList"]
+    [data-axm="Stack" i],
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i],
+    [data-axm="PairList" i]
   ) {
   max-inline-size: 100%;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
    over the browser's own rule for `hidden`. */
-:is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"])[hidden] {
+:is(
+  [data-axm="Stack" i],
+  [data-axm="Shelf" i],
+  [data-axm="Switcher" i]
+)[hidden] {
   display: none;
 }
 /* Separation between members is the group's gap, and nothing else. */
-:is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"])
+:is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i])
   > :is(
     [data-axm-atom],
-    [data-axm="Stack"],
-    [data-axm="Shelf"],
-    [data-axm="Switcher"],
-    [data-axm="PairList"]
+    [data-axm="Stack" i],
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i],
+    [data-axm="PairList" i]
   ) {
   margin: 0;
 }

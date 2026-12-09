@@ -279,7 +279,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.match(styleCss, /\\[data-axm-readable-box\\]/);
     assert.match(styleCss, /--axm-start-measure/);
     assert.match(styleCss, /--axm-readable-measure/);
-    assert.match(styleCss, /\\[data-axm="?PairList"?\\]/);
+    assert.match(styleCss, /\\[data-axm="?PairList"?(?:\\s+i)?\\]/);
     assert.match(styleCss, /\\[data-axm-pairs-layout="?aligned"?\\]/);
     assert.match(styleCss, /\\[data-axm-pairs-layout="?stacked"?\\]/);
     assert.match(styleCss, /\\[data-axm-pair-row\\]/);
@@ -311,11 +311,11 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     );
     assert.match(shellCss, /\\[data-axm-mechanical\\]/);
     assert.match(shellCss, /\\[data-axm-mechanical="?slot"?\\]/);
-    assert.match(shellCss, /\\[data-axm="?Shell"?\\]/);
+    assert.match(shellCss, /\\[data-axm="?Shell"?(?:\\s+i)?\\]/);
     assert.match(shellCss, /\\[data-axm-shell-region\\]/);
     const moreCss = read("@design-axioms/layout/more.css");
     assert.doesNotMatch(moreCss, /@import/);
-    assert.match(moreCss, /\\[data-axm-more="?parking"?\\]/);
+    assert.doesNotMatch(moreCss, /\\[data-axm-more="?parking"?\\]/);
     assert.match(moreCss, /\\[data-axm-more="?slot"?\\]\\s+div/);
     const inlineCss = read("@design-axioms/layout/inline.css");
     assert.doesNotMatch(inlineCss, /@import/);
@@ -323,7 +323,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler-clip"?\\]/);
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler"?\\]/);
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-font"?\\]/);
-    assert.match(inlineCss, /\\[data-axm="?InlineSwitcher"?\\]/);
+    assert.match(inlineCss, /\\[data-axm="?InlineSwitcher"?(?:\\s+i)?\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]\\[hidden\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?source"?\\]/);
@@ -404,17 +404,16 @@ test("an independent application resolves the packed declarations and stylesheet
     declare const slot: HTMLElement;
     declare const gapMeasure: HTMLElement;
     declare const panel: HTMLElement;
-    declare const parking: HTMLElement;
     declare const members: readonly HTMLElement[];
 
     const panelParts: RowParts = { row, trigger, panel, members };
-    const parkingParts: RowParts = { row, trigger, parking, members, slot, gapMeasure };
+    const fullParts: RowParts = { row, trigger, panel, members, slot, gapMeasure };
     const panelMore: More = installMore(panelParts, [true]);
-    const parkingMore: More = installMore(parkingParts);
+    const fullMore: More = installMore(fullParts);
     panelMore.whenDecided(() => {});
-    parkingMore.mark([false]);
+    fullMore.mark([false]);
     panelMore.dispose();
-    parkingMore.dispose();
+    fullMore.dispose();
     void partAttribute;
     void disclosingAttribute;
 
@@ -440,10 +439,10 @@ test("an independent application resolves the packed declarations and stylesheet
     registerAuthoredComposition(document.body, undefined);
     // @ts-expect-error
     installMore(panelParts, undefined, undefined);
-    // Panel and parking surfaces are mutually exclusive.
+    // Parking surface was retired from the public RowParts contract.
     // @ts-expect-error
-    const both: RowParts = { row, trigger, panel, parking, members, slot, gapMeasure };
-    void both;
+    const retiredParking: RowParts = { row, trigger, parking: panel, members };
+    void retiredParking;
   `,
   );
   execFileSync(
@@ -539,7 +538,9 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     for (const mark of added) {
       const [name, value] = mark.split("=");
       const selector = value
-        ? new RegExp("\\\\[" + name + '=(?:"' + value + '"|' + value + ")\\\\]")
+        ? new RegExp(
+            "\\\\[" + name + '=(?:"' + value + '"|' + value + ")(?:\\\\s+i)?\\\\]",
+          )
         : new RegExp("\\\\[" + name + "\\\\]");
       assert.match(css, selector, mark + " has no rule in the packed stylesheet");
     }
@@ -632,11 +633,12 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
     const m1 = document.createElement("a");
     const m2 = document.createElement("a");
     const trigger = document.createElement("button");
-    const parking = document.createElement("div");
+    const panel = document.createElement("div");
+    panel.setAttribute("popover", "auto");
     const slot = document.createElement("span");
     const gapMeasure = document.createElement("span");
     gapMeasure.append(document.createElement("span"), document.createElement("span"));
-    row.append(m1, m2, trigger, parking, slot, gapMeasure);
+    row.append(m1, m2, trigger, panel, slot, gapMeasure);
     document.body.append(switcher, row);
 
     const before = Deliveries.created.length;
@@ -644,7 +646,7 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
     const more = installMore({
       row: row,
       trigger: trigger,
-      parking: parking,
+      panel: panel,
       members: [m1, m2],
       slot: slot,
       gapMeasure: gapMeasure,
@@ -657,7 +659,7 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
 
     assert.throws(
       () => {
-        for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
+        for (const child of [m1, m2, trigger, panel, slot, gapMeasure])
           child.setAttribute("data-axm-atom", "");
         row.setAttribute("data-axm", "Shelf");
         registerAuthoredComposition(row);
@@ -666,7 +668,7 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
     );
     more.dispose();
     row.setAttribute("data-axm", "Shelf");
-    for (const child of [m1, m2, trigger, parking, slot, gapMeasure])
+    for (const child of [m1, m2, trigger, panel, slot, gapMeasure])
       child.setAttribute("data-axm-atom", "");
     const shelf = registerAuthoredComposition(row);
     assert.throws(
@@ -674,7 +676,7 @@ test("packed @design-axioms/layout and @design-axioms/layout/more share one coor
         installMore({
           row: row,
           trigger: trigger,
-          parking: parking,
+          panel: panel,
           members: [m1, m2],
           slot: slot,
           gapMeasure: gapMeasure,

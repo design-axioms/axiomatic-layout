@@ -3,12 +3,12 @@
    and flat separators visible without breaking, while [data-axm-inline="source"]
    remains hidden (display: none) for canonical-copy preservation. */
 
-[data-axm="InlineSwitcher"] {
+[data-axm="InlineSwitcher" i] {
   display: block;
   min-inline-size: 0;
 }
 
-[data-axm="InlineSwitcher"][hidden] {
+[data-axm="InlineSwitcher" i][hidden] {
   display: none;
 }
 

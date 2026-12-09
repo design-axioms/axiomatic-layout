@@ -152,10 +152,10 @@ Wrapping paragraphs or arbitrary prose (including prose ceilings), images or lat
 
 For application-owned action rows that move overflowing items behind a popover or chooser trigger, the package exposes:
 
-- `@design-axioms/layout/more` (`installMore`, `partAttribute`, `disclosingAttribute`, `RowParts`, `RowBaseParts`, `More`)
+- `@design-axioms/layout/more` (`installMore`, `partAttribute`, `disclosingAttribute`, `RowParts`, `More`)
 - `@design-axioms/layout/more.css` (a standalone stylesheet; import it explicitly whenever using `More`, as it is not included in `@design-axioms/layout/style.css`)
 
-`installMore(parts, preferred?)` accepts `{ row, trigger, members }` plus either a native `popover` `panel` surface or a non-popover `inert` `parking` surface (for hosts that open their own chooser popover). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them cleanly on `dispose()` (app-supplied boxes remain untouched). The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
+`installMore(parts, preferred?)` accepts `{ row, trigger, panel, members }` where `panel` is a native `popover` child of `row` (kept `inert` while closed without interfering with native `Escape` focus return, and using `ParentNode.moveBefore()` when supported). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` measurement boxes (`<li>` inside `<ul>`/`<ol>`/`<menu>`, `<div>` otherwise) and removes them cleanly on `dispose()` (app-supplied boxes remain untouched). The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
 
 `@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axm-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
 

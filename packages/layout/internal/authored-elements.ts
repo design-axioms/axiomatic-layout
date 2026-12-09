@@ -149,19 +149,20 @@ type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
 export function kindOf(element: Element): Kind | undefined {
-  const value = element.getAttribute(groupAttribute);
-  return value === "Stack" ||
-    value === "Shelf" ||
-    value === "Switcher" ||
-    value === "PairList"
-    ? value
-    : undefined;
+  const value = element.getAttribute(groupAttribute)?.toLowerCase();
+  if (value === "stack") return "Stack";
+  if (value === "shelf") return "Shelf";
+  if (value === "switcher") return "Switcher";
+  if (value === "pairlist") return "PairList";
+  return undefined;
 }
 
 export function isRootKind(element: Element): boolean {
-  const value = element.getAttribute(groupAttribute);
+  const value = element.getAttribute(groupAttribute)?.toLowerCase();
   return (
-    kindOf(element) !== undefined || value === shellKind || value === inlineKind
+    kindOf(element) !== undefined ||
+    value === shellKind.toLowerCase() ||
+    value === inlineKind.toLowerCase()
   );
 }
 
@@ -296,9 +297,9 @@ export function registerAuthoredComposition(
 ): AuthoredComposition {
   type RootMode = "group" | "shell" | "inline";
   const modeOf = (el: Element): RootMode => {
-    const attr = el.getAttribute(groupAttribute);
-    if (attr === shellKind) return "shell";
-    if (attr === inlineKind) return "inline";
+    const attr = el.getAttribute(groupAttribute)?.toLowerCase();
+    if (attr === shellKind.toLowerCase()) return "shell";
+    if (attr === inlineKind.toLowerCase()) return "inline";
     return "group";
   };
   const registerMode = (mode: RootMode): OwnedAuthoredComposition =>

@@ -2,15 +2,13 @@
 import {
   installMore,
   type More,
-  type RowBaseParts,
   type RowParts,
 } from "../../../packages/layout/internal/more.ts";
 import { registerAuthoredComposition } from "../../../packages/layout/index.ts";
 
 type Check = { label: string; pass: boolean; detail?: unknown };
 type Result = { checks: Check[]; errors: string[]; geometryReads: string[] };
-interface Fixture extends RowBaseParts {
-  panel: HTMLElement;
+interface Fixture extends RowParts {
   host: HTMLElement;
   before: HTMLButtonElement;
   after: HTMLButtonElement;
@@ -604,147 +602,93 @@ async function decidedReentry(): Promise<void> {
     first.dispose();
   }
 }
-async function parkingSurface() {
+async function closedPanelInertAndListSignals() {
   const host = document.createElement("section");
-  const before = button("Before"),
-    after = button("After");
-  const row = document.createElement("nav");
+  const before = button("Before");
+  const row = document.createElement("ul");
   row.className = "row";
   row.style.inlineSize = "160px";
-  const a = button("Alpha"),
-    b = button("Bravo"),
-    c = button("Charlie"),
-    d = button("Delta");
-  const members = [a, b, c, d];
+  row.style.listStyle = "none";
+  row.style.padding = "0";
+  const a = document.createElement("li");
+  a.append(button("Alpha"));
+  const b = document.createElement("li");
+  b.append(button("Bravo"));
+  const c = document.createElement("li");
+  const cBtn = button("Charlie");
+  // Attempt to leak focus through visibility:hidden with explicit visibility:visible
+  cBtn.style.visibility = "visible";
+  c.append(cBtn);
+  const members = [a, b, c];
   const trigger = button("More");
   trigger.className = "trigger";
-  const parking = document.createElement("div");
-  const slot = document.createElement("span"),
-    gapMeasure = document.createElement("span");
-  gapMeasure.append(
-    document.createElement("span"),
-    document.createElement("span"),
-  );
-  row.append(...members, trigger, parking, slot, gapMeasure);
-
-  // Separate host-owned chooser popover outside the row, opened by More's trigger.
-  const chooser = document.createElement("div");
-  chooser.id = `chooser-${++sequence}`;
-  chooser.className = "panel";
-  chooser.setAttribute("popover", "auto");
-  const chooserButton = button("Pick Delta");
-  chooser.append(chooserButton);
-  trigger.setAttribute("popovertarget", chooser.id);
-
-  host.append(before, row, chooser, after);
+  const panel = document.createElement("div");
+  panel.id = `panel-${++sequence}`;
+  panel.className = "panel";
+  panel.setAttribute("popover", "auto");
+  trigger.setAttribute("popovertarget", panel.id);
+  row.append(...members, trigger, panel);
+  host.append(before, row);
   stage.append(host);
-  const controller = installMore(
-    { row, trigger, parking, slot, gapMeasure, members },
-    [true, false, false, false],
-  );
+
+  const controller = installMore({ row, trigger, panel, members }, [
+    true,
+    false,
+    false,
+  ]);
   try {
     await settle();
+    const autoSlot = row.querySelector<HTMLElement>('[data-axm-more="slot"]');
+    const autoGap = row.querySelector<HTMLElement>('[data-axm-more="gap"]');
     check(
-      "parking surface carries data-axm-more=parking, inert, and aria-hidden",
-      parking.getAttribute("data-axm-more") === "parking" &&
-        parking.hasAttribute("inert") &&
-        parking.getAttribute("aria-hidden") === "true",
+      "closed popover panel is inert and blocks visibility:visible descendant focus",
+      panel.hasAttribute("inert") &&
+        c.parentNode === panel &&
+        autoSlot?.localName === "li" &&
+        autoGap?.localName === "li",
       {
-        part: parking.getAttribute("data-axm-more"),
-        inert: parking.hasAttribute("inert"),
-        hidden: parking.getAttribute("aria-hidden"),
+        panelInert: panel.hasAttribute("inert"),
+        cInPanel: c.parentNode === panel,
+        slotTag: autoSlot?.localName,
+        gapTag: autoGap?.localName,
       },
     );
-    check(
-      "parking overflows members cleanly without adding horizontal scroll to the row",
-      d.parentNode === parking &&
-        row.hasAttribute("data-axm-more-disclosing") &&
-        row.scrollWidth <= row.clientWidth + 1,
-      {
-        dParent: d.parentNode === parking ? "parking" : "row",
-        scrollWidth: row.scrollWidth,
-        clientWidth: row.clientWidth,
-      },
-    );
-
-    // Parked member is inert and cannot receive focus.
     before.focus();
-    d.focus();
+    cBtn.focus();
     check(
-      "parked member inside inert parking declines focus",
+      "visibility:visible button inside closed More panel cannot receive focus",
       document.activeElement === before,
       document.activeElement?.textContent,
     );
 
-    // Size changes inside inert parking are still observed by ResizeObserver.
-    const beforeWidth = d.getBoundingClientRect().width;
-    d.style.inlineSize = "180px";
+    // Opening removes inert so the parked button becomes focusable.
+    panel.showPopover();
     await settle();
-    const afterWidth = d.getBoundingClientRect().width;
-    let decidedAfterMark = false;
-    controller.mark([false, false, false, true]);
-    controller.whenDecided(() => {
-      decidedAfterMark = true;
-    });
-    await settle();
+    cBtn.focus();
     check(
-      "ResizeObserver still tracks width changes of members inside inert parking",
-      afterWidth > beforeWidth + 40 &&
-        decidedAfterMark &&
-        d.parentNode === parking,
+      "opening More panel removes inert and lets parked controls receive focus",
+      !panel.hasAttribute("inert") && document.activeElement === cBtn,
       {
-        beforeWidth,
-        afterWidth,
-        decidedAfterMark,
-        dParent: d.parentNode === parking ? "parking" : "row",
+        panelInert: panel.hasAttribute("inert"),
+        active: document.activeElement?.textContent,
       },
     );
 
-    // Shrinking the marked member promotes it automatically back into the row.
-    d.style.inlineSize = "80px";
+    // Closing re-applies inert after toggle settles.
+    panel.hidePopover();
     await settle();
     check(
-      "shrinking a marked parked member promotes it into the row",
-      d.parentNode === row,
-      d.parentNode === row ? "row" : "parking",
-    );
-
-    // Widening removes More's trigger while keeping the host's external chooser open.
-    chooser.showPopover();
-    row.style.inlineSize = "600px";
-    await settle();
-    check(
-      "widening returns all parked members without dismissing an external host chooser",
-      members.every((m) => m.parentNode === row) &&
-        !row.hasAttribute("data-axm-more-disclosing") &&
-        chooser.matches(":popover-open"),
-      {
-        allInRow: members.every((m) => m.parentNode === row),
-        disclosing: row.hasAttribute("data-axm-more-disclosing"),
-        chooserOpen: chooser.matches(":popover-open"),
-      },
-    );
-    chooser.hidePopover();
-
-    // Narrow, then dispose: restores members and removes inert/aria-hidden added by More.
-    row.style.inlineSize = "160px";
-    await settle();
-    controller.dispose();
-    check(
-      "disposing a parking More row returns members and restores authored attributes",
-      members.every((m) => m.parentNode === row) &&
-        !parking.hasAttribute("data-axm-more") &&
-        !parking.hasAttribute("inert") &&
-        !parking.hasAttribute("aria-hidden"),
-      {
-        allInRow: members.every((m) => m.parentNode === row),
-        part: parking.getAttribute("data-axm-more"),
-        inert: parking.hasAttribute("inert"),
-        hidden: parking.getAttribute("aria-hidden"),
-      },
+      "closing More panel restores inert once closed",
+      panel.hasAttribute("inert"),
+      panel.hasAttribute("inert"),
     );
   } finally {
     controller.dispose();
+    check(
+      "disposing More panel restores absence of authored inert",
+      !panel.hasAttribute("inert"),
+      panel.hasAttribute("inert"),
+    );
     host.remove();
   }
 }
@@ -840,77 +784,71 @@ async function containerHostedMore(): Promise<void> {
 }
 
 /** Omitting `slot` and `gapMeasure` auto-creates inert measurement boxes for
- *  both panel and parking rows and removes them on disposal. */
+ *  panel rows and removes them on disposal. */
 async function autoMeasurementBoxes(): Promise<void> {
   const host = document.createElement("div");
   host.style.inlineSize = "190px";
   stage.append(host);
 
-  for (const kind of ["panel", "parking"] as const) {
-    const row = document.createElement("nav");
-    row.className = "row";
-    const trigger = button("More");
-    trigger.className = "trigger";
-    const surface = document.createElement("div");
-    if (kind === "panel") {
-      surface.id = `panel-${++sequence}`;
-      surface.className = "panel";
-      surface.setAttribute("popover", "auto");
-      trigger.setAttribute("popovertarget", surface.id);
-    }
-    const members = [
-      button("Open session"),
-      button("Follow"),
-      button("Other runs"),
-    ];
-    row.append(...members, trigger, surface);
-    host.append(row);
+  const row = document.createElement("nav");
+  row.className = "row";
+  const trigger = button("More");
+  trigger.className = "trigger";
+  const surface = document.createElement("div");
+  surface.id = `panel-${++sequence}`;
+  surface.className = "panel";
+  surface.setAttribute("popover", "auto");
+  trigger.setAttribute("popovertarget", surface.id);
+  const members = [
+    button("Open session"),
+    button("Follow"),
+    button("Other runs"),
+  ];
+  row.append(...members, trigger, surface);
+  host.append(row);
 
-    const controller = installMore(
-      kind === "panel"
-        ? { row, trigger, panel: surface, members }
-        : { row, trigger, parking: surface, members },
-      [true, false, false],
+  const controller = installMore({ row, trigger, panel: surface, members }, [
+    true,
+    false,
+    false,
+  ]);
+  try {
+    await settle();
+    const autoSlot = row.querySelector<HTMLElement>('[data-axm-more="slot"]');
+    const autoGap = row.querySelector<HTMLElement>('[data-axm-more="gap"]');
+    check(
+      "auto-created slot and gapMeasure settle overflow cleanly (panel)",
+      Boolean(autoSlot?.hasAttribute("inert")) &&
+        autoSlot?.getAttribute("aria-hidden") === "true" &&
+        Boolean(autoGap?.hasAttribute("inert")) &&
+        autoGap?.getAttribute("aria-hidden") === "true" &&
+        row.hasAttribute("data-axm-more-disclosing") &&
+        members[0]!.parentNode === row &&
+        members[2]!.parentNode === surface,
+      {
+        slotInert: autoSlot?.hasAttribute("inert"),
+        gapInert: autoGap?.hasAttribute("inert"),
+        inSurface: members.filter((m) => m.parentNode === surface).length,
+      },
     );
-    try {
-      await settle();
-      const autoSlot = row.querySelector<HTMLElement>('[data-axm-more="slot"]');
-      const autoGap = row.querySelector<HTMLElement>('[data-axm-more="gap"]');
-      check(
-        `auto-created slot and gapMeasure settle overflow cleanly (${kind})`,
-        Boolean(autoSlot?.hasAttribute("inert")) &&
-          autoSlot?.getAttribute("aria-hidden") === "true" &&
-          Boolean(autoGap?.hasAttribute("inert")) &&
-          autoGap?.getAttribute("aria-hidden") === "true" &&
-          row.hasAttribute("data-axm-more-disclosing") &&
-          members[0]!.parentNode === row &&
-          members[2]!.parentNode === surface,
-        {
-          slotInert: autoSlot?.hasAttribute("inert"),
-          gapInert: autoGap?.hasAttribute("inert"),
-          inSurface: members.filter((m) => m.parentNode === surface).length,
-        },
-      );
-      host.style.inlineSize = "600px";
-      await settle();
-      check(
-        `auto-created boxes return members when widened (${kind})`,
-        !row.hasAttribute("data-axm-more-disclosing") &&
-          members.every((m) => m.parentNode === row),
-        { inRow: members.filter((m) => m.parentNode === row).length },
-      );
-    } finally {
-      controller.dispose();
-      check(
-        `disposing auto-created boxes removes them from DOM (${kind})`,
-        row.querySelector('[data-axm-more="slot"]') === null &&
-          row.querySelector('[data-axm-more="gap"]') === null &&
-          row.children.length === members.length + 2,
-        { childCount: row.children.length },
-      );
-      row.remove();
-      host.style.inlineSize = "190px";
-    }
+    host.style.inlineSize = "600px";
+    await settle();
+    check(
+      "auto-created boxes return members when widened (panel)",
+      !row.hasAttribute("data-axm-more-disclosing") &&
+        members.every((m) => m.parentNode === row),
+      { inRow: members.filter((m) => m.parentNode === row).length },
+    );
+  } finally {
+    controller.dispose();
+    check(
+      "disposing auto-created boxes removes them from DOM (panel)",
+      row.querySelector('[data-axm-more="slot"]') === null &&
+        row.querySelector('[data-axm-more="gap"]') === null &&
+        row.children.length === members.length + 2,
+      { childCount: row.children.length },
+    );
+    row.remove();
   }
   host.remove();
 }
@@ -1057,7 +995,7 @@ async function run(): Promise<Result> {
     await replaceAndMark();
     await whenDecided();
     await decidedReentry();
-    await parkingSurface();
+    await closedPanelInertAndListSignals();
     await containerHostedMore();
     await autoMeasurementBoxes();
     await nestedSwitcherContainerMore();
@@ -1090,7 +1028,11 @@ runButton.addEventListener("click", () => {
 });
 declare global {
   interface Window {
-    moreChecks: { run: typeof run };
+    moreChecks: {
+      run: typeof run;
+      installMore: typeof installMore;
+      registerAuthoredComposition: typeof registerAuthoredComposition;
+    };
   }
 }
-window.moreChecks = { run };
+window.moreChecks = { run, installMore, registerAuthoredComposition };
