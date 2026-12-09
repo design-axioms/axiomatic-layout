@@ -35,8 +35,10 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     "exec",
     "esbuild",
     "qualification/fixture.ts",
+    "qualification/inline.ts",
     "qualification/layout.css",
     "qualification/shell-only.css",
+    "qualification/inline-only.css",
     "--bundle",
     "--format=esm",
     "--target=es2024",
@@ -130,8 +132,12 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
         .inputs,
     ).sort();
   const module = fromConsumer(path.join(installed, "dist/index.js"));
+  const inlineModule = fromConsumer(path.join(installed, "dist/inline.js"));
   const stylesheet = fromConsumer(path.join(installed, "dist/style.css"));
   const shellStylesheet = fromConsumer(path.join(installed, "dist/shell.css"));
+  const inlineStylesheet = fromConsumer(
+    path.join(installed, "dist/inline.css"),
+  );
   const indexSource = fs.readFileSync(
     path.join(installed, "dist/index.js"),
     "utf8",
@@ -140,6 +146,20 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
     ...new Set(
       Array.from(
         indexSource.matchAll(
+          /(?:from|import)\s+["']\.\/(chunks\/[^"']+\.js)["']/g,
+        ),
+        (match) => fromConsumer(path.join(installed, "dist", match[1]!)),
+      ),
+    ),
+  ];
+  const inlineSource = fs.readFileSync(
+    path.join(installed, "dist/inline.js"),
+    "utf8",
+  );
+  const inlineChunks = [
+    ...new Set(
+      Array.from(
+        inlineSource.matchAll(
           /(?:from|import)\s+["']\.\/(chunks\/[^"']+\.js)["']/g,
         ),
         (match) => fromConsumer(path.join(installed, "dist", match[1]!)),
@@ -157,13 +177,20 @@ test("the packed archive installs, typechecks and builds in an isolated consumer
   );
   expect(read("qualification/dist/meta.json")).toEqual(
     [
-      module,
-      ...indexChunks,
-      shellStylesheet,
-      stylesheet,
-      "qualification/fixture.ts",
-      "qualification/layout.css",
-      "qualification/shell-only.css",
+      ...new Set([
+        module,
+        inlineModule,
+        ...indexChunks,
+        ...inlineChunks,
+        shellStylesheet,
+        inlineStylesheet,
+        stylesheet,
+        "qualification/fixture.ts",
+        "qualification/inline.ts",
+        "qualification/layout.css",
+        "qualification/shell-only.css",
+        "qualification/inline-only.css",
+      ]),
     ].sort(),
   );
 

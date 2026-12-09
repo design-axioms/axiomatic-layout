@@ -22,7 +22,15 @@ const root = path.resolve(import.meta.dirname, "..");
 
 test("the package is built only from its own sources", async () => {
   const result = await build({
-    entryPoints: ["index.ts", "more.ts", "style.css", "more.css", "shell.css"],
+    entryPoints: [
+      "index.ts",
+      "more.ts",
+      "inline.ts",
+      "style.css",
+      "more.css",
+      "shell.css",
+      "inline.css",
+    ],
     absWorkingDir: path.join(root, "packages/layout"),
     bundle: true,
     splitting: true,
@@ -158,6 +166,9 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     "README.md",
     "dist/index.d.ts",
     "dist/index.js",
+    "dist/inline.css",
+    "dist/inline.d.ts",
+    "dist/inline.js",
     "dist/more.css",
     "dist/more.d.ts",
     "dist/more.js",
@@ -200,8 +211,10 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     "./shell.css",
     "./more",
     "./more.css",
+    "./inline",
+    "./inline.css",
   ]);
-  for (const rel of ["dist/index.d.ts", "dist/more.d.ts"]) {
+  for (const rel of ["dist/index.d.ts", "dist/more.d.ts", "dist/inline.d.ts"]) {
     const dts = fs.readFileSync(
       path.join(consumer, "node_modules/@design-axioms/layout", rel),
       "utf8",
@@ -213,6 +226,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     import { readFileSync } from "node:fs";
     import * as layout from "@design-axioms/layout";
     import * as more from "@design-axioms/layout/more";
+    import * as inline from "@design-axioms/layout/inline";
     assert.deepEqual(Object.keys(layout).sort(), [
       "AxiomaticLayout",
       "defineAxiomaticLayout",
@@ -223,6 +237,9 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
       "disclosingAttribute",
       "installMore",
       "partAttribute",
+    ]);
+    assert.deepEqual(Object.keys(inline).sort(), [
+      "installInline",
     ]);
     for (const retired of [
       "@design-axioms/layout/experimental/more",
@@ -235,9 +252,10 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     }
     const read = (specifier) =>
       readFileSync(new URL(import.meta.resolve(specifier)), "utf8");
-    // Core entries keep More out: neither carries its controller or rules.
+    // Core entries keep More and Inline CSS out.
     for (const entry of ["@design-axioms/layout", "@design-axioms/layout/style.css"])
       assert.doesNotMatch(read(entry), /data-axm-more/);
+    assert.doesNotMatch(read("@design-axioms/layout/style.css"), /data-axm-inline/);
     const styleCss = read("@design-axioms/layout/style.css");
     assert.match(styleCss, /axiomatic-layout\\s*\\{/);
     assert.match(styleCss, /container-type:\\s*inline-size/);
@@ -274,6 +292,8 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
       "@design-axioms/layout/shell.css",
       "@design-axioms/layout/more",
       "@design-axioms/layout/more.css",
+      "@design-axioms/layout/inline",
+      "@design-axioms/layout/inline.css",
     ]) {
       assert.doesNotMatch(read(entry), /data-axiomatic|--axiomatic-/);
     }
@@ -297,6 +317,16 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.doesNotMatch(moreCss, /@import/);
     assert.match(moreCss, /\\[data-axm-more="?parking"?\\]/);
     assert.match(moreCss, /\\[data-axm-more="?slot"?\\]\\s+div/);
+    const inlineCss = read("@design-axioms/layout/inline.css");
+    assert.doesNotMatch(inlineCss, /@import/);
+    assert.match(inlineCss, /\\[data-axm-mechanical\\]/);
+    assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler"?\\]/);
+    assert.match(inlineCss, /\\[data-axm="?InlineSwitcher"?\\]/);
+    assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]/);
+    assert.match(inlineCss, /\\[data-axm-inline="?source"?\\]/);
+    assert.match(inlineCss, /\\[data-axm-inline-active\\]/);
+    assert.match(inlineCss, /\\[data-axm-measuring="?flat"?\\]/);
+    assert.match(inlineCss, /--axm-inline-indent/);
   `);
 });
 
@@ -336,6 +366,7 @@ test("an independent application resolves the packed declarations and stylesheet
     `
     import "@design-axioms/layout/style.css";
     import "@design-axioms/layout/more.css";
+    import "@design-axioms/layout/inline.css";
     import {
       AxiomaticLayout,
       defineAxiomaticLayout,
@@ -348,6 +379,14 @@ test("an independent application resolves the packed declarations and stylesheet
       type More,
       type RowParts,
     } from "@design-axioms/layout/more";
+    import {
+      installInline,
+      type InlineGroupReport,
+      type InlineMode,
+      type InlineOptions,
+      type InlineRegistration,
+      type InlineReport,
+    } from "@design-axioms/layout/inline";
     const defined: boolean = defineAxiomaticLayout();
     void defined;
     const layoutBoundary: HTMLElement = new AxiomaticLayout();
@@ -375,6 +414,18 @@ test("an independent application resolves the packed declarations and stylesheet
     parkingMore.dispose();
     void partAttribute;
     void disclosingAttribute;
+
+    const inlineMode: InlineMode = "proportional";
+    const inlineOpts: InlineOptions = {
+      mode: inlineMode,
+      onUpdate: (report: InlineReport) => {
+        const first: InlineGroupReport | undefined = report.groups[0];
+        void first;
+      },
+    };
+    const inlineReg: InlineRegistration = installInline(document.body, inlineOpts);
+    inlineReg.refresh();
+    inlineReg.dispose();
 
     // @ts-expect-error Retired subpath must not resolve.
     import "@design-axioms/layout/experimental/more";

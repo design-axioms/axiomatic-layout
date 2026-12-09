@@ -1,9 +1,9 @@
 # Axiomatic Layout
 
-`@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, aligned key-value pair lists (`PairList`), adaptive 1/2/3-region page shells (`Shell`), and overflow rows (`More`) without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles fit decisions across `Switcher`, `PairList`, `Shell`, and `More`. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
+`@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, aligned key-value pair lists (`PairList`), adaptive 1/2/3-region page shells (`Shell`), overflow rows (`More`), and Wadler-Lindig inline switchers (`InlineSwitcher`) without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles fit decisions across `Switcher`, `PairList`, `Shell`, `More`, and `InlineSwitcher`. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names, and the spacing policy is provisional. Proportional inline switchers and final public API names remain open. The optional `More` overflow behavior is exposed via the `@design-axioms/layout/more` subpath and is not part of the main entry.
+> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, `@design-axioms/layout/more` (`installMore`), and `@design-axioms/layout/inline` (`installInline`) are current experimental integration names, and the spacing policy is provisional. Final public API names remain open. The optional `More` overflow behavior and `InlineSwitcher` inline breaking are exposed via the `@design-axioms/layout/more` and `@design-axioms/layout/inline` subpaths and are not part of the main entry's exports.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -66,6 +66,9 @@ Your host container supplies the actual available inline space—no authored col
 | `data-axm="Shell"` | a group | Unified 1/2/3-region page shell that transitions the exact same `<aside popover="auto">` rails between sticky docked grid tracks and top-layer popovers based on `--axm-prose-min`, `--axm-nav-rail`, `--axm-outline-rail`, and `--axm-shell-gap`. |
 | `data-axm-shell-region="primary" \| "main" \| "secondary"` | direct region inside `Shell` | Marks the primary navigation rail (`<aside popover="auto">`), main content region (`main`, required), and optional secondary outline rail (`<aside popover="auto">`). |
 | `data-axm-shell-collapsed` | a `Shell` | Collapses a docked `primary` rail to disclosed mode (`2-outline` or `1`) without popping it into the top layer; also toggled symmetrically on wide viewports when invoking its native trigger (`commandfor` / `popovertarget`). |
+| `data-axm="InlineSwitcher"` | an inline-breaking root | Wadler-Lindig inline switcher root (`installInline` via `@design-axioms/layout/inline`, or inside `<axiomatic-layout>`); optional `data-axm-inline-mode="proportional" \| "monospace"`. |
+| `data-axm-inline="group" \| "break" \| "flat" \| "source" \| "line"` | inline switcher nodes | `group` is a breakable inline group (`data-axm-indent` delta), `break` is a conditional break slot (`data-axm-indent` explicit column/step or inherited group indent), `flat` is a flat-only separator hidden when its owning break activates, `source` stays `display: none` for canonical copy, and `line` marks independent monospace lines. |
+| `data-axm-indent="<n>"` | inline `group` or `break` | Incremental indent delta on `[data-axm-inline="group"]` or explicit indent on `[data-axm-inline="break"]`, resolved into `--axm-inline-indent` as `<n>ch` (`monospace`) or `calc(<n> * var(--axm-inline-indent-step, 1.25em))` (`proportional`). |
 | `data-axm-allocation="equal" \| "grow"` | a `Switcher` | `equal` gives all members matching Grid tracks (`n × max(member) + gaps`); `grow` shares extra row space across nested groups and `container` atoms from their starts while direct fixed/wrap atoms stay at their natural widths. When omitted, row members keep their starting sizes. |
 | `data-axm-attachment="tight" \| "related" \| "distinct" \| "section"` | a group | Semantic spacing override (`0.5× / 1× / 2× / 4×` of `--axm-space`; `related` inline `max(1em, 1×)`, `distinct` inline `max(1.5em, 2×)`), overriding zero-specificity `data-axm-level` immediately without JS. |
 | `data-axm-divider="row-only"` | a `Switcher` | Sets an arrangement-invariant row gap (`max(2.25em, 3 × --axm-space)`) and draws a centered `1px` `::before` hairline between authored members in row mode using `--axm-divider-color` / `--axm-border-decorative`. |
@@ -78,7 +81,7 @@ Your host container supplies the actual available inline space—no authored col
 
 Every direct child of a `Stack`, `Shelf`, or `Switcher` is another marked group or an atom (wrap text inside an atom rather than placing bare text directly inside a group). A `PairList` accepts `[data-axm-pair-row]` children, and a `Shell` accepts `[data-axm-shell-region]` children. Groups nest. An empty group and a group with one member are still groups.
 
-Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm-arrangement`, `data-axm-pairs-layout`, `data-axm-shell-regions`, `data-axm-shell-state`, `data-axm-shell-close`, `data-axm-mechanical`, `data-axm-ruler`) belongs to the package.
+Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm-arrangement`, `data-axm-pairs-layout`, `data-axm-shell-regions`, `data-axm-shell-state`, `data-axm-shell-close`, `data-axm-inline-state`, `data-axm-inline-active`, `data-axm-measuring`, `data-axm-mechanical`, `data-axm-ruler`) belongs to the package.
 
 ## `PairList` and `Shell`
 
@@ -116,7 +119,7 @@ Spacing follows nesting provisionally by default: a group's gap is one step larg
 
 Direct-child contract for `<axiomatic-layout>`:
 
-- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher" | "PairList" | "Shell"`).
+- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher" | "PairList" | "Shell" | "InlineSwitcher"`).
 - **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axm` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axm="Stack"` or separate `<axiomatic-layout>` boundaries.
 - **Updates:** call `layout.refresh()` after populating an empty `<axiomatic-layout>`, swapping its root child, or editing group membership inside the existing root group.
 
@@ -156,6 +159,26 @@ For application-owned action rows that move overflowing items behind a popover o
 
 `@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger (`claims.ts`), and cross-container observer depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axm-atom="container"` adapts safely inside nested `Switcher` compositions without `ResizeObserver` loops or claim conflicts.
 
+## `InlineSwitcher` (`@design-axioms/layout/inline`)
+
+For Wadler-Lindig `suffixBeforeBreak` inline group breaking in proportional or monospace contexts (such as breadcrumbs, signatures, metadata chains, or syntax-highlighted code lines), the package exposes:
+
+- `@design-axioms/layout/inline` (`installInline`, plus `InlineMode`, `InlineOptions`, `InlineRegistration`, `InlineGroupReport`, `InlineReport`)
+- `@design-axioms/layout/inline.css` (a standalone stylesheet bundling `[data-axm-mechanical]` primitives with `[data-axm="InlineSwitcher"]` and `[data-axm-inline]` rules; import it explicitly whenever using `InlineSwitcher`, as it is not included in `@design-axioms/layout/style.css`)
+
+```ts
+import "@design-axioms/layout/inline.css";
+import { installInline } from "@design-axioms/layout/inline";
+
+const inline = installInline(root, {
+  mode: "proportional", // or "monospace" (default: data-axm-inline-mode === "monospace" ? "monospace" : "proportional")
+});
+```
+
+- **Declarative grammar & zero DOM text mutation:** `[data-axm-inline="group"]` toggles `data-axm-inline-state="flat" | "break"`, `[data-axm-inline="break"]` receives `data-axm-inline-active` (even when nested inside syntax-highlighting `<span>`s) and `--axm-inline-indent`, `[data-axm-inline="flat"]` hides when its break activates, and `[data-axm-inline="source"]` stays `display: none` so canonical `textContent` copy remains invariant. `[data-axm="InlineSwitcher"]` works bare via `installInline(root, options?)` or inside `<axiomatic-layout>`.
+- **Proportional vs. monospace modes:** `"proportional"` caches `Range.getBoundingClientRect()` flat widths in one `[data-axm-measuring="flat"]` pass (invalidated on `refresh()`, `document.fonts.ready`/`loadingdone`, or indent probe resize) and measures indent steps via a zero-height `inline-indent` probe (`var(--axm-inline-indent-step, 1.25em)`). `"monospace"` injects a mechanical `100ch` `inline-ruler` (`aria-hidden="true"`, `data-uncopied=""`) and counts UTF-16 lengths (ignoring `[data-axm-inline="source"]`, `[data-uncopied]`, and `options.ignoreElement`) across `root` or independent line containers (`options.lines` or `[data-axm-inline="line"]`), supporting `options.availableWidth` and `options.observeTargets`.
+- **Shared observer & clean disposal:** uses a shared per-document `ResizeObserver` coordinator filtered by `inlineSize` delta `>= 0.25px` (rAF-coalesced). `dispose()` removes all owned attributes (`data-axm-inline-state`, `data-axm-inline-active`, `--axm-inline-indent`, `data-axm-measuring`), removes injected probes, unregisters observers, and aborts font listeners.
+
 ## Building a local archive from source
 
 To build and pack a local archive from a checkout of the Axiomatic repository (using the repository's pinned Node 24 and pnpm 10.26.2 development toolchain):
@@ -165,4 +188,4 @@ pnpm install --frozen-lockfile
 pnpm --filter @design-axioms/layout pack --pack-destination /tmp
 ```
 
-This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the `More` subpath) with their TypeScript declarations, and the built stylesheets (`dist/style.css`, `dist/shell.css`, `dist/more.css`) with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `more.ts`, `style.css`, `shell.css`, `more.css`, and `internal/`.
+This writes `design-axioms-layout-<version>.tgz`, named for the `version` in `packages/layout/package.json`. The archive holds this README, `LICENSE-MIT`, `LICENSE-APACHE`, the built ES modules (including shared chunks and the `More` and `Inline` subpaths) with their TypeScript declarations, and the built stylesheets (`dist/style.css`, `dist/shell.css`, `dist/more.css`, `dist/inline.css`) with a declaration that lets TypeScript check their imports. All implementation sources live inside this package: `index.ts`, `more.ts`, `inline.ts`, `style.css`, `shell.css`, `more.css`, `inline.css`, and `internal/`.

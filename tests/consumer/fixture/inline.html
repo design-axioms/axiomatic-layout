@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InlineSwitcher qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <link rel="stylesheet" href="./dist/inline-only.css" />
+    <style>
+      .inline-host {
+        box-sizing: border-box;
+        inline-size: 640px;
+        border: 1px solid #ccc;
+        padding: 8px;
+        font-family: system-ui, sans-serif;
+        font-size: 16px;
+      }
+      .mono-host {
+        box-sizing: border-box;
+        inline-size: 560px;
+        border: 1px solid #ccc;
+        padding: 8px;
+      }
+      #mono-pre {
+        position: relative;
+        margin: 0;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 14px;
+        line-height: 1.4;
+        white-space: pre-wrap;
+      }
+      [data-axm-inline="line"] {
+        display: block;
+      }
+    </style>
+    <script type="module" src="./dist/inline.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>InlineSwitcher qualification</h1>
+
+      <div class="inline-host" id="prop-host">
+        <div id="prop-root" data-axm="InlineSwitcher">
+          <span
+            id="prop-outer"
+            data-axm-inline="group"
+            data-axm-group-label="fn"
+            data-axm-indent="1"
+            >export function register(<span
+              id="prop-br-outer"
+              data-axm-inline="break"
+            ></span
+            ><span
+              id="prop-inner"
+              data-axm-inline="group"
+              data-axm-group-label="opts"
+              data-axm-indent="1"
+              >{<span id="prop-br-inner-1" data-axm-inline="break"
+                ><span data-axm-inline="flat"> </span></span
+              >mode: string;<span class="hl-wrap"
+                ><span id="prop-br-inner-2" data-axm-inline="break"
+                  ><span id="prop-flat-nested" data-axm-inline="flat">
+                  </span></span></span
+              >signal?: AbortSignal<span
+                id="prop-br-inner-3"
+                data-axm-inline="break"
+                ><span data-axm-inline="flat"> </span></span
+              >}</span
+            ><span data-axm-inline="source">CANONICAL_COPY_ONLY</span>):
+            Registration</span
+          >
+        </div>
+      </div>
+
+      <div class="mono-host" id="mono-host">
+        <pre
+          id="mono-pre"
+          data-axm="InlineSwitcher"
+          data-axm-inline-mode="monospace"
+        ><span id="mono-line-1" data-axm-inline="line">const result = <span id="mono-group-1" data-axm-inline="group">computeValue(<span id="mono-br-1" data-axm-inline="break" data-axm-indent="2"><span data-axm-inline="source">&#10;  </span><span data-axm-inline="flat" data-uncopied></span></span>firstArg,<span class="hl-space"><span id="mono-br-2" data-axm-inline="break" data-axm-indent="2"><span data-axm-inline="source">&#10;  </span><span id="mono-flat-2" data-axm-inline="flat" data-uncopied> </span></span></span>secondArg<span class="ignored-badge">IGNORED_BADGE_TEXT</span><span data-uncopied>UNCOPIED</span>)</span>;</span><details id="mono-fold"><summary>Imports</summary><div id="mono-fold-content"><span id="mono-line-2" data-axm-inline="line"><span id="mono-group-2" data-axm-inline="group">import { <span id="mono-br-fold" data-axm-inline="break" data-axm-indent="2"><span data-axm-inline="flat"> </span></span>veryLongNamedImportOne, veryLongNamedImportTwo } from "@design-axioms/layout/inline";</span></span></div></details></pre>
+      </div>
+
+      <div class="inline-host" id="decl-host">
+        <axiomatic-layout id="decl-inline-boundary">
+          <div id="decl-inline-root" data-axm="InlineSwitcher">
+            <span id="decl-group" data-axm-inline="group" data-axm-indent="1"
+              >alpha /<span id="decl-br-1" data-axm-inline="break"
+                ><span data-axm-inline="flat"> </span></span
+              >beta /<span id="decl-br-2" data-axm-inline="break"
+                ><span data-axm-inline="flat"> </span></span
+              >gamma-delta-epsilon</span
+            >
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <div class="inline-host" id="shadow-inline-host">
+        <template shadowrootmode="open">
+          <link rel="stylesheet" href="./dist/inline-only.css" />
+          <div id="shadow-inline-root" data-axm="InlineSwitcher">
+            <span id="shadow-group" data-axm-inline="group" data-axm-indent="1"
+              >shadow-one /<span id="shadow-br" data-axm-inline="break"
+                ><span data-axm-inline="flat"> </span></span
+              >shadow-two-long-segment</span
+            >
+          </div>
+        </template>
+      </div>
+    </main>
+  </body>
+</html>

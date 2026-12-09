@@ -4,11 +4,12 @@ import {
   installMore,
   type More,
 } from "../../packages/layout/more.ts";
-import { InlineSwitcherStudy, StudyCoordinator } from "./working-studies.ts";
+import {
+  installInline,
+  type InlineRegistration,
+} from "../../packages/layout/inline.ts";
 
 defineAxiomaticLayout();
-
-const studyCoordinator = new StudyCoordinator();
 
 /* ============================================================================
    Theme Switcher (Pillar 1: real color-scheme + light-dark() --axm-* tokens)
@@ -625,12 +626,10 @@ bindButtonGroup("[data-s5-wrap]", (btn) => {
 });
 
 /* ============================================================================
-   Working Study 6: Proportional InlineSwitcher (target alpha.8)
+   Shipped 6: Proportional InlineSwitcher (real @design-axioms/layout/inline)
    ============================================================================ */
 
-bindResizableFrame("specimen-6", 760, () =>
-  studyCoordinator.schedule(inlineStudies),
-);
+bindResizableFrame("specimen-6", 760);
 
 const inlineConfigs = [
   {
@@ -647,20 +646,21 @@ const inlineConfigs = [
   },
 ];
 
-const inlineStudies = inlineConfigs.map(({ el, out }) =>
-  studyCoordinator.register(
-    new InlineSwitcherStudy(el, (info) => {
-      const summary = info.groups
-        .map(
-          (g) =>
-            `${g.label}:${g.state}(${Math.round(g.flatWidth)}+${Math.round(
-              g.suffixBeforeBreak,
-            )})`,
-        )
-        .join(" · ");
-      out.textContent = `${summary} ≤ ${Math.round(info.availablePx)}px`;
+const inlineRegistrations: InlineRegistration[] = inlineConfigs.map(
+  ({ el, out }) =>
+    installInline(el, {
+      onUpdate: (info) => {
+        const summary = info.groups
+          .map(
+            (g) =>
+              `${g.label}:${g.state}(${Math.round(g.flatWidth)}+${Math.round(
+                g.suffixBeforeBreak,
+              )})`,
+          )
+          .join(" · ");
+        out.textContent = `${summary} ≤ ${Math.round(info.availableWidth)}px`;
+      },
     }),
-  ),
 );
 
 const sigEl = document.getElementById("s6-sig")!;
@@ -672,9 +672,8 @@ document.getElementById("s6-copy-preview")!.textContent = (
 
 bindButtonGroup("[data-s6-size]", (btn) => {
   const size = btn.dataset.s6Size || "16px";
-  for (const inst of inlineStudies) {
-    inst.el.style.fontSize = size;
-    inst.invalidate();
+  for (let i = 0; i < inlineConfigs.length; i++) {
+    inlineConfigs[i]!.el.style.fontSize = size;
+    inlineRegistrations[i]!.refresh();
   }
-  studyCoordinator.schedule(inlineStudies);
 });
