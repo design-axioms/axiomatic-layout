@@ -1,5 +1,22 @@
 # Changelog
 
+## Release (2026-12-09)
+
+* @design-axioms/layout 0.1.0-alpha.9 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#39](https://github.com/design-axioms/axiomatic-layout/pull/39) feat(inline): graduate InlineSwitcher (@design-axioms/layout/inline) and Showcase 6/6 ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* [#38](https://github.com/design-axioms/axiomatic-layout/pull/38) chore(docs): vendor ts-docs-fresh 9856128 (True 2-rail Shell + ternary guard) ([@wycats](https://github.com/wycats))
+
+#### :house: Internal
+* [#37](https://github.com/design-axioms/axiomatic-layout/pull/37) chore(deploy): configure root vercel.json for automatic Git deploys ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-08)
 
 * @design-axioms/layout 0.1.0-alpha.8 (minor)
