@@ -545,9 +545,15 @@ test("proportional mode: Wadler-Lindig suffixBeforeBreak, nested span breaks, in
   assert.equal(doc.fonts.listenerCount, 0);
 });
 
-test("shared ResizeObserver filters < 0.25px jitter, coalesces rAF, and handles fonts loadingdone", () => {
+test("shared SwitcherCoordinator reuses document ResizeObserver, filters < 0.25px jitter, coalesces per delivery, and handles fonts loadingdone", () => {
   const doc = new InlineFakeDocument();
   doc.pxPerChar = 10;
+  const switcher = makeInlineEl(
+    doc,
+    "div",
+    { "data-axm": "Switcher" },
+    makeInlineEl(doc, "a", { "data-axm-atom": "" }, "One"),
+  );
   const root = makeInlineEl(
     doc,
     "div",
@@ -562,14 +568,20 @@ test("shared ResizeObserver filters < 0.25px jitter, coalesces rAF, and handles 
     ),
   );
   root.clientWidth = 200;
-  doc.body.append(root);
+  doc.body.append(switcher, root);
 
+  const observersBefore = Deliveries.created.length;
+  const switcherReg = registerAuthoredComposition(
+    switcher as unknown as HTMLElement,
+  );
   let updates = 0;
   const reg = installInline(root as unknown as HTMLElement, {
     onUpdate: () => {
       updates++;
     },
   });
+  // Reuses the document's single SwitcherCoordinator ResizeObserver!
+  assert.equal(Deliveries.created.length, observersBefore + 1);
   assert.equal(updates, 1);
   assert.equal(doc.fonts.listenerCount, 1);
 
@@ -584,9 +596,12 @@ test("shared ResizeObserver filters < 0.25px jitter, coalesces rAF, and handles 
     flush();
     assert.equal(updates, 2);
 
-    // Multiple >= 0.25px deliveries in one frame coalesce into a single rAF update!
+    // Multiple >= 0.25px deliveries in one delivery (root + probe) coalesce into a single rAF update!
+    const probe = root.children.find((c) =>
+      c.hasAttribute("data-axm-mechanical"),
+    )!;
     observer.deliver([root, 150, 20]);
-    observer.deliver([root, 80, 20]);
+    observer.deliver([root, 80, 20], [probe, 20, 0]);
     flush();
     assert.equal(updates, 3);
   });
@@ -601,6 +616,7 @@ test("shared ResizeObserver filters < 0.25px jitter, coalesces rAF, and handles 
   );
 
   reg.dispose();
+  switcherReg.dispose();
   assert.equal(doc.fonts.listenerCount, 0);
   doc.fonts.triggerLoadingDone();
   assert.equal(updates, 4);
@@ -704,8 +720,13 @@ test("monospace mode: 100ch ruler, UTF-16 counting, flat[data-uncopied], source/
     onUpdate: (r) => reports.push(r),
   });
 
-  // Mechanical 100ch ruler prepended with aria-hidden and data-uncopied
-  const ruler = pre.children[0]!;
+  // Mechanical 100ch ruler prepended inside clipped holder with aria-hidden and data-uncopied
+  const clipHolder = pre.children[0]!;
+  assert.equal(
+    clipHolder.getAttribute("data-axm-mechanical"),
+    "inline-ruler-clip",
+  );
+  const ruler = clipHolder.children[0]!;
   assert.equal(ruler.getAttribute("data-axm-mechanical"), "inline-ruler");
   assert.equal(ruler.getAttribute("aria-hidden"), "true");
   assert.equal(ruler.hasAttribute("data-uncopied"), true);
@@ -883,4 +904,76 @@ test("Codex regressions: probe rebind on replaceChildren, ownership release on m
   destReg.dispose();
   assert.equal(movedGroup.hasAttribute("data-axm-inline-state"), false);
   assert.equal(observer.targets.size, 0);
+});
+
+test("Codex round-2 regressions: monospace hidden/ignored breaks and overlapping inline registrations", () => {
+  const doc = new InlineFakeDocument();
+  doc.rulerWidthPx = 1000; // 1ch = 10px
+
+  // 1. Monospace hidden/ignored break must NOT reset column to 0:
+  //    10 cols available: "abcdef" (6) + <break hidden> + <group>"123456"</group> (6)
+  //    With hidden break ignored, group starts at col 6 and 6 + 6 = 12 > 10 -> MUST break!
+  const pre = makeInlineEl(doc, "pre", {
+    "data-axm": "InlineSwitcher",
+    "data-axm-inline-mode": "monospace",
+  });
+  pre.clientWidth = 100; // 10 cols
+  const hiddenBreak = makeInlineEl(doc, "span", {
+    "data-axm-inline": "break",
+    hidden: "",
+  });
+  const ignoredBreak = makeInlineEl(doc, "span", {
+    "data-axm-inline": "break",
+    class: "skip-break",
+  });
+  const innerGrp = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group" },
+    "123",
+    makeInlineEl(doc, "span", {
+      "data-axm-inline": "break",
+      "data-axm-indent": "2",
+    }),
+    "456",
+  );
+  const outerGrp = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group" },
+    "abcdef",
+    hiddenBreak,
+    ignoredBreak,
+    innerGrp,
+  );
+  pre.append(outerGrp);
+  doc.body.append(pre);
+
+  const monoReg = installInline(pre as unknown as HTMLElement, {
+    ignoreElement: (el) => el.getAttribute("class") === "skip-break",
+  });
+  assert.equal(outerGrp.getAttribute("data-axm-inline-state"), "break");
+  assert.equal(innerGrp.getAttribute("data-axm-inline-state"), "break");
+  assert.equal(hiddenBreak.hasAttribute("data-axm-inline-active"), false);
+  assert.equal(ignoredBreak.hasAttribute("data-axm-inline-active"), false);
+
+  // 2. Overlapping inline registrations rejected in BOTH orders without mutating DOM!
+  assert.throws(
+    () => installInline(innerGrp as unknown as HTMLElement),
+    /already belongs to/,
+  );
+  // Inner still retains outer's state!
+  assert.equal(innerGrp.getAttribute("data-axm-inline-state"), "break");
+  monoReg.dispose();
+
+  // Reverse order: register inner first, then outer -> outer throws!
+  const innerReg = installInline(innerGrp as unknown as HTMLElement, {
+    mode: "monospace",
+  });
+  assert.throws(
+    () => installInline(pre as unknown as HTMLElement),
+    /already belongs to/,
+  );
+  assert.equal(outerGrp.hasAttribute("data-axm-inline-state"), false);
+  innerReg.dispose();
 });

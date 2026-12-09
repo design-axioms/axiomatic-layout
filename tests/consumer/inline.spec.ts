@@ -378,6 +378,7 @@ test("InlineSwitcher monospace 1px zero-flap sweep, 100ch ruler, explicit ch ind
   await painted(page.locator("#mono-pre"));
 
   const narrowMono = await page.evaluate(() => {
+    const pre = document.getElementById("mono-pre")!;
     const br2 = document.getElementById("mono-br-2")!;
     const flat2 = document.getElementById("mono-flat-2")!;
     return {
@@ -387,6 +388,7 @@ test("InlineSwitcher monospace 1px zero-flap sweep, 100ch ruler, explicit ch ind
       br2Active: br2.hasAttribute("data-axm-inline-active"),
       br2Indent: br2.style.getPropertyValue("--axm-inline-indent"),
       flat2Display: getComputedStyle(flat2).display,
+      overflowX: pre.scrollWidth > pre.clientWidth,
     };
   });
   expect(narrowMono).toEqual({
@@ -394,6 +396,7 @@ test("InlineSwitcher monospace 1px zero-flap sweep, 100ch ruler, explicit ch ind
     br2Active: true,
     br2Indent: "2ch",
     flat2Display: "none",
+    overflowX: false,
   });
 
   await page.click("#mono-fold > summary");

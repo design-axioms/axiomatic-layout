@@ -21,6 +21,11 @@ import {
   type Claimant,
   type Reliance,
 } from "./claims.ts";
+import {
+  switcherCoordinator,
+  type Decision,
+  type SwitcherCoordinator,
+} from "./switcher-coordinator.ts";
 
 const inlineAttribute = "data-axm-inline";
 const inlineStateAttribute = "data-axm-inline-state";
@@ -148,154 +153,71 @@ function containsGroupOrBreak(
 }
 
 /* ============================================================================
-   Shared per-document ResizeObserver coordinator (rAF-coalesced, >= 0.25px)
+   Shared SwitcherCoordinator multiplexing (>= 0.25px inlineSize delta filter)
    ============================================================================ */
 
-interface Observation {
-  readonly target: Element;
-  readonly controller: InlineController;
+interface InlineObservation {
   lastInlineSize: number | undefined;
   readonly onResize: (inlineSize: number) => void;
+  readonly onInvalidate: () => void;
 }
 
-interface InlineController {
-  readonly disposed: () => boolean;
-  update(): void;
+interface MultiplexEntry {
+  readonly stop: () => void;
+  readonly observations: Set<InlineObservation>;
 }
 
-class InlineCoordinator {
-  private readonly observer: ResizeObserver | undefined;
-  private readonly targets = new Map<Element, Set<Observation>>();
-  private readonly pending = new Set<InlineController>();
-  private rafPending = false;
-  private rafId: number | undefined;
+const multiplexedTargets = new WeakMap<
+  SwitcherCoordinator,
+  Map<Element, MultiplexEntry>
+>();
 
-  constructor(doc: Document) {
-    const ObserverCtor =
-      doc.defaultView?.ResizeObserver ?? globalThis.ResizeObserver;
-    if (typeof ObserverCtor === "function") {
-      this.observer = new ObserverCtor((entries) => this.receive(entries));
-    }
+function observeInlineTarget(
+  coordinator: SwitcherCoordinator,
+  target: Element,
+  onResize: (inlineSize: number) => void,
+  onInvalidate: () => void,
+): () => void {
+  let map = multiplexedTargets.get(coordinator);
+  if (!map) {
+    map = new Map();
+    multiplexedTargets.set(coordinator, map);
   }
-
-  observe(
-    target: Element,
-    controller: InlineController,
-    onResize: (inlineSize: number) => void,
-  ): () => void {
-    const obs: Observation = {
-      target,
-      controller,
-      lastInlineSize: undefined,
-      onResize,
-    };
-    let set = this.targets.get(target);
-    if (!set) {
-      set = new Set();
-      this.targets.set(target, set);
-      this.observer?.observe(target);
-    }
-    set.add(obs);
-    return () => {
-      const current = this.targets.get(target);
-      if (!current?.delete(obs)) return;
-      if (current.size === 0) {
-        this.targets.delete(target);
-        this.observer?.unobserve(target);
-      }
-    };
-  }
-
-  schedule(controller: InlineController): void {
-    if (controller.disposed()) return;
-    this.pending.add(controller);
-    if (this.rafPending) return;
-    this.rafPending = true;
-    const scheduleFrame =
-      typeof globalThis.requestAnimationFrame === "function"
-        ? globalThis.requestAnimationFrame
-        : (cb: FrameRequestCallback) => {
-            queueMicrotask(() => cb(0));
-            return 0;
-          };
-    this.rafId = scheduleFrame(() => {
-      this.rafPending = false;
-      this.rafId = undefined;
-      this.flush();
-    });
-  }
-
-  unschedule(controller: InlineController): void {
-    this.pending.delete(controller);
-    if (
-      this.pending.size === 0 &&
-      this.rafPending &&
-      this.rafId !== undefined &&
-      typeof globalThis.cancelAnimationFrame === "function"
-    ) {
-      globalThis.cancelAnimationFrame(this.rafId);
-      this.rafPending = false;
-      this.rafId = undefined;
-    }
-  }
-
-  private receive(entries: readonly ResizeObserverEntry[]): void {
-    let anyChanged = false;
-    for (const entry of entries) {
-      const set = this.targets.get(entry.target);
-      if (!set) continue;
+  let entry = map.get(target);
+  if (!entry) {
+    const observations = new Set<InlineObservation>();
+    const stop = coordinator.measure(target, (roEntry) => {
       const inlineSize =
-        entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-      for (const obs of Array.from(set)) {
-        if (obs.controller.disposed()) continue;
+        roEntry.contentBoxSize?.[0]?.inlineSize ?? roEntry.contentRect.width;
+      for (const obs of Array.from(observations)) {
         if (
           obs.lastInlineSize === undefined ||
           Math.abs(inlineSize - obs.lastInlineSize) >= resizeDeltaThreshold
         ) {
           obs.lastInlineSize = inlineSize;
           obs.onResize(inlineSize);
-          this.pending.add(obs.controller);
-          anyChanged = true;
+          obs.onInvalidate();
         }
       }
-    }
-    if (anyChanged && !this.rafPending) {
-      this.rafPending = true;
-      const scheduleFrame =
-        typeof globalThis.requestAnimationFrame === "function"
-          ? globalThis.requestAnimationFrame
-          : (cb: FrameRequestCallback) => {
-              queueMicrotask(() => cb(0));
-              return 0;
-            };
-      this.rafId = scheduleFrame(() => {
-        this.rafPending = false;
-        this.rafId = undefined;
-        this.flush();
-      });
-    }
+    });
+    entry = { stop, observations };
+    map.set(target, entry);
   }
-
-  private flush(): void {
-    const batch = Array.from(this.pending);
-    this.pending.clear();
-    for (const controller of batch) {
-      if (!controller.disposed()) {
-        controller.update();
-      }
+  const obs: InlineObservation = {
+    lastInlineSize: undefined,
+    onResize,
+    onInvalidate,
+  };
+  entry.observations.add(obs);
+  return () => {
+    const currentMap = multiplexedTargets.get(coordinator);
+    const current = currentMap?.get(target);
+    if (!current?.observations.delete(obs)) return;
+    if (current.observations.size === 0) {
+      current.stop();
+      currentMap?.delete(target);
     }
-  }
-}
-
-const coordinators = new WeakMap<Document, InlineCoordinator>();
-
-function inlineCoordinator(doc: Document): InlineCoordinator {
-  let coord = coordinators.get(doc);
-  if (!coord) {
-    coord = new InlineCoordinator(doc);
-    coordinators.set(doc, coord);
-  }
-  return coord;
+  };
 }
 
 /* ============================================================================
@@ -610,6 +532,7 @@ function buildMonoParts(
     const elem = child as HTMLElement;
     const inlineKind = elem.getAttribute(inlineAttribute);
     if (inlineKind === "break") {
+      if (isSkippedInBreakFlat(elem, ignoreElement)) continue;
       const flatLength = measureBreakFlatLength(elem, ignoreElement);
       const explicitIndent = parseFiniteNumber(
         elem.getAttribute(indentAttribute),
@@ -683,16 +606,26 @@ function monoSuffixBeforeBreak(
    Ownership validation and cleanup
    ============================================================================ */
 
+function collectManagedNodes(root: Element): Element[] {
+  const seen = new Set<Element>([root]);
+  for (const el of collectByInlineAttr(root, "group")) seen.add(el);
+  for (const el of collectByInlineAttr(root, "break")) seen.add(el);
+  return Array.from(seen);
+}
+
 function checkClaims(
   root: Element,
   owner: Claimant,
   ignoreOwner?: Claimant,
-): Element[] {
-  const rootConflict = conflict(owner, root, containerChildren);
-  if (rootConflict && rootConflict.holder !== ignoreOwner) {
-    throw new Error(
-      `This element already belongs to ${rootConflict.holder.name}. ${rootConflict.holder.remedy}`,
-    );
+): { ancestors: Element[]; managed: Element[] } {
+  const managed = collectManagedNodes(root);
+  for (const node of managed) {
+    const found = conflict(owner, node, containerChildren);
+    if (found && found.holder !== ignoreOwner) {
+      throw new Error(
+        `This element already belongs to ${found.holder.name}. ${found.holder.remedy}`,
+      );
+    }
   }
   const ancestors: Element[] = [];
   for (
@@ -708,7 +641,7 @@ function checkClaims(
     }
     ancestors.push(each);
   }
-  return ancestors;
+  return { ancestors, managed };
 }
 
 const validationInlineOwner: Claimant = {
@@ -746,8 +679,10 @@ export function registerInline(
     name: "another InlineSwitcher registration",
     remedy: "Dispose that registration first",
   };
-  const ancestors = checkClaims(root, owner);
-  claim(owner, root, containerChildren);
+  const { ancestors, managed } = checkClaims(root, owner);
+  for (const node of managed) {
+    claim(owner, node, containerChildren);
+  }
   for (const ancestor of ancestors) {
     claim(owner, ancestor, beneath);
   }
@@ -758,22 +693,57 @@ export function registerInline(
       ? "monospace"
       : "proportional");
 
-  const coordinator = inlineCoordinator(doc);
+  const coordinator = doc.defaultView ? switcherCoordinator(doc) : undefined;
   const fontAbort = new AbortController();
   const ownedBreaks = new Set<Element>();
   const ownedGroups = new Set<Element>();
+  for (const node of managed) {
+    if (node !== root) {
+      const kind = node.getAttribute(inlineAttribute);
+      if (kind === "group") ownedGroups.add(node);
+      else if (kind === "break") ownedBreaks.add(node);
+    }
+  }
   const stopObservers: Array<() => void> = [];
 
   let disposed = false;
   let dirty = true;
+  let rafPending = false;
+  let rafId: number | undefined;
 
-  // Shared controller handle for coordinator.
-  const controller: InlineController = {
-    disposed: () => disposed,
-    update: () => runLayout(),
-  };
+  function scheduleLayout(): void {
+    if (disposed || rafPending) return;
+    rafPending = true;
+    const scheduleFrame =
+      typeof globalThis.requestAnimationFrame === "function"
+        ? globalThis.requestAnimationFrame
+        : (cb: FrameRequestCallback) => {
+            queueMicrotask(() => cb(0));
+            return 0;
+          };
+    rafId = scheduleFrame(() => {
+      rafPending = false;
+      rafId = undefined;
+      runLayout();
+    });
+  }
+
+  function cancelScheduledLayout(): void {
+    if (rafPending && rafId !== undefined) {
+      if (typeof globalThis.cancelAnimationFrame === "function") {
+        globalThis.cancelAnimationFrame(rafId);
+      }
+      rafPending = false;
+      rafId = undefined;
+    }
+  }
+
+  const decision: Decision | undefined = coordinator?.decide(() =>
+    scheduleLayout(),
+  );
 
   let probe: HTMLElement | undefined;
+  let probeHolder: HTMLElement | undefined;
   let stopProbeObserver: (() => void) | undefined;
   let observedRootWidth: number | undefined;
   let observedProbeWidth: number | undefined;
@@ -785,33 +755,53 @@ export function registerInline(
 
   function bindProbeObserver(el: HTMLElement): void {
     stopProbeObserver?.();
+    stopProbeObserver = undefined;
     observedProbeWidth = undefined;
-    stopProbeObserver = coordinator.observe(el, controller, (inlineSize) => {
-      observedProbeWidth = inlineSize;
-      if (mode === "proportional") invalidate();
-    });
+    if (!coordinator || !decision) return;
+    stopProbeObserver = observeInlineTarget(
+      coordinator,
+      el,
+      (inlineSize) => {
+        observedProbeWidth = inlineSize;
+        if (mode === "proportional") invalidate();
+      },
+      () => decision.invalidate(),
+    );
   }
 
   function ensureProbe(): HTMLElement {
-    if (probe && probe.parentElement === root) return probe;
-    const el =
-      probe ??
-      (() => {
-        const created = doc.createElement("span") as HTMLElement;
-        created.setAttribute(
-          mechanicalAttribute,
-          mode === "monospace" ? "inline-ruler" : "inline-indent",
-        );
-        created.setAttribute("aria-hidden", "true");
-        created.setAttribute("inert", "");
-        created.setAttribute(uncopiedAttribute, "");
-        return created;
-      })();
-    if (mode === "monospace") root.prepend(el);
-    else root.append(el);
-    probe = el;
-    bindProbeObserver(el);
-    return el;
+    if (probe && probeHolder && probeHolder.parentElement === root) {
+      return probe;
+    }
+    if (!probe || !probeHolder) {
+      if (mode === "monospace") {
+        const clip = doc.createElement("span") as HTMLElement;
+        clip.setAttribute(mechanicalAttribute, "inline-ruler-clip");
+        clip.setAttribute("aria-hidden", "true");
+        clip.setAttribute("inert", "");
+        clip.setAttribute(uncopiedAttribute, "");
+        const ruler = doc.createElement("span") as HTMLElement;
+        ruler.setAttribute(mechanicalAttribute, "inline-ruler");
+        ruler.setAttribute("aria-hidden", "true");
+        ruler.setAttribute("inert", "");
+        ruler.setAttribute(uncopiedAttribute, "");
+        clip.append(ruler);
+        probeHolder = clip;
+        probe = ruler;
+      } else {
+        const indent = doc.createElement("span") as HTMLElement;
+        indent.setAttribute(mechanicalAttribute, "inline-indent");
+        indent.setAttribute("aria-hidden", "true");
+        indent.setAttribute("inert", "");
+        indent.setAttribute(uncopiedAttribute, "");
+        probeHolder = indent;
+        probe = indent;
+      }
+    }
+    if (mode === "monospace") root.prepend(probeHolder);
+    else root.append(probeHolder);
+    bindProbeObserver(probe);
+    return probe;
   }
 
   function readIndentStep(indentProbe: HTMLElement): number {
@@ -840,6 +830,7 @@ export function registerInline(
         if (root.contains(groupEl)) {
           removeAttrIfPresent(groupEl, inlineStateAttribute);
         }
+        releaseClaim(owner, groupEl);
         ownedGroups.delete(groupEl);
       }
     }
@@ -848,8 +839,15 @@ export function registerInline(
         if (root.contains(breakEl)) {
           clearOwnedBreak(breakEl, ownedBreaks);
         }
+        releaseClaim(owner, breakEl);
         ownedBreaks.delete(breakEl);
       }
+    }
+    for (const groupEl of nextGroups) {
+      if (groupEl !== root) claim(owner, groupEl, containerChildren);
+    }
+    for (const breakEl of nextBreaks) {
+      claim(owner, breakEl, containerChildren);
     }
   }
 
@@ -983,19 +981,27 @@ export function registerInline(
     visitGroup(propRootAst, 0, 0);
     reconcileOwnership(nextGroups, nextBreaks);
 
-    options?.onUpdate?.({
+    const report: InlineReport = {
       mode: "proportional",
       availableWidth: availablePx,
       rootFlatWidth: propRootAst.flatWidth,
       groups: groupReports,
-    });
+    };
+    if (options?.onUpdate) {
+      if (coordinator) coordinator.publish(() => options.onUpdate!(report));
+      else options.onUpdate(report);
+    }
   }
 
   function layoutMonospace(): void {
     const ruler = ensureProbe();
-    const measuredRulerW = readBoxWidth(ruler);
     const rulerW =
-      measuredRulerW > 0 ? measuredRulerW : (observedProbeWidth ?? 0);
+      !dirty && observedProbeWidth !== undefined && observedProbeWidth > 0
+        ? observedProbeWidth
+        : (() => {
+            const measured = readBoxWidth(ruler);
+            return measured > 0 ? measured : (observedProbeWidth ?? 0);
+          })();
     if (!(rulerW > 0)) return;
     const ch = rulerW / rulerColumns;
 
@@ -1127,13 +1133,17 @@ export function registerInline(
     }
     reconcileOwnership(nextGroups, nextBreaks);
 
-    options?.onUpdate?.({
+    const report: InlineReport = {
       mode: "monospace",
       availableWidth: baseCols,
       rootFlatWidth: maxRootFlat,
       groups: groupReports,
       columns: baseCols,
-    });
+    };
+    if (options?.onUpdate) {
+      if (coordinator) coordinator.publish(() => options.onUpdate!(report));
+      else options.onUpdate(report);
+    }
   }
 
   function runLayout(): void {
@@ -1143,20 +1153,32 @@ export function registerInline(
   }
 
   ensureProbe();
-  stopObservers.push(
-    coordinator.observe(root, controller, (inlineSize) => {
-      observedRootWidth = inlineSize;
-    }),
-  );
+  if (coordinator && decision) {
+    stopObservers.push(
+      observeInlineTarget(
+        coordinator,
+        root,
+        (inlineSize) => {
+          observedRootWidth = inlineSize;
+        },
+        () => decision.invalidate(),
+      ),
+    );
 
-  if (options?.observeTargets) {
-    for (const target of options.observeTargets) {
-      if (target === root || target === probe) continue;
-      stopObservers.push(
-        coordinator.observe(target, controller, () => {
-          // Resizing an auxiliary container (such as a collapsible fold) triggers re-layout.
-        }),
-      );
+    if (options?.observeTargets) {
+      for (const target of options.observeTargets) {
+        if (target === root || target === probe) continue;
+        stopObservers.push(
+          observeInlineTarget(
+            coordinator,
+            target,
+            () => {
+              // Resizing an auxiliary container (such as a collapsible fold) triggers re-layout.
+            },
+            () => decision.invalidate(),
+          ),
+        );
+      }
     }
   }
 
@@ -1189,7 +1211,8 @@ export function registerInline(
       void fonts.ready.then(() => {
         if (disposed || fontAbort.signal.aborted) return;
         invalidate();
-        coordinator.schedule(controller);
+        if (decision) decision.invalidate();
+        else runLayout();
       });
     }
   }
@@ -1200,6 +1223,8 @@ export function registerInline(
     owner,
     refresh(): void {
       if (disposed) return;
+      checkClaims(root, owner, owner);
+      cancelScheduledLayout();
       invalidate();
       runLayout();
     },
@@ -1207,7 +1232,8 @@ export function registerInline(
       if (disposed) return;
       disposed = true;
       fontAbort.abort();
-      coordinator.unschedule(controller);
+      cancelScheduledLayout();
+      decision?.stop();
       stopProbeObserver?.();
       stopProbeObserver = undefined;
       for (const stop of stopObservers) stop();
@@ -1221,6 +1247,7 @@ export function registerInline(
         if (root.contains(groupEl)) {
           removeAttrIfPresent(groupEl, inlineStateAttribute);
         }
+        releaseClaim(owner, groupEl);
       }
       for (const groupEl of collectByInlineAttr(root, "group")) {
         removeAttrIfPresent(groupEl, inlineStateAttribute);
@@ -1229,6 +1256,7 @@ export function registerInline(
         if (root.contains(breakEl)) {
           clearOwnedBreak(breakEl, ownedBreaks);
         }
+        releaseClaim(owner, breakEl);
       }
       for (const breakEl of collectByInlineAttr(root, "break")) {
         clearOwnedBreak(breakEl, ownedBreaks);
@@ -1236,7 +1264,8 @@ export function registerInline(
       ownedGroups.clear();
       ownedBreaks.clear();
 
-      probe?.remove();
+      probeHolder?.remove();
+      probeHolder = undefined;
       probe = undefined;
 
       releaseClaim(owner, root);

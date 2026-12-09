@@ -320,6 +320,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     const inlineCss = read("@design-axioms/layout/inline.css");
     assert.doesNotMatch(inlineCss, /@import/);
     assert.match(inlineCss, /\\[data-axm-mechanical\\]/);
+    assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler-clip"?\\]/);
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler"?\\]/);
     assert.match(inlineCss, /\\[data-axm="?InlineSwitcher"?\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]/);

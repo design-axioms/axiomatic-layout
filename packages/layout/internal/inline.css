@@ -62,13 +62,26 @@
   display: inline !important;
 }
 
-/* Monospace 100ch ruler and proportional zero-height indent probe. */
+/* Monospace 100ch ruler (isolated inside a 0x0 strictly-contained clip holder
+   so it never widens scrollable overflow) and proportional zero-height indent probe. */
+[data-axm-mechanical="inline-ruler-clip"] {
+  display: block;
+  inline-size: 0;
+  block-size: 0;
+  contain: strict;
+  overflow: hidden;
+}
+
 [data-axm-mechanical="inline-ruler"] {
   display: block;
   inline-size: 100ch;
   block-size: 1px;
   white-space: pre;
-  overflow: hidden;
+}
+
+[data-axm-mechanical="inline-ruler-clip"]
+  > [data-axm-mechanical="inline-ruler"] {
+  position: static;
 }
 
 [data-axm-mechanical="inline-indent"] {
