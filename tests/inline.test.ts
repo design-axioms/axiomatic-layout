@@ -785,3 +785,102 @@ test('claims refusal and <axiomatic-layout> integration for data-axm="InlineSwit
 
   reg.dispose();
 });
+
+test("Codex regressions: probe rebind on replaceChildren, ownership release on move, ignored elements in proportional range, and 0px indent step", () => {
+  const doc = new InlineFakeDocument();
+  doc.pxPerChar = 10;
+  doc.indentStepPx = 0; // Valid zero-width --axm-inline-indent-step: 0px
+
+  // 1. Valid 0px indent step + ignored elements excluded in proportional mode:
+  //    outer ("fn(" = 30px) + break + inner ("abc" = 30px + 200px ignored badge) + tail ("xyz" = 30px)
+  //    With 0px indent step and ignored badge excluded, inner fits at 70px (0 + 30 + 30 = 60 <= 70).
+  const root = makeInlineEl(doc, "div", { "data-axm": "InlineSwitcher" });
+  root.clientWidth = 70;
+
+  const badge = makeInlineEl(
+    doc,
+    "span",
+    { class: "ignored-badge" },
+    "TWENTY_CHAR_BADGE_20",
+  );
+  const uncopied = makeInlineEl(
+    doc,
+    "span",
+    { "data-uncopied": "" },
+    "TEN_CHARS_",
+  );
+  const inner = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group", "data-axm-indent": "1" },
+    "abc",
+    badge,
+  );
+  const outer = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group", "data-axm-indent": "1" },
+    "fn(",
+    makeInlineEl(doc, "span", { "data-axm-inline": "break" }),
+    inner,
+    uncopied,
+    "xyz",
+  );
+  root.append(outer);
+  doc.body.append(root);
+
+  const reg = installInline(root as unknown as HTMLElement, {
+    ignoreElement: (el) => el.getAttribute("class") === "ignored-badge",
+  });
+  // outer (90px > 70px) breaks, inner (30px + suffix 30px = 60px at lineX=0 because indentStepPx=0) stays flat!
+  assert.equal(outer.getAttribute("data-axm-inline-state"), "break");
+  assert.equal(inner.getAttribute("data-axm-inline-state"), "flat");
+
+  // 2. Replace root children (detaching probe) -> refresh() -> probe rebinds to ResizeObserver
+  const oldProbe = root.children.find((c) =>
+    c.hasAttribute("data-axm-mechanical"),
+  )!;
+  for (const child of [...root.children]) child.remove();
+  const movedGroup = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group" },
+    "alpha",
+    makeInlineEl(doc, "span", { "data-axm-inline": "break" }, " "),
+    "beta",
+  );
+  root.append(movedGroup);
+  reg.refresh();
+  const newProbe = root.children.find((c) =>
+    c.hasAttribute("data-axm-mechanical"),
+  )!;
+  const observer = Deliveries.created.at(-1)!;
+  assert.ok(observer.targets.has(newProbe));
+  assert.ok(newProbe === oldProbe || !observer.targets.has(oldProbe));
+
+  // Resizing newProbe triggers invalidation and re-layout!
+  doc.pxPerChar = 20;
+  withRafQueue((flush) => {
+    observer.deliver([newProbe, 10, 0]);
+    flush();
+  });
+  assert.equal(movedGroup.getAttribute("data-axm-inline-state"), "break");
+
+  // 3. Moving movedGroup to a destination root + refreshing both releases cleanup ownership
+  doc.pxPerChar = 10;
+  const destRoot = makeInlineEl(doc, "div", { "data-axm": "InlineSwitcher" });
+  destRoot.clientWidth = 500;
+  doc.body.append(destRoot);
+  destRoot.append(movedGroup);
+  reg.refresh();
+  const destReg = installInline(destRoot as unknown as HTMLElement);
+  assert.equal(movedGroup.getAttribute("data-axm-inline-state"), "flat");
+
+  // Disposing source registration must NOT strip destination group's state!
+  reg.dispose();
+  assert.equal(movedGroup.getAttribute("data-axm-inline-state"), "flat");
+
+  destReg.dispose();
+  assert.equal(movedGroup.hasAttribute("data-axm-inline-state"), false);
+  assert.equal(observer.targets.size, 0);
+});

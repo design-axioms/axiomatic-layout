@@ -104,6 +104,7 @@ function isIgnoredElement(
   ignoreElement?: (element: Element) => boolean,
 ): boolean {
   if (el.hasAttribute(mechanicalAttribute)) return true;
+  if (el.hasAttribute("hidden")) return true;
   if (el.getAttribute(inlineAttribute) === "source") return true;
   if (el.hasAttribute(uncopiedAttribute)) return true;
   return ignoreElement ? ignoreElement(el) : false;
@@ -114,6 +115,7 @@ function isSkippedInBreakFlat(
   ignoreElement?: (element: Element) => boolean,
 ): boolean {
   if (el.hasAttribute(mechanicalAttribute)) return true;
+  if (el.hasAttribute("hidden")) return true;
   if (el.getAttribute(inlineAttribute) === "source") return true;
   return ignoreElement ? ignoreElement(el) : false;
 }
@@ -322,6 +324,7 @@ interface PropGroupAst {
   readonly isSyntheticRoot: boolean;
   readonly indentDelta: number;
   readonly parts: PropPart[];
+  readonly hasIgnored: boolean;
   flatWidth: number;
   suffixBeforeBreak: number;
 }
@@ -330,14 +333,20 @@ function buildPropParts(
   container: Element,
   parts: PropPart[],
   ignoreElement?: (element: Element) => boolean,
-): void {
+): boolean {
+  let hasIgnored = false;
   for (const child of Array.from(container.childNodes)) {
     if (child.nodeType === 1) {
       const elem = child as HTMLElement;
-      if (isIgnoredElement(elem, ignoreElement)) continue;
+      if (isIgnoredElement(elem, ignoreElement)) {
+        if (!elem.hasAttribute(mechanicalAttribute)) hasIgnored = true;
+        continue;
+      }
       const inlineKind = elem.getAttribute(inlineAttribute);
       if (inlineKind === "group") {
-        parts.push({ kind: "group", ast: buildPropGroup(elem, ignoreElement) });
+        const childAst = buildPropGroup(elem, ignoreElement);
+        if (childAst.hasIgnored) hasIgnored = true;
+        parts.push({ kind: "group", ast: childAst });
         continue;
       }
       if (inlineKind === "break") {
@@ -350,12 +359,13 @@ function buildPropParts(
         continue;
       }
       if (containsGroupOrBreak(elem, ignoreElement)) {
-        buildPropParts(elem, parts, ignoreElement);
+        if (buildPropParts(elem, parts, ignoreElement)) hasIgnored = true;
         continue;
       }
     }
     parts.push({ kind: "leaf", node: child, width: 0 });
   }
+  return hasIgnored;
 }
 
 function buildPropGroup(
@@ -364,13 +374,14 @@ function buildPropGroup(
   isSyntheticRoot = false,
 ): PropGroupAst {
   const parts: PropPart[] = [];
-  buildPropParts(groupEl, parts, ignoreElement);
+  const hasIgnored = buildPropParts(groupEl, parts, ignoreElement);
   const indentDelta = parseFiniteNumber(groupEl.getAttribute(indentAttribute));
   return {
     el: groupEl,
     isSyntheticRoot,
     indentDelta: indentDelta ?? 0,
     parts,
+    hasIgnored,
     flatWidth: 0,
     suffixBeforeBreak: 0,
   };
@@ -414,50 +425,99 @@ function measurePropAstFlat(
   range: Range | undefined,
 ): void {
   const bounds = authoredBounds(ast.el);
-  if (!bounds) {
-    ast.flatWidth = 0;
-  } else if (range) {
-    range.setStartBefore(bounds.first);
-    range.setEndAfter(bounds.last);
-    ast.flatWidth = range.getBoundingClientRect().width;
-  } else {
-    ast.flatWidth = readBoxWidth(ast.el);
-  }
   ast.suffixBeforeBreak = parentSuffixPx;
 
-  for (let i = 0; i < ast.parts.length; i++) {
-    const part = ast.parts[i]!;
+  for (const part of ast.parts) {
     if (part.kind === "leaf") {
       part.width = measurePropNodeWidth(part.node, range);
     } else if (part.kind === "break") {
       part.width = measurePropNodeWidth(part.el, range);
+    }
+  }
+
+  if (!ast.hasIgnored) {
+    if (!bounds) {
+      ast.flatWidth = 0;
+    } else if (range) {
+      range.setStartBefore(bounds.first);
+      range.setEndAfter(bounds.last);
+      ast.flatWidth = range.getBoundingClientRect().width;
     } else {
-      let nextBreakEl: HTMLElement | undefined;
+      ast.flatWidth = readBoxWidth(ast.el);
+    }
+  } else {
+    const computeFlat = (g: PropGroupAst): number => {
+      for (const p of g.parts) {
+        if (p.kind === "leaf") p.width = measurePropNodeWidth(p.node, range);
+        else if (p.kind === "break")
+          p.width = measurePropNodeWidth(p.el, range);
+      }
+      if (!g.hasIgnored) {
+        const gBounds = authoredBounds(g.el);
+        if (!gBounds) g.flatWidth = 0;
+        else if (range) {
+          range.setStartBefore(gBounds.first);
+          range.setEndAfter(gBounds.last);
+          g.flatWidth = range.getBoundingClientRect().width;
+        } else {
+          g.flatWidth = readBoxWidth(g.el);
+        }
+        return g.flatWidth;
+      }
+      let total = 0;
+      for (const p of g.parts) {
+        if (p.kind === "group") total += computeFlat(p.ast);
+        else total += p.width;
+      }
+      g.flatWidth = total;
+      return total;
+    };
+    computeFlat(ast);
+  }
+
+  for (let i = 0; i < ast.parts.length; i++) {
+    const part = ast.parts[i]!;
+    if (part.kind !== "group") continue;
+
+    let nextBreakEl: HTMLElement | undefined;
+    for (let j = i + 1; j < ast.parts.length; j++) {
+      const candidate = ast.parts[j]!;
+      if (candidate.kind === "break") {
+        nextBreakEl = candidate.el;
+        break;
+      }
+    }
+
+    let childSuffix = 0;
+    if (ast.hasIgnored) {
+      let hitBreak = false;
       for (let j = i + 1; j < ast.parts.length; j++) {
         const candidate = ast.parts[j]!;
         if (candidate.kind === "break") {
-          nextBreakEl = candidate.el;
+          hitBreak = true;
           break;
         }
+        childSuffix +=
+          candidate.kind === "group"
+            ? candidate.ast.flatWidth
+            : candidate.width;
       }
-      let childSuffix = 0;
-      if (nextBreakEl) {
-        if (range) {
-          range.setStartAfter(part.ast.el);
-          range.setEndBefore(nextBreakEl);
-          childSuffix = range.getBoundingClientRect().width;
-        }
-      } else {
-        if (range && bounds) {
-          range.setStartAfter(part.ast.el);
-          range.setEndAfter(bounds.last);
-          childSuffix = range.getBoundingClientRect().width + parentSuffixPx;
-        } else {
-          childSuffix = parentSuffixPx;
-        }
+      if (!hitBreak) childSuffix += parentSuffixPx;
+    } else if (nextBreakEl) {
+      if (range) {
+        range.setStartAfter(part.ast.el);
+        range.setEndBefore(nextBreakEl);
+        childSuffix = range.getBoundingClientRect().width;
       }
-      measurePropAstFlat(part.ast, childSuffix, range);
+    } else if (range && bounds) {
+      range.setStartAfter(part.ast.el);
+      range.setEndAfter(bounds.last);
+      childSuffix = range.getBoundingClientRect().width + parentSuffixPx;
+    } else {
+      childSuffix = parentSuffixPx;
     }
+
+    measurePropAstFlat(part.ast, childSuffix, range);
   }
 }
 
@@ -714,6 +774,7 @@ export function registerInline(
   };
 
   let probe: HTMLElement | undefined;
+  let stopProbeObserver: (() => void) | undefined;
   let observedRootWidth: number | undefined;
   let observedProbeWidth: number | undefined;
 
@@ -722,20 +783,74 @@ export function registerInline(
   let indentStepPx = defaultIndentStepPx;
   let monoLines: MonoLineEntry[] = [];
 
+  function bindProbeObserver(el: HTMLElement): void {
+    stopProbeObserver?.();
+    observedProbeWidth = undefined;
+    stopProbeObserver = coordinator.observe(el, controller, (inlineSize) => {
+      observedProbeWidth = inlineSize;
+      if (mode === "proportional") invalidate();
+    });
+  }
+
   function ensureProbe(): HTMLElement {
     if (probe && probe.parentElement === root) return probe;
-    const el = doc.createElement("span") as HTMLElement;
-    el.setAttribute(
-      mechanicalAttribute,
-      mode === "monospace" ? "inline-ruler" : "inline-indent",
-    );
-    el.setAttribute("aria-hidden", "true");
-    el.setAttribute("inert", "");
-    el.setAttribute(uncopiedAttribute, "");
+    const el =
+      probe ??
+      (() => {
+        const created = doc.createElement("span") as HTMLElement;
+        created.setAttribute(
+          mechanicalAttribute,
+          mode === "monospace" ? "inline-ruler" : "inline-indent",
+        );
+        created.setAttribute("aria-hidden", "true");
+        created.setAttribute("inert", "");
+        created.setAttribute(uncopiedAttribute, "");
+        return created;
+      })();
     if (mode === "monospace") root.prepend(el);
     else root.append(el);
     probe = el;
+    bindProbeObserver(el);
     return el;
+  }
+
+  function readIndentStep(indentProbe: HTMLElement): number {
+    if (observedProbeWidth !== undefined) {
+      return observedProbeWidth;
+    }
+    const rectFn = (indentProbe as Partial<HTMLElement>).getBoundingClientRect;
+    if (typeof rectFn === "function" && root.isConnected !== false) {
+      const hasLayout =
+        typeof root.getClientRects === "function"
+          ? root.getClientRects().length > 0
+          : computeInitialInnerWidth(root) > 0;
+      if (hasLayout) {
+        return Math.max(0, rectFn.call(indentProbe).width);
+      }
+    }
+    return defaultIndentStepPx;
+  }
+
+  function reconcileOwnership(
+    nextGroups: Set<Element>,
+    nextBreaks: Set<Element>,
+  ): void {
+    for (const groupEl of Array.from(ownedGroups)) {
+      if (!nextGroups.has(groupEl)) {
+        if (root.contains(groupEl)) {
+          removeAttrIfPresent(groupEl, inlineStateAttribute);
+        }
+        ownedGroups.delete(groupEl);
+      }
+    }
+    for (const breakEl of Array.from(ownedBreaks)) {
+      if (!nextBreaks.has(breakEl)) {
+        if (root.contains(breakEl)) {
+          clearOwnedBreak(breakEl, ownedBreaks);
+        }
+        ownedBreaks.delete(breakEl);
+      }
+    }
   }
 
   function invalidate(): void {
@@ -748,10 +863,7 @@ export function registerInline(
     if (dirty || !propRootAst) {
       root.setAttribute(measuringAttribute, "flat");
       try {
-        const measuredProbeW = readBoxWidth(indentProbe);
-        const probeW =
-          measuredProbeW > 0 ? measuredProbeW : (observedProbeWidth ?? 0);
-        indentStepPx = probeW > 0 ? probeW : defaultIndentStepPx;
+        indentStepPx = readIndentStep(indentProbe);
 
         const isGroup = root.getAttribute(inlineAttribute) === "group";
         const ast = buildPropGroup(root, options?.ignoreElement, !isGroup);
@@ -772,12 +884,16 @@ export function registerInline(
         : computeInitialInnerWidth(root);
 
     const groupReports: InlineGroupReport[] = [];
+    const nextGroups = new Set<Element>();
+    const nextBreaks = new Set<Element>();
 
     const markGroupFlat = (group: PropGroupAst): void => {
+      nextGroups.add(group.el);
       ownedGroups.add(group.el);
       setAttrIfChanged(group.el, inlineStateAttribute, "flat");
       for (const part of group.parts) {
         if (part.kind === "break") {
+          nextBreaks.add(part.el);
           clearOwnedBreak(part.el, ownedBreaks);
         } else if (part.kind === "group") {
           markGroupFlat(part.ast);
@@ -797,6 +913,7 @@ export function registerInline(
             cursorX += part.width;
           } else if (part.kind === "break") {
             const units = part.explicitIndent ?? baseIndentUnits;
+            nextBreaks.add(part.el);
             setAttrIfChanged(part.el, inlineActiveAttribute, "");
             ownedBreaks.add(part.el);
             setStyleProperty(
@@ -812,6 +929,7 @@ export function registerInline(
         return cursorX;
       }
 
+      nextGroups.add(group.el);
       ownedGroups.add(group.el);
       const fitsFlat =
         lineXPx + group.flatWidth + group.suffixBeforeBreak <=
@@ -846,6 +964,7 @@ export function registerInline(
           cursorX += part.width;
         } else if (part.kind === "break") {
           const units = part.explicitIndent ?? childIndentUnits;
+          nextBreaks.add(part.el);
           setAttrIfChanged(part.el, inlineActiveAttribute, "");
           ownedBreaks.add(part.el);
           setStyleProperty(
@@ -862,6 +981,7 @@ export function registerInline(
     };
 
     visitGroup(propRootAst, 0, 0);
+    reconcileOwnership(nextGroups, nextBreaks);
 
     options?.onUpdate?.({
       mode: "proportional",
@@ -905,13 +1025,17 @@ export function registerInline(
       Math.floor((rootInnerWidth + monospaceAllowance) / ch),
     );
     const groupReports: InlineGroupReport[] = [];
+    const nextGroups = new Set<Element>();
+    const nextBreaks = new Set<Element>();
     let maxRootFlat = 0;
 
     const markMonoFlat = (group: MonoGroupAst): void => {
+      nextGroups.add(group.el);
       ownedGroups.add(group.el);
       setAttrIfChanged(group.el, inlineStateAttribute, "flat");
       for (const part of group.parts) {
         if (part.kind === "break") {
+          nextBreaks.add(part.el);
           clearOwnedBreak(part.el, ownedBreaks);
         } else if (part.kind === "group") {
           markMonoFlat(part.ast);
@@ -933,12 +1057,14 @@ export function registerInline(
           col += part.length;
         } else if (part.kind === "break") {
           const indentCols = part.explicitIndent ?? baseIndent;
+          nextBreaks.add(part.el);
           setAttrIfChanged(part.el, inlineActiveAttribute, "");
           ownedBreaks.add(part.el);
           setStyleProperty(part.el, indentProperty, `${indentCols}ch`);
           col = indentCols;
         } else {
           const group = part.ast;
+          nextGroups.add(group.el);
           ownedGroups.add(group.el);
           const after = monoSuffixBeforeBreak(parts, i, enclosingSuffix);
           if (col + group.flatWidth + after <= maxCols) {
@@ -970,18 +1096,36 @@ export function registerInline(
       return col;
     };
 
+    const collectLineNodes = (parts: readonly MonoPart[]): void => {
+      for (const part of parts) {
+        if (part.kind === "break") {
+          nextBreaks.add(part.el);
+          ownedBreaks.add(part.el);
+        } else if (part.kind === "group") {
+          nextGroups.add(part.ast.el);
+          ownedGroups.add(part.ast.el);
+          collectLineNodes(part.ast.parts);
+        }
+      }
+    };
+
     for (const line of monoLines) {
       if (line.flatWidth > maxRootFlat) maxRootFlat = line.flatWidth;
       const resolvedPx = options?.availableWidth
         ? options.availableWidth(line.el, rootInnerWidth, ch)
         : rootInnerWidth;
-      if (resolvedPx === undefined || !(resolvedPx > 0)) continue;
+      if (resolvedPx === undefined || !(resolvedPx > 0)) {
+        // Keep nodes inside a temporarily collapsed/skipped line owned until removed.
+        collectLineNodes(line.parts);
+        continue;
+      }
       const lineCols = Math.max(
         1,
         Math.floor((resolvedPx + monospaceAllowance) / ch),
       );
       visitMonoParts(line.parts, 0, lineCols, 0, 0);
     }
+    reconcileOwnership(nextGroups, nextBreaks);
 
     options?.onUpdate?.({
       mode: "monospace",
@@ -998,20 +1142,16 @@ export function registerInline(
     else layoutProportional();
   }
 
-  const probeEl = ensureProbe();
+  ensureProbe();
   stopObservers.push(
     coordinator.observe(root, controller, (inlineSize) => {
       observedRootWidth = inlineSize;
-    }),
-    coordinator.observe(probeEl, controller, (inlineSize) => {
-      observedProbeWidth = inlineSize;
-      if (mode === "proportional") invalidate();
     }),
   );
 
   if (options?.observeTargets) {
     for (const target of options.observeTargets) {
-      if (target === root || target === probeEl) continue;
+      if (target === root || target === probe) continue;
       stopObservers.push(
         coordinator.observe(target, controller, () => {
           // Resizing an auxiliary container (such as a collapsible fold) triggers re-layout.
@@ -1068,6 +1208,8 @@ export function registerInline(
       disposed = true;
       fontAbort.abort();
       coordinator.unschedule(controller);
+      stopProbeObserver?.();
+      stopProbeObserver = undefined;
       for (const stop of stopObservers) stop();
       stopObservers.length = 0;
 
@@ -1076,13 +1218,17 @@ export function registerInline(
         removeAttrIfPresent(root, inlineStateAttribute);
       }
       for (const groupEl of ownedGroups) {
-        removeAttrIfPresent(groupEl, inlineStateAttribute);
+        if (root.contains(groupEl)) {
+          removeAttrIfPresent(groupEl, inlineStateAttribute);
+        }
       }
       for (const groupEl of collectByInlineAttr(root, "group")) {
         removeAttrIfPresent(groupEl, inlineStateAttribute);
       }
       for (const breakEl of ownedBreaks) {
-        clearOwnedBreak(breakEl, ownedBreaks);
+        if (root.contains(breakEl)) {
+          clearOwnedBreak(breakEl, ownedBreaks);
+        }
       }
       for (const breakEl of collectByInlineAttr(root, "break")) {
         clearOwnedBreak(breakEl, ownedBreaks);
