@@ -696,6 +696,7 @@ export function registerInline(
   const coordinator = doc.defaultView ? switcherCoordinator(doc) : undefined;
   const fontAbort = new AbortController();
   const ownedBreaks = new Set<Element>();
+  const styledBreaks = new Set<Element>();
   const ownedGroups = new Set<Element>();
   for (const node of managed) {
     if (node !== root) {
@@ -837,16 +838,21 @@ export function registerInline(
     for (const breakEl of Array.from(ownedBreaks)) {
       if (!nextBreaks.has(breakEl)) {
         if (root.contains(breakEl)) {
-          clearOwnedBreak(breakEl, ownedBreaks);
+          clearOwnedBreak(breakEl, styledBreaks);
         }
         releaseClaim(owner, breakEl);
         ownedBreaks.delete(breakEl);
+        styledBreaks.delete(breakEl);
       }
     }
     for (const groupEl of nextGroups) {
-      if (groupEl !== root) claim(owner, groupEl, containerChildren);
+      if (groupEl !== root) {
+        ownedGroups.add(groupEl);
+        claim(owner, groupEl, containerChildren);
+      }
     }
     for (const breakEl of nextBreaks) {
+      ownedBreaks.add(breakEl);
       claim(owner, breakEl, containerChildren);
     }
   }
@@ -892,7 +898,8 @@ export function registerInline(
       for (const part of group.parts) {
         if (part.kind === "break") {
           nextBreaks.add(part.el);
-          clearOwnedBreak(part.el, ownedBreaks);
+          ownedBreaks.add(part.el);
+          clearOwnedBreak(part.el, styledBreaks);
         } else if (part.kind === "group") {
           markGroupFlat(part.ast);
         }
@@ -914,6 +921,7 @@ export function registerInline(
             nextBreaks.add(part.el);
             setAttrIfChanged(part.el, inlineActiveAttribute, "");
             ownedBreaks.add(part.el);
+            styledBreaks.add(part.el);
             setStyleProperty(
               part.el,
               indentProperty,
@@ -965,6 +973,7 @@ export function registerInline(
           nextBreaks.add(part.el);
           setAttrIfChanged(part.el, inlineActiveAttribute, "");
           ownedBreaks.add(part.el);
+          styledBreaks.add(part.el);
           setStyleProperty(
             part.el,
             indentProperty,
@@ -1042,7 +1051,8 @@ export function registerInline(
       for (const part of group.parts) {
         if (part.kind === "break") {
           nextBreaks.add(part.el);
-          clearOwnedBreak(part.el, ownedBreaks);
+          ownedBreaks.add(part.el);
+          clearOwnedBreak(part.el, styledBreaks);
         } else if (part.kind === "group") {
           markMonoFlat(part.ast);
         }
@@ -1066,6 +1076,7 @@ export function registerInline(
           nextBreaks.add(part.el);
           setAttrIfChanged(part.el, inlineActiveAttribute, "");
           ownedBreaks.add(part.el);
+          styledBreaks.add(part.el);
           setStyleProperty(part.el, indentProperty, `${indentCols}ch`);
           col = indentCols;
         } else {
@@ -1254,15 +1265,16 @@ export function registerInline(
       }
       for (const breakEl of ownedBreaks) {
         if (root.contains(breakEl)) {
-          clearOwnedBreak(breakEl, ownedBreaks);
+          clearOwnedBreak(breakEl, styledBreaks);
         }
         releaseClaim(owner, breakEl);
       }
       for (const breakEl of collectByInlineAttr(root, "break")) {
-        clearOwnedBreak(breakEl, ownedBreaks);
+        clearOwnedBreak(breakEl, styledBreaks);
       }
       ownedGroups.clear();
       ownedBreaks.clear();
+      styledBreaks.clear();
 
       probeHolder?.remove();
       probeHolder = undefined;

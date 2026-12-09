@@ -976,4 +976,36 @@ test("Codex round-2 regressions: monospace hidden/ignored breaks and overlapping
   );
   assert.equal(outerGrp.hasAttribute("data-axm-inline-state"), false);
   innerReg.dispose();
+
+  // 3. Dynamically inserting a flat group+break, refreshing, moving it out, and disposing source releases flat break claim!
+  const src = makeInlineEl(doc, "div", { "data-axm": "InlineSwitcher" });
+  src.clientWidth = 500;
+  const dst = makeInlineEl(doc, "div", { "data-axm": "InlineSwitcher" });
+  dst.clientWidth = 500;
+  doc.body.append(src, dst);
+  const srcReg = installInline(src as unknown as HTMLElement);
+  const dynamicBr = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "break" },
+    " ",
+  );
+  const dynamicGrp = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group" },
+    "x",
+    dynamicBr,
+    "y",
+  );
+  src.append(dynamicGrp);
+  srcReg.refresh();
+  assert.equal(dynamicGrp.getAttribute("data-axm-inline-state"), "flat");
+
+  dst.append(dynamicGrp);
+  srcReg.refresh();
+  srcReg.dispose();
+  const dstReg = installInline(dst as unknown as HTMLElement);
+  assert.equal(dynamicGrp.getAttribute("data-axm-inline-state"), "flat");
+  dstReg.dispose();
 });
