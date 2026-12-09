@@ -79,8 +79,14 @@
   white-space: pre;
 }
 
-[data-axm-mechanical="inline-ruler-clip"]
-  > [data-axm-mechanical="inline-ruler"] {
+[data-axm-mechanical="inline-font"] {
+  display: block;
+  inline-size: 100ch;
+  block-size: 1px;
+  white-space: pre;
+}
+
+[data-axm-mechanical="inline-ruler-clip"] > [data-axm-mechanical] {
   position: static;
 }
 

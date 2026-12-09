@@ -744,8 +744,10 @@ export function registerInline(
   );
 
   let probe: HTMLElement | undefined;
+  let fontProbe: HTMLElement | undefined;
   let probeHolder: HTMLElement | undefined;
   let stopProbeObserver: (() => void) | undefined;
+  let stopFontProbeObserver: (() => void) | undefined;
   let observedRootWidth: number | undefined;
   let observedProbeWidth: number | undefined;
 
@@ -757,6 +759,8 @@ export function registerInline(
   function bindProbeObserver(el: HTMLElement): void {
     stopProbeObserver?.();
     stopProbeObserver = undefined;
+    stopFontProbeObserver?.();
+    stopFontProbeObserver = undefined;
     observedProbeWidth = undefined;
     if (!coordinator || !decision) return;
     stopProbeObserver = observeInlineTarget(
@@ -768,6 +772,16 @@ export function registerInline(
       },
       () => decision.invalidate(),
     );
+    if (fontProbe) {
+      stopFontProbeObserver = observeInlineTarget(
+        coordinator,
+        fontProbe,
+        () => {
+          invalidate();
+        },
+        () => decision.invalidate(),
+      );
+    }
   }
 
   function ensureProbe(): HTMLElement {
@@ -790,13 +804,25 @@ export function registerInline(
         probeHolder = clip;
         probe = ruler;
       } else {
+        const clip = doc.createElement("span") as HTMLElement;
+        clip.setAttribute(mechanicalAttribute, "inline-ruler-clip");
+        clip.setAttribute("aria-hidden", "true");
+        clip.setAttribute("inert", "");
+        clip.setAttribute(uncopiedAttribute, "");
         const indent = doc.createElement("span") as HTMLElement;
         indent.setAttribute(mechanicalAttribute, "inline-indent");
         indent.setAttribute("aria-hidden", "true");
         indent.setAttribute("inert", "");
         indent.setAttribute(uncopiedAttribute, "");
-        probeHolder = indent;
+        const typography = doc.createElement("span") as HTMLElement;
+        typography.setAttribute(mechanicalAttribute, "inline-font");
+        typography.setAttribute("aria-hidden", "true");
+        typography.setAttribute("inert", "");
+        typography.setAttribute(uncopiedAttribute, "");
+        clip.append(indent, typography);
+        probeHolder = clip;
         probe = indent;
+        fontProbe = typography;
       }
     }
     if (mode === "monospace") root.prepend(probeHolder);
@@ -1178,7 +1204,8 @@ export function registerInline(
 
     if (options?.observeTargets) {
       for (const target of options.observeTargets) {
-        if (target === root || target === probe) continue;
+        if (target === root || target === probe || target === fontProbe)
+          continue;
         stopObservers.push(
           observeInlineTarget(
             coordinator,
@@ -1247,6 +1274,8 @@ export function registerInline(
       decision?.stop();
       stopProbeObserver?.();
       stopProbeObserver = undefined;
+      stopFontProbeObserver?.();
+      stopFontProbeObserver = undefined;
       for (const stop of stopObservers) stop();
       stopObservers.length = 0;
 
@@ -1279,6 +1308,7 @@ export function registerInline(
       probeHolder?.remove();
       probeHolder = undefined;
       probe = undefined;
+      fontProbe = undefined;
 
       releaseClaim(owner, root);
       for (const ancestor of ancestors) {

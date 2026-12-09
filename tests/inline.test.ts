@@ -586,6 +586,13 @@ test("shared SwitcherCoordinator reuses document ResizeObserver, filters < 0.25p
   assert.equal(doc.fonts.listenerCount, 1);
 
   const observer = Deliveries.created.at(-1)!;
+  // Multiple >= 0.25px deliveries in one delivery (root + probe) coalesce into a single rAF update!
+  const probeClip = root.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-ruler-clip",
+  )!;
+  const probe = probeClip.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-indent",
+  )!;
   withRafQueue((flush) => {
     observer.deliver([root, 200, 20]);
     flush();
@@ -597,9 +604,6 @@ test("shared SwitcherCoordinator reuses document ResizeObserver, filters < 0.25p
     assert.equal(updates, 2);
 
     // Multiple >= 0.25px deliveries in one delivery (root + probe) coalesce into a single rAF update!
-    const probe = root.children.find((c) =>
-      c.hasAttribute("data-axm-mechanical"),
-    )!;
     observer.deliver([root, 150, 20]);
     observer.deliver([root, 80, 20], [probe, 20, 0]);
     flush();
@@ -858,8 +862,8 @@ test("Codex regressions: probe rebind on replaceChildren, ownership release on m
   assert.equal(inner.getAttribute("data-axm-inline-state"), "flat");
 
   // 2. Replace root children (detaching probe) -> refresh() -> probe rebinds to ResizeObserver
-  const oldProbe = root.children.find((c) =>
-    c.hasAttribute("data-axm-mechanical"),
+  const oldProbeClip = root.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-ruler-clip",
   )!;
   for (const child of [...root.children]) child.remove();
   const movedGroup = makeInlineEl(
@@ -872,17 +876,24 @@ test("Codex regressions: probe rebind on replaceChildren, ownership release on m
   );
   root.append(movedGroup);
   reg.refresh();
-  const newProbe = root.children.find((c) =>
-    c.hasAttribute("data-axm-mechanical"),
+  const newProbeClip = root.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-ruler-clip",
+  )!;
+  const newIndentProbe = newProbeClip.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-indent",
+  )!;
+  const newFontProbe = newProbeClip.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "inline-font",
   )!;
   const observer = Deliveries.created.at(-1)!;
-  assert.ok(observer.targets.has(newProbe));
-  assert.ok(newProbe === oldProbe || !observer.targets.has(oldProbe));
+  assert.ok(observer.targets.has(newIndentProbe));
+  assert.ok(observer.targets.has(newFontProbe));
+  assert.ok(newProbeClip === oldProbeClip);
 
-  // Resizing newProbe triggers invalidation and re-layout!
+  // Even when indent step stays fixed at 0px, resizing inline-font probe invalidates cached flat widths!
   doc.pxPerChar = 20;
   withRafQueue((flush) => {
-    observer.deliver([newProbe, 10, 0]);
+    observer.deliver([newFontProbe, 1200, 1]);
     flush();
   });
   assert.equal(movedGroup.getAttribute("data-axm-inline-state"), "break");

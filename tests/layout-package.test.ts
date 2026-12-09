@@ -322,6 +322,7 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     assert.match(inlineCss, /\\[data-axm-mechanical\\]/);
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler-clip"?\\]/);
     assert.match(inlineCss, /\\[data-axm-mechanical="?inline-ruler"?\\]/);
+    assert.match(inlineCss, /\\[data-axm-mechanical="?inline-font"?\\]/);
     assert.match(inlineCss, /\\[data-axm="?InlineSwitcher"?\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]/);
     assert.match(inlineCss, /\\[data-axm-inline="?group"?\\]\\[hidden\\]/);
