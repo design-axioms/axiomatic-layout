@@ -413,11 +413,20 @@ test.describe("Living Architecture Showcase", () => {
     );
 
     // -------------------------------------------------------------------------
-    // 6. Working Study 6: Proportional InlineSwitcher
+    // 6. Shipped Specimen 6: Proportional InlineSwitcher (6/6 shipped, 0 studies)
     // -------------------------------------------------------------------------
+    await expect(
+      page.locator(".status-badge[data-status='shipped']"),
+    ).toHaveCount(6);
+    await expect(
+      page.locator(".status-badge[data-status='study']"),
+    ).toHaveCount(0);
     await expect(page.locator("#specimen-6 .status-badge")).toHaveAttribute(
       "data-status",
-      "study",
+      "shipped",
+    );
+    await expect(page.locator("#specimen-6 .status-badge")).toHaveText(
+      "Shipped · packages/layout/inline",
     );
     const sigTextBefore = await page.locator("#s6-sig").textContent();
     await page.click("#specimen-6 [data-width-preset='1140']");
@@ -430,6 +439,71 @@ test.describe("Living Architecture Showcase", () => {
         ),
       )
       .toEqual(["flat", "flat", "flat"]);
+
+    // 1px zero-flap sweep around #s6-sig outer transition threshold
+    const s6Sweep = await page.evaluate(async () => {
+      const slider = document.querySelector<HTMLInputElement>(
+        "#specimen-6 [data-width-slider]",
+      )!;
+      const sig = document.getElementById("s6-sig")!;
+      const outerGroup = sig.querySelector<HTMLElement>(
+        "[data-axm-inline='group']",
+      )!;
+      const setAndWait = async (w: number): Promise<string | null> => {
+        slider.value = String(w);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise((r) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(r)),
+          ),
+        );
+        return outerGroup.getAttribute("data-axm-inline-state");
+      };
+
+      let lastBreak = 320;
+      let firstFlat = 1140;
+      for (let w = 320; w <= 1140; w += 10) {
+        const st = await setAndWait(w);
+        if (st === "break") lastBreak = w;
+        else if (st === "flat") {
+          firstFlat = w;
+          break;
+        }
+      }
+
+      const start = Math.max(250, lastBreak - 10);
+      const end = Math.min(1180, firstFlat + 10);
+      let totalFlaps = 0;
+      const sequence: Array<{ w: number; state: string | null }> = [];
+      for (let w = start; w <= end; w++) {
+        const state = await setAndWait(w);
+        let flaps = 0;
+        const mo = new MutationObserver(() => {
+          flaps++;
+        });
+        mo.observe(outerGroup, {
+          attributes: true,
+          attributeFilter: ["data-axm-inline-state"],
+        });
+        const frames = w === firstFlat || w === firstFlat - 1 ? 10 : 4;
+        for (let f = 0; f < frames; f++) {
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+        mo.disconnect();
+        totalFlaps += flaps;
+        sequence.push({ w, state });
+      }
+      return { totalFlaps, sequence };
+    });
+
+    expect(s6Sweep.totalFlaps).toBe(0);
+    const s6FirstFlat = s6Sweep.sequence.find((s) => s.state === "flat");
+    const s6LastBreak = [...s6Sweep.sequence]
+      .reverse()
+      .find((s) => s.state === "break");
+    expect(s6FirstFlat).toBeDefined();
+    expect(s6LastBreak).toBeDefined();
+    expect(s6FirstFlat!.w).toBeGreaterThan(s6LastBreak!.w);
 
     await page.click("#specimen-6 [data-width-preset='310']");
     await expect
@@ -453,6 +527,14 @@ test.describe("Living Architecture Showcase", () => {
         text: sigTextBefore,
         overflow: false,
       });
+
+    // Font size toggle refreshes cached measurements cleanly
+    await page.click("#specimen-6 [data-width-preset='760']");
+    await page.click("#specimen-6 [data-s6-size='20px']");
+    await expect
+      .poll(() => page.locator("#s6-sig").evaluate((el) => el.style.fontSize))
+      .toBe("20px");
+    await page.click("#specimen-6 [data-s6-size='16px']");
 
     // 7. Theme toggle (--axm-* light-dark)
     await page.click("[data-theme-choice='dark']");

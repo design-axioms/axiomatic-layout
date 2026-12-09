@@ -7,7 +7,7 @@ Suppose your app already renders a small group of native controls—for example,
 > [!NOTE]
 > **Alpha release:** `@design-axioms/layout` is published on npm as an experimental alpha, under the `alpha` dist-tag. The steps below install it with `@alpha`. To try a checkout that is not yet released, use the [local-archive workflow](#try-an-unreleased-checkout-from-a-local-archive) at the end of this guide.
 >
-> `data-axm*` attributes, `<axiomatic-layout>`, `registerAuthoredComposition`, and `@design-axioms/layout/more` (`installMore`) are current experimental integration names for single-line native actions, wrappable atoms, isolated container subtrees, enclosed nested groups, `PairList`, `Shell`, and overflow rows. Prose measure and prose ceilings, general spacing and hierarchy algebra, proportional inline switchers, and final public API names remain open.
+> `data-axm*` attributes, `<axiomatic-layout>`, `registerAuthoredComposition`, `@design-axioms/layout/more` (`installMore`), and `@design-axioms/layout/inline` (`installInline`) are current experimental integration names for single-line native actions, wrappable atoms, isolated container subtrees, enclosed nested groups, `PairList`, `Shell`, overflow rows, and `InlineSwitcher` inline breaking. Prose measure and prose ceilings, general spacing and hierarchy algebra, and final public API names remain open.
 
 ## 1. Start from the controls your app already owns
 
@@ -200,6 +200,19 @@ const more = installMore({ row, trigger, members, panel });
 
 `@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger, and container-depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axm-atom="container"` adapts cleanly inside nested `Switcher` compositions without observer loops or claim conflicts.
 
+### Inline breaking with `@design-axioms/layout/inline`
+
+For breadcrumbs, function signatures, metadata chains, and code lines that switch between a flat single line and indented line breaks without mutating DOM text (`InlineSwitcher`), the package provides `@design-axioms/layout/inline` and its standalone stylesheet `@design-axioms/layout/inline.css`:
+
+```ts
+import "@design-axioms/layout/inline.css";
+import { installInline } from "@design-axioms/layout/inline";
+
+const inline = installInline(root); // or wrap `[data-axm="InlineSwitcher"]` in `<axiomatic-layout>`
+```
+
+Mark breakable groups with `[data-axm-inline="group"]` (optional `data-axm-indent="<delta>"`) and break slots with `[data-axm-inline="break"]` (optional `data-axm-indent="<n>"`, `[data-axm-inline="flat"]` flat-only separator, and `[data-axm-inline="source"]` hidden canonical copy). `"proportional"` mode (default) caches `Range.getBoundingClientRect()` flat widths in one `[data-axm-measuring="flat"]` pass and uses a zero-height indent probe (`var(--axm-inline-indent-step, 1.25em)`); `"monospace"` mode (`mode: "monospace"` or `data-axm-inline-mode="monospace"`) injects a `100ch` mechanical ruler and counts UTF-16 lengths across `root` or independent `[data-axm-inline="line"]` / `options.lines` containers (with optional `availableWidth`, `observeTargets`, and `ignoreElement`). Call `inline.refresh()` after DOM edits and `inline.dispose()` on unmount.
+
 ### Registering inside a shadow root
 
 You can register a composition inside a custom element's shadow root with no extra adapter:
@@ -221,9 +234,9 @@ if (group) {
 
 This native-action adapter is intentionally bounded so a Switcher can measure your real controls without cloning them:
 
-- **Qualified contract:** single-line natural-width native actions (links, buttons, short labels) plus `data-axm-atom="wrap"` and `data-axm-atom="container"` atoms; nested `Stack`, `Shelf`, and `Switcher` groups (with length-resolved inline padding/border and `data-axm-allocation="equal" | "grow"`); `PairList` (`[data-axm-pair-row]` with `data-axm-key-wrap="allow"`); `Shell` (`primary` / `main` / `secondary` `<aside popover="auto">` regions with `commandfor` primary / `popovertarget` supported and header-agnostic `Switcher`/`More` bars); `More` overflow rows via `@design-axioms/layout/more` and `@design-axioms/layout/more.css`; `hidden` members; horizontal writing mode within one DOM tree; length-resolved `column-gap`, nested inline padding/border, and `--axm-start-measure` (not percentages); and an independently sized host slot (with `scrollbar-gutter: stable` on classic-scrollbar scrolling hosts).
-- **Measurement `div` children and framework ownership:** the runtime appends inert, zero-footprint `div` measurement boxes inside each registered group (and inside a `More` row when `slot` or `gapMeasure` is omitted, removed on `dispose()`). Because they are real DOM children, they affect `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks, and do not fit containers with restricted child models such as `<ul>` or `<table>`. Arbitrary framework integration that reconciles a group's children is not qualified.
-- **Outside this alpha & open design work:** prose measure and prose ceilings (wrapping paragraphs and arbitrary prose), images and late-sizing content, members whose width depends on a group's arrangement outside the `wrap` and `container` contracts, general spacing and hierarchy algebra, proportional inline switchers, and final public API names remain open. The `Stack(…)`, `Shelf(…)`, and `Switcher(…)` notation in [Core concepts](index.md) is teaching notation, and the guide's wrapping-prose examples use a separate teaching model that does not extend this native-action contract.
+- **Qualified contract:** single-line natural-width native actions (links, buttons, short labels) plus `data-axm-atom="wrap"` and `data-axm-atom="container"` atoms; nested `Stack`, `Shelf`, and `Switcher` groups (with length-resolved inline padding/border and `data-axm-allocation="equal" | "grow"`); `PairList` (`[data-axm-pair-row]` with `data-axm-key-wrap="allow"`); `Shell` (`primary` / `main` / `secondary` `<aside popover="auto">` regions with `commandfor` primary / `popovertarget` supported and header-agnostic `Switcher`/`More` bars); `More` overflow rows via `@design-axioms/layout/more` and `@design-axioms/layout/more.css`; `InlineSwitcher` Wadler-Lindig inline breaking via `@design-axioms/layout/inline` and `@design-axioms/layout/inline.css` (or `<axiomatic-layout>`); `hidden` members; horizontal writing mode within one DOM tree; length-resolved `column-gap`, nested inline padding/border, and `--axm-start-measure` (not percentages); and an independently sized host slot (with `scrollbar-gutter: stable` on classic-scrollbar scrolling hosts).
+- **Measurement `div` children and framework ownership:** the runtime appends inert, zero-footprint `div` measurement boxes inside each registered group (and inside a `More` row when `slot` or `gapMeasure` is omitted, or an inert `span` probe inside `InlineSwitcher`, removed on `dispose()`). Because they are real DOM children, they affect `:empty`, `:last-child`, child selectors, and DOM-reconciling frameworks, and do not fit containers with restricted child models such as `<ul>` or `<table>`. Arbitrary framework integration that reconciles a group's children is not qualified.
+- **Outside this alpha & open design work:** prose measure and prose ceilings (wrapping paragraphs and arbitrary prose), images and late-sizing content, members whose width depends on a group's arrangement outside the `wrap` and `container` contracts, general spacing and hierarchy algebra, and final public API names remain open. The `Stack(…)`, `Shelf(…)`, and `Switcher(…)` notation in [Core concepts](index.md) is teaching notation, and the guide's wrapping-prose examples use a separate teaching model that does not extend this native-action contract.
 
 For the full attribute table, provisional spacing levels (`--axm-space`), and validation rules, read [the `@design-axioms/layout` package contract](../../packages/layout/README.md). To explore how `Stack`, `Shelf`, and `Switcher` preserve hierarchy across widths, start with [Core concepts](index.md).
 

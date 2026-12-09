@@ -105,10 +105,13 @@ import {
   type DerivedSwitcher,
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
+import { registerInline, validateInline } from "./inline.ts";
 import { registerShell, shellKind, validateShell } from "./shell.ts";
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axm";
+/** Marks an inline-switcher root container. */
+export const inlineKind = "InlineSwitcher";
 /** Marks a Switcher's row-allocation relationship (`"equal"` or `"grow"`). */
 export const allocationAttribute = "data-axm-allocation";
 /** Marks a member that is not a group and meets the atom contract. */
@@ -156,9 +159,9 @@ export function kindOf(element: Element): Kind | undefined {
 }
 
 export function isRootKind(element: Element): boolean {
+  const value = element.getAttribute(groupAttribute);
   return (
-    kindOf(element) !== undefined ||
-    element.getAttribute(groupAttribute) === shellKind
+    kindOf(element) !== undefined || value === shellKind || value === inlineKind
   );
 }
 
@@ -291,26 +294,37 @@ export function registerAuthoredComposition(
   root: HTMLElement,
   coordinator: SwitcherCoordinator = switcherCoordinator(root.ownerDocument),
 ): AuthoredComposition {
-  let isShell = root.getAttribute(groupAttribute) === shellKind;
-  let active: OwnedAuthoredComposition | undefined = isShell
-    ? registerShell(root, coordinator)
-    : registerGroupComposition(root, coordinator);
+  type RootMode = "group" | "shell" | "inline";
+  const modeOf = (el: Element): RootMode => {
+    const attr = el.getAttribute(groupAttribute);
+    if (attr === shellKind) return "shell";
+    if (attr === inlineKind) return "inline";
+    return "group";
+  };
+  const registerMode = (mode: RootMode): OwnedAuthoredComposition =>
+    mode === "shell"
+      ? registerShell(root, coordinator)
+      : mode === "inline"
+        ? registerInline(root)
+        : registerGroupComposition(root, coordinator);
+
+  let currentMode = modeOf(root);
+  let active: OwnedAuthoredComposition | undefined = registerMode(currentMode);
   let disposed = false;
 
   return {
     refresh() {
       if (disposed) return;
-      const nextIsShell = root.getAttribute(groupAttribute) === shellKind;
-      if (!active || nextIsShell !== isShell) {
+      const nextMode = modeOf(root);
+      if (!active || nextMode !== currentMode) {
         const ignoreOwner = active?.owner;
-        if (nextIsShell) validateShell(root, ignoreOwner);
+        if (nextMode === "shell") validateShell(root, ignoreOwner);
+        else if (nextMode === "inline") validateInline(root, ignoreOwner);
         else validateGroupComposition(root, ignoreOwner);
         active?.dispose();
         active = undefined;
-        isShell = nextIsShell;
-        active = isShell
-          ? registerShell(root, coordinator)
-          : registerGroupComposition(root, coordinator);
+        currentMode = nextMode;
+        active = registerMode(currentMode);
         return;
       }
       active.refresh();

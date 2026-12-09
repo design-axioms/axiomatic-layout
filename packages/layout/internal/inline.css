@@ -1,0 +1,98 @@
+/* InlineSwitcher: Wadler-Lindig inline group breaking in proportional and
+   monospace modes (D1 / D5). Zero-JS SSR defaults keep groups inline
+   and flat separators visible without breaking, while [data-axm-inline="source"]
+   remains hidden (display: none) for canonical-copy preservation. */
+
+[data-axm="InlineSwitcher"] {
+  display: block;
+  min-inline-size: 0;
+}
+
+[data-axm="InlineSwitcher"][hidden] {
+  display: none;
+}
+
+[data-axm-inline="group"] {
+  display: inline;
+}
+
+[data-axm-inline="group"][hidden] {
+  display: none;
+}
+
+[data-axm-inline="source"] {
+  display: none;
+}
+
+[data-axm-inline="break"][data-axm-inline-active]::before,
+[data-axm-inline="group"][data-axm-inline-state="break"]
+  > [data-axm-inline="break"]::before {
+  content: "\A";
+  white-space: pre;
+}
+
+[data-axm-inline="break"][data-axm-inline-active]::after,
+[data-axm-inline="group"][data-axm-inline-state="break"]
+  > [data-axm-inline="break"]::after {
+  content: "";
+  display: inline-block;
+  inline-size: var(--axm-inline-indent, 0px);
+}
+
+[data-axm-inline="break"][data-axm-inline-active] > [data-axm-inline="flat"],
+[data-axm-inline="group"][data-axm-inline-state="break"]
+  > [data-axm-inline="break"]
+  > [data-axm-inline="flat"] {
+  display: none;
+}
+
+/* Measurement pass ([data-axm-measuring="flat"]): force single-line flat
+   rendering so Range.getBoundingClientRect() captures intrinsic widths once. */
+[data-axm-measuring="flat"],
+[data-axm-measuring="flat"] * {
+  white-space: nowrap !important;
+}
+
+[data-axm-measuring="flat"] [data-axm-inline="break"]::before,
+[data-axm-measuring="flat"] [data-axm-inline="break"]::after {
+  content: none !important;
+}
+
+[data-axm-measuring="flat"] [data-axm-inline="flat"] {
+  display: inline !important;
+}
+
+/* Monospace 100ch ruler (isolated inside a 0x0 strictly-contained clip holder
+   so it never widens scrollable overflow) and proportional zero-height indent probe. */
+[data-axm-mechanical="inline-ruler-clip"] {
+  display: block;
+  inline-size: 0;
+  block-size: 0;
+  contain: strict;
+  overflow: hidden;
+}
+
+[data-axm-mechanical="inline-ruler"] {
+  display: block;
+  inline-size: 100ch;
+  block-size: 1px;
+  white-space: pre;
+}
+
+[data-axm-mechanical="inline-font"] {
+  display: block;
+  inline-size: 100ch;
+  block-size: 1px;
+  white-space: pre;
+}
+
+[data-axm-mechanical="inline-ruler-clip"] > [data-axm-mechanical] {
+  position: static;
+}
+
+[data-axm-mechanical="inline-indent"] {
+  display: block;
+  inline-size: var(--axm-inline-indent-step, 1.25em);
+  block-size: 0;
+  overflow: hidden;
+}

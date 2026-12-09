@@ -1,5 +1,6 @@
 @import "../../packages/layout/style.css";
 @import "../../packages/layout/more.css";
+@import "../../packages/layout/inline.css";
 @import "./tokens.css";
 
 :root {
@@ -819,49 +820,8 @@ pre,
 }
 
 /* ==========================================================================
-   Working Study 6: Proportional InlineSwitcher (target alpha.8)
+   Shipped Specimen 6: Proportional InlineSwitcher (packages/layout/inline)
    ========================================================================== */
-
-[data-axm="InlineSwitcher"] {
-  display: block;
-  min-inline-size: 0;
-}
-
-[data-axm="InlineSwitcher"][data-axm-measuring="flat"],
-[data-axm="InlineSwitcher"][data-axm-measuring="flat"] * {
-  white-space: nowrap !important;
-}
-
-[data-axm="InlineSwitcher"][data-axm-measuring="flat"]
-  [data-axm-inline="break"]::before,
-[data-axm="InlineSwitcher"][data-axm-measuring="flat"]
-  [data-axm-inline="break"]::after {
-  content: none !important;
-}
-
-[data-axm="InlineSwitcher"][data-axm-measuring="flat"] [data-axm-flat-space] {
-  display: inline !important;
-}
-
-[data-axm-inline="group"] {
-  display: inline;
-}
-
-[data-axm-inline="break"][data-axm-break-active="true"]::before {
-  content: "\A";
-  white-space: pre;
-}
-
-[data-axm-inline="break"][data-axm-break-active="true"]::after {
-  content: "";
-  display: inline-block;
-  inline-size: calc(var(--axm-break-indent, 0) * 1.25em);
-}
-
-[data-axm-inline="break"][data-axm-break-active="true"]
-  > [data-axm-flat-space] {
-  display: none;
-}
 
 .inline-examples {
   display: flex;
