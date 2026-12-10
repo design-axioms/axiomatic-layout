@@ -1,5 +1,19 @@
 # Changelog
 
+## Release (2026-12-10)
+
+* @design-axioms/layout 0.1.0-alpha.10 (major)
+
+#### :boom: Breaking Change
+* `@design-axioms/layout`
+  * [#42](https://github.com/design-axioms/axiomatic-layout/pull/42) Narrow More to panel mode, add moveBefore() and closed-panel inert, fix Shell focus and data-axm casing ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* [#41](https://github.com/design-axioms/axiomatic-layout/pull/41) Vendor ts-docs-fresh 5667565 (@design-axioms/layout/inline reflow) ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-09)
 
 * @design-axioms/layout 0.1.0-alpha.9 (minor)
