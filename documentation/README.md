@@ -1,6 +1,6 @@
 # Developing the guide
 
-The guide uses the ts-docs reader to supply its Axiomatic Color theme, including the colors inherited by examples inside shadow roots. A clean checkout installs the reader from the committed archive. Its source commit, build and SHA-256 digest are recorded in [the reader manifest](vendor/reader.json).
+The guide uses the [Typebook](https://github.com/vercel-labs/typebook) reader (`typebook-docs` on npm, configured in `documentation/typebook.json`) to supply its Axiomatic Color theme, including the colors inherited by examples inside shadow roots.
 
 The reader's root `scrollbar-gutter: stable` preserves an independent available width when changing example heights makes the page scroll. A host integrating the bare primitives must preserve that condition itself. See [the runtime contract](../research/CSS-FIRST-RUNTIME.md).
 
@@ -52,7 +52,7 @@ The saved state may change group kinds only. It is read position by position aga
 
 These are executable teaching models. The shared spacing policy starts at 8px, doubles a child's largest internal separation, and caps at 32px. Row separation has a one-em floor; the rule at a capped column boundary sits inside that interval. The article demonstrates a rule at the outer boundary when that policy runs out of spacing contrast. The policy has not established perceptual clarity for arbitrary depth or content. Switcher currently measures the unwrapped content; it does not yet negotiate preferred or minimum measures of arbitrary children.
 
-## Current ts-docs integration
+## Current Typebook integration
 
 The reader preserves raw HTML in Markdown, serves published source files at `/_media/`, and follows explicit asset references in static builds. This is enough for site-owned custom elements today:
 
@@ -62,7 +62,7 @@ The reader preserves raw HTML in Markdown, serves published source files at `/_m
 4. Existing custom elements reconnect after reader live updates. The component listens to the pinned reader's `reader-sources-changed` event and reloads when its bundled revision changes. This internal event is a temporary integration seam; a supported component lifecycle is an upstream need. Adding a module to an already-open page for the first time can still require a reload.
 5. Static builds require a compiler entry even when there is no API. The TypeScript component module is the entry and exports nothing, so no proposed library API is published.
 
-Useful upstream extensions: supported component/asset registration with dependency collection and live-update lifecycle; base-path-aware asset URLs; guide-only operation without a compiler entry or an API navigation item. Width and structure controls belong to this site's examples; ts-docs supplies the extension mechanism.
+Useful upstream extensions: supported component/asset registration with dependency collection and live-update lifecycle; base-path-aware asset URLs; guide-only operation without a compiler entry or an API navigation item. Width and structure controls belong to this site's examples; Typebook supplies the extension mechanism.
 
 ## Review
 

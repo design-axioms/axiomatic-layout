@@ -8,7 +8,7 @@ const watcher = await buildComponents(true);
 const ownedWatcher = await buildOwnedContent(true);
 const require = createRequire(import.meta.url);
 const reader = join(
-  dirname(require.resolve("ts-docs-fresh/package.json")),
+  dirname(require.resolve("typebook-docs/package.json")),
   "dist/cli.js",
 );
 const child = spawn(process.execPath, [reader, "dev", ".", "--port", "4326"], {

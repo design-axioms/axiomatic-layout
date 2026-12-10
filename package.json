@@ -12,8 +12,8 @@
   "packageManager": "pnpm@10.26.2",
   "scripts": {
     "docs:dev": "node scripts/docs-dev.ts",
-    "docs:build": "pnpm components:build && pnpm byoc:build && ts-docs-fresh build . --out .docs-site --fixed-sources && node experiments/08-allocation-disclosure/build.ts .docs-site/studies/sizing/index.html && node experiments/09-architecture-showcase/build.ts .docs-site/studies/showcase/index.html",
-    "docs:serve": "ts-docs-fresh serve .docs-site --port 4326",
+    "docs:build": "pnpm components:build && pnpm byoc:build && typebook build . --out .docs-site --fixed-sources && node experiments/08-allocation-disclosure/build.ts .docs-site/studies/sizing/index.html && node experiments/09-architecture-showcase/build.ts .docs-site/studies/showcase/index.html",
+    "docs:serve": "typebook serve .docs-site --port 4326",
     "study": "python3 -m http.server 8786 --bind 127.0.0.1 --directory experiments/01-reading-path",
     "components:build": "node scripts/build-components.ts",
     "check": "tsc -p tsconfig.json",
@@ -37,7 +37,7 @@
     "prettier": "3.10.1",
     "release-plan": "0.20.1",
     "shiki": "4.1.0",
-    "ts-docs-fresh": "file:documentation/vendor/ts-docs-reader-c0d1ea5acb75c8e9.tgz",
+    "typebook-docs": "0.1.0-alpha.0",
     "typescript": "7.1.0-beta"
   },
   "license": "(MIT OR Apache-2.0)"
