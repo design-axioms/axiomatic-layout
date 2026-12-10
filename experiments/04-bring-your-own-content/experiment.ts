@@ -1,3 +1,4 @@
+import "axiomatic:color.css";
 import { registerAuthoredComposition } from "../../packages/layout/index.ts";
 import "../../packages/layout/style.css";
 import {
@@ -51,10 +52,11 @@ class InvestigationView {
     this.element.innerHTML = `
       <div class="available-probe" aria-hidden="true"></div>
       <div class="view-header"><span>${label}</span><label class="width-label">${rail ? "<output></output>" : '<input class="width-input" type="number" min="160" max="720" step="1">'} px</label></div>
-      <div class="frame"><article class="card" tabindex="0" aria-label="${nested ? "Nested" : "Flat"} investigation, ${label.toLowerCase()}"><p class="investigation-label">Current investigation</p><h3>Bound the request-log query</h3></article>${rail ? "" : '<button class="grip" type="button" aria-label="Resize available space"></button>'}</div>
+      <div class="frame"><article class="card surface-card" tabindex="0" aria-label="${nested ? "Nested" : "Flat"} investigation, ${label.toLowerCase()}"><p class="investigation-label">Current investigation</p><h3>Bound the request-log query</h3></article>${rail ? "" : `<input class="grip" type="range" min="160" max="720" step="8" value="720" aria-label="Resize ${nested ? "nested" : "flat"} wide card available space" autocomplete="off"><span class="grip-visual" aria-hidden="true"></span>`}</div>
       <p class="mode" aria-live="off"></p>`;
     this.primary.dataset.primary = "";
     this.follow.type = "button";
+    this.follow.className = "surface-action text-strong";
     this.follow.setAttribute("data-axm-atom", "");
     this.follow.setAttribute("aria-pressed", String(following));
     this.follow.textContent = following
@@ -86,7 +88,8 @@ class InvestigationView {
     this.element.querySelector("article")!.append(this.root);
     parent.append(this.element);
     this.mounted = registerAuthoredComposition(this.root);
-    const input = this.element.querySelector<HTMLInputElement>("input");
+    const input = this.element.querySelector<HTMLInputElement>(".width-input");
+    const grip = this.element.querySelector<HTMLInputElement>(".grip");
     input?.setAttribute(
       "aria-label",
       `${nested ? "Nested" : "Flat"} wide card width`,
@@ -96,11 +99,18 @@ class InvestigationView {
     let requested = rail ? 284 : 720;
     let available = requested;
     const applyWidth = (restoreInput = false) => {
-      const actual = Math.min(requested, available);
+      const limit = Math.min(720, available);
+      const actual = Math.min(requested, limit);
+      const rounded = Math.round(actual);
       this.element.style.setProperty("--view-width", `${actual}px`);
       if (input && (restoreInput || document.activeElement !== input))
-        input.value = String(Math.round(actual));
-      if (output) output.value = String(Math.round(actual));
+        input.value = String(rounded);
+      if (grip) {
+        grip.max = String(Math.max(160, Math.round(limit)));
+        grip.value = String(rounded);
+        grip.setAttribute("aria-valuetext", `${rounded} pixels`);
+      }
+      if (output) output.value = String(rounded);
     };
     this.#widthObserver = new ResizeObserver((entries) => {
       available = entries[0]!.contentBoxSize[0]!.inlineSize;
@@ -109,8 +119,7 @@ class InvestigationView {
     this.#widthObserver.observe(
       this.element.querySelector(".available-probe")!,
     );
-    if (input) {
-      const grip = this.element.querySelector<HTMLButtonElement>(".grip")!;
+    if (input && grip) {
       widthControl({
         handle: grip,
         viewport: frame,
@@ -124,22 +133,54 @@ class InvestigationView {
         signal: this.#events.signal,
       });
       grip.addEventListener(
+        "input",
+        () => {
+          if (Number.isFinite(grip.valueAsNumber)) {
+            requested = clampWidth(
+              grip.valueAsNumber,
+              Math.min(720, available),
+            );
+            applyWidth(true);
+          }
+        },
+        { signal: this.#events.signal },
+      );
+      grip.addEventListener(
         "keydown",
         (event) => {
-          const step = event.shiftKey ? 32 : 8;
-          if (event.key === "ArrowLeft")
+          const limit = Math.min(720, available);
+          if (event.key === "Home") {
+            event.preventDefault();
+            requested = clampWidth(160, limit);
+            applyWidth(true);
+            return;
+          }
+          if (event.key === "End") {
+            event.preventDefault();
+            requested = clampWidth(limit, limit);
+            applyWidth(true);
+            return;
+          }
+          if (!event.shiftKey) return;
+          const direction =
+            getComputedStyle(frame).direction === "rtl" ? -1 : 1;
+          if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+            event.preventDefault();
             requested = clampWidth(
-              Math.min(requested, available) - step,
-              Math.min(720, available),
+              Math.min(requested, limit) -
+                32 * (event.key === "ArrowLeft" ? direction : 1),
+              limit,
             );
-          else if (event.key === "ArrowRight")
+            applyWidth(true);
+          } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+            event.preventDefault();
             requested = clampWidth(
-              Math.min(requested, available) + step,
-              Math.min(720, available),
+              Math.min(requested, limit) +
+                32 * (event.key === "ArrowRight" ? direction : 1),
+              limit,
             );
-          else return;
-          event.preventDefault();
-          applyWidth();
+            applyWidth(true);
+          }
         },
         { signal: this.#events.signal },
       );

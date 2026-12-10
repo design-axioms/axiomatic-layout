@@ -3,13 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bring your own content · Axiomatic</title>
+    <title>Bring your own content · Axiomatic Layout</title>
+    <script>
+      try {
+        const t = localStorage.getItem("reader-theme");
+        if (t === "light" || t === "dark")
+          document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
     <link rel="stylesheet" href="./experiment.css" />
   </head>
-  <body>
-    <header>
-      <a href="../../../getting-started/investigation.html">Axiomatic</a
-      ><span>Library experiments</span>
+  <body class="surface-page text-high">
+    <header class="lab-return-bar surface-workspace">
+      <a href="../../../index.html">← Axiomatic Layout</a>
+      <span class="text-subtle">Bring your own content</span>
     </header>
     <main>
       <h1>Bring your own content</h1>
@@ -41,7 +48,9 @@
         <div class="views" data-example="flat"></div>
         <details>
           <summary>See the authored elements</summary>
-          <pre><code>&lt;nav data-axm="Switcher" aria-label="Investigation actions"&gt;
+          <pre
+            class="surface-workspace"
+          ><code>&lt;nav data-axm="Switcher" aria-label="Investigation actions"&gt;
   &lt;a data-axm-atom href="#session"&gt;Open investigation session&lt;/a&gt;
   &lt;a data-axm-atom href="#runs"&gt;Other runs&lt;/a&gt;
   &lt;a data-axm-atom href="#alert"&gt;Alert in Vercel&lt;/a&gt;
@@ -59,7 +68,7 @@
         <div class="views" data-example="nested"></div>
         <details>
           <summary>See the composition</summary>
-          <pre><code>Switcher(
+          <pre class="surface-workspace"><code>Switcher(
   Open investigation session,
   Switcher(Other runs, Alert in Vercel, Follow investigation)
 )</code></pre>
@@ -99,7 +108,11 @@
             Request-log queries exceed the 30-second runtime budget. The
             remediation plan is to bound the request-log query.
           </p>
-          <button type="button" id="open-notes">
+          <button
+            type="button"
+            id="open-notes"
+            class="surface-action text-strong"
+          >
             Open investigation notes
           </button>
         </section>
@@ -115,16 +128,17 @@
           </p>
         </section>
       </div>
-      <dialog id="notes-dialog">
+      <dialog id="notes-dialog" class="surface-card text-high">
         <form method="dialog">
           <h2>Investigation notes</h2>
           <label for="notes">Your working note</label
           ><textarea
             id="notes"
+            class="surface-workspace"
             rows="4"
             placeholder="Write a note, close this dialog, and reopen it."
           ></textarea
-          ><button>Done</button>
+          ><button class="surface-action text-strong">Done</button>
         </form>
       </dialog>
     </main>

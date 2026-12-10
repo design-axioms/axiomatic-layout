@@ -60,7 +60,7 @@ The reader preserves raw HTML in Markdown, serves published source files at `/_m
 2. Root-relative asset URLs work in chapter views and rendered Markdown under Files. This site assumes hosting at the origin root; subpath hosting needs an asset URL facility.
 3. The historical investigation's imported `composition.js` is explicitly module-preloaded so the static build includes it.
 4. Existing custom elements reconnect after reader live updates. The component listens to the pinned reader's `reader-sources-changed` event and reloads when its bundled revision changes. This internal event is a temporary integration seam; a supported component lifecycle is an upstream need. Adding a module to an already-open page for the first time can still require a reload.
-5. Static builds require a compiler entry even when there is no API. The TypeScript component module is the entry and exports nothing, so no proposed library API is published.
+5. `documentation/typedoc.json` points directly at the published package entry points (`packages/layout/index.ts`, `more.ts`, and `inline.ts` via `packages/layout/tsconfig.json`) so the reader builds compiler-backed API documentation for `@design-axioms/layout`.
 
 Useful upstream extensions: supported component/asset registration with dependency collection and live-update lifecycle; base-path-aware asset URLs; guide-only operation without a compiler entry or an API navigation item. Width and structure controls belong to this site's examples; Typebook supplies the extension mechanism.
 
@@ -122,3 +122,53 @@ Removal and composition Undo are separate operations. **Remove draft** flushes c
 An empty workspace is saved as version 1 with `activeId: null` and `drafts: []`, distinct from a first visit. Existing nonempty version 1 workspaces read identically. Another tab's removal preserves the current editor for saving a copy or explicitly closing it. If an older removal cannot be restored because the workspace is full, replacing its recovery entry requires an explicit choice naming both drafts. A recovery-storage failure prevents deletion; a durable-write failure attempts to restore the previous receipt. Neither storage area is a cloud backup or an atomic transaction spanning both browser stores.
 
 The dedicated site's static build includes the guide, playground, component bundle and source assets together. It uses fixed reader sources rather than development live-update streams. Both surfaces are published at `https://layout.axioms.design` (also aliased at `https://axiomatic-layout.vercel.app`), in the `axiomatic-layout` project under `yehuda-katzs-projects`. Version 1 snapshot URLs keep their existing path. Root `vercel.json` deploys `.docs-site` from `pnpm docs:build` and redirects the root to open the guide.
+
+## Testing an unreleased checkout from a local archive
+
+Contributors and reviewers can test `@design-axioms/layout` from a local checkout of [design-axioms/axiomatic-layout](https://github.com/design-axioms/axiomatic-layout) before changes are released. The repository's pinned Node 24 and pnpm 10.26.2 versions apply to building and packing from this repository, not as a runtime requirement for consuming browser apps.
+
+### Option A: Run the copyable standalone example
+
+The repository includes a small standalone project in `examples/native-actions/` that consumes only the packed `@design-axioms/layout` archive and no guide code.
+
+From the repository root, generate an isolated copy in an empty or nonexistent directory **outside** this repository and **outside** any other pnpm workspace (including workspace environment overrides):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm example:kit /tmp/axiomatic-native-actions
+```
+
+`pnpm example:kit` checks those boundaries before writing anything, copies `examples/native-actions/` (including `LICENSE-MIT` and `LICENSE-APACHE`), packs `@design-axioms/layout` into `vendor/`, and writes a `pnpm-lock.yaml` recording the archive's integrity hash and matching every other tool pin against this repository's lockfile.
+
+Install, typecheck, build, and serve the copied example:
+
+```sh
+cd /tmp/axiomatic-native-actions
+pnpm install --frozen-lockfile
+pnpm check
+pnpm build
+pnpm start
+```
+
+`pnpm start` prints a local URL; press Ctrl+C to stop the server when finished. In the running example, the demo slot's `26rem` initial width is simply an example resizable host container—not a Switcher fit threshold. Drag its resize handle or narrow the window, toggle **Follow** (including via keyboard before narrowing the window), and edit a label in `index.html` to watch the switch point follow the content.
+
+### Option B: Pack a local archive into your own project
+
+To test an unreleased checkout's package in an existing app, pack `@design-axioms/layout` from a checkout of this repository into a folder inside your project:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @design-axioms/layout pack --pack-destination /path/to/your-app/vendor
+```
+
+Reference the packed archive in your project's `package.json`. Its name carries the `version` in `packages/layout/package.json`, such as `design-axioms-layout-0.1.0-alpha.10.tgz`:
+
+```json
+{
+  "dependencies": {
+    "@design-axioms/layout": "file:./vendor/design-axioms-layout-0.1.0-alpha.10.tgz"
+  }
+}
+```
+
+Then run your package manager's install command (for example `pnpm install`) in your app to install the archive and update its lockfile.

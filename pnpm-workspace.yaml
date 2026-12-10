@@ -1,2 +1,6 @@
+minimumReleaseAgeExclude:
+  - "@design-axioms/*"
+  - "typebook-docs"
+
 packages:
   - packages/layout

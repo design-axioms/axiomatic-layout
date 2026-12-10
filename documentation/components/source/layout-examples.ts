@@ -68,7 +68,7 @@ const statusMarkup =
   '<span class="author-status" role="status" aria-live="polite"></span>';
 const historyMarkup =
   '<span class="history"><button class="undo-action" type="button" hidden>Undo</button><button class="reset-action" type="button" hidden>Start over</button></span>';
-const arrangementMarkup = `<div class="arrangement" role="radiogroup" aria-labelledby="arrangement-label"><span class="arrangement-label" id="arrangement-label"></span><span class="arrangement-options">${arrangements.map((kind) => `<label><input type="radio" name="arrangement" value="${kind}">${kind}</label>`).join("")}</span></div>`;
+const arrangementMarkup = `<fieldset class="arrangement"><legend class="arrangement-label"></legend><span class="arrangement-options">${arrangements.map((kind) => `<label><input type="radio" name="arrangement" value="${kind}">${kind}</label>`).join("")}</span></fieldset>`;
 const groupingMarkup =
   '<button class="group-action" type="button">Group</button><button class="ungroup-action" type="button" hidden>Ungroup</button>';
 const authoringMarkup: Record<Editing, string> = {
@@ -715,8 +715,8 @@ class AxiomaticExample extends HTMLElement {
   /** Points the arrangement choice at the selected group; returns its status. */
   private updateArrangement(): string {
     const target = arrangementTarget(this.model, this.chosen);
-    const choice = this.get(".arrangement");
-    choice.setAttribute("aria-disabled", String(!target));
+    const choice = this.get<HTMLFieldSetElement>(".arrangement");
+    choice.disabled = !target;
     const count = target?.group.children.length;
     this.get(".arrangement-label").textContent = !target
       ? "Arrange a group as"

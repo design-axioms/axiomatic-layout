@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { build, context } from "esbuild";
 import type { BuildOptions } from "esbuild";
 import { compositionTokens } from "./composition-theme.ts";
+import { axiomaticColorCSS, colorPolarityCSS } from "./color-css.ts";
 import { cssText } from "./css-text.ts";
 
 export async function buildComponents(watch = false) {
@@ -18,6 +19,12 @@ export async function buildComponents(watch = false) {
       "\n" +
       rule("string", string) +
       "\n",
+  );
+  await writeFile(
+    "documentation/playground/color.generated.css",
+    "/* Generated from @design-axioms/color. Do not edit. */\n" +
+      axiomaticColorCSS() +
+      colorPolarityCSS,
   );
   const options: BuildOptions = {
     entryPoints: ["documentation/components/source/layout-examples.ts"],

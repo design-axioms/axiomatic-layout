@@ -2,8 +2,12 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Chapter cards: hierarchy and space · Axiomatic</title>
+  <title>Chapter cards: hierarchy and space · Axiomatic Layout</title>
   <!-- styles -->
+  <header class="lab-return-bar">
+    <a href="../../index.html">← Axiomatic Layout</a>
+    <span>Sizing &amp; Composition study</span>
+  </header>
   <main>
     <header class="intro">
       <h1>Chapter cards: hierarchy and space</h1>
@@ -291,16 +295,18 @@
 
       <div class="edge-track">
         <span id="available" class="extent" aria-hidden="true"></span>
-        <button
+        <input
           id="edge"
-          type="button"
-          role="slider"
+          type="range"
+          min="20"
+          max="100"
+          step="0.5"
+          value="60"
           aria-label="Available width of both rows"
-          aria-orientation="horizontal"
-          aria-valuemin="20"
-          aria-valuemax="100"
-          aria-valuenow="60"
-        ></button>
+          aria-valuetext="60 ch"
+          autocomplete="off"
+        />
+        <span class="edge-visual" aria-hidden="true"></span>
       </div>
       <span id="limit" aria-hidden="true"></span>
       <span class="rulers" aria-hidden="true" inert

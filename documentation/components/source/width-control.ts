@@ -98,6 +98,7 @@ export function widthControl({
       };
       handle.dataset.dragging = "true";
       handle.style.setProperty("--grip-y", `${event.clientY}px`);
+      viewport.style.setProperty("--grip-y", `${event.clientY}px`);
       handle.setPointerCapture(event.pointerId);
       event.preventDefault();
     },
@@ -109,6 +110,7 @@ export function widthControl({
       if (drag?.pointer !== event.pointerId) return;
       drag.nextWidth = drag.width + (event.clientX - drag.x) * drag.direction;
       handle.style.setProperty("--grip-y", `${event.clientY}px`);
+      viewport.style.setProperty("--grip-y", `${event.clientY}px`);
       if (!frame)
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -123,6 +125,7 @@ export function widthControl({
     drag = undefined;
     delete handle.dataset.dragging;
     handle.style.removeProperty("--grip-y");
+    viewport.style.removeProperty("--grip-y");
   };
   const end = () => {
     if (!drag) return;

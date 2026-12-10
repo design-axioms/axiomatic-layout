@@ -125,5 +125,58 @@ Read the same finding and session link in both examples. In the first, the link 
 
 Start with the original wording and drag the edge. In a narrow rail, both links land below the finding. With more room, one can move beside it while the other stays below. Where they disagree, hold the width steady and choose the longer wording. Does the link still feel like a next step when it sits beside several lines of text? Widen again and notice that the second finding keeps its line length even when it could use more room.
 
+## From notation to HTML
+
+Everything you practiced in these three chapters maps directly to the published `@design-axioms/layout` HTML attributes. Compare a nested action bar in the guide's notation with the exact DOM you write in an application:
+
+<table>
+<thead>
+<tr>
+<th>Guide notation</th>
+<th>Application HTML (<code>@design-axioms/layout</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+
+```text
+Switcher(
+  Open,
+  Switcher(
+    Runs,
+    Alert,
+    Follow
+  )
+)
+```
+
+</td>
+<td>
+
+```html
+<axiomatic-layout>
+  <nav data-axm="Switcher" aria-label="Investigation actions">
+    <a data-axm-atom href="#session">Open</a>
+    <div data-axm="Switcher">
+      <a data-axm-atom href="#runs">Runs</a>
+      <a data-axm-atom href="#alert">Alert</a>
+      <button data-axm-atom type="button" aria-pressed="false">
+        Follow
+      </button>
+    </div>
+  </nav>
+</axiomatic-layout>
+```
+
+</td>
+</tr>
+</tbody>
+</table>
+
+Each group name (`Stack`, `Shelf`, `Switcher`) becomes `data-axm="..."` on your own semantic element, each native link or button takes `data-axm-atom`, and `<axiomatic-layout>` registers and disposes the composition automatically while leaving your DOM nodes, listeners, and focus untouched.
+
+[Next, wire up a real action bar in your app](native-actions.md).
+
 <script type="module" src="/_media/documentation/components/layout-examples.js"></script>
 <link rel="modulepreload" href="/_media/experiments/01-reading-path/composition.js">
