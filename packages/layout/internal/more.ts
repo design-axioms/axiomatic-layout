@@ -789,16 +789,37 @@ export function installMore(
         panel.removeAttribute("inert");
       }
     };
+    let pendingOpenCheck: ReturnType<typeof setTimeout> | null = null;
+    const clearPendingOpenCheck = () => {
+      if (pendingOpenCheck !== null) {
+        clearTimeout(pendingOpenCheck);
+        pendingOpenCheck = null;
+      }
+    };
     setPanelInert(!panel.matches(":popover-open"));
     panel.addEventListener(
       "beforetoggle",
       (event) => {
+        if (event.defaultPrevented) return;
         const next = (event as ToggleEvent).newState;
         if (
           next === "open" ||
           (next === undefined && !panel.matches(":popover-open"))
         ) {
           setPanelInert(false);
+          clearPendingOpenCheck();
+          // If a later beforetoggle listener cancels opening with preventDefault(),
+          // no toggle event follows to restore inertness. Check on the next task
+          // (after showPopover finishes updating :popover-open in all engines).
+          pendingOpenCheck = setTimeout(() => {
+            pendingOpenCheck = null;
+            if (
+              !panelInertEvents.signal.aborted &&
+              !panel.matches(":popover-open")
+            ) {
+              setPanelInert(true);
+            }
+          }, 0);
         }
       },
       { signal: panelInertEvents.signal },
@@ -807,16 +828,22 @@ export function installMore(
       "toggle",
       (event) => {
         const next = (event as ToggleEvent).newState;
+        if (next === "open") {
+          clearPendingOpenCheck();
+          return;
+        }
         if (
           (next === "closed" || next === undefined) &&
           !panel.matches(":popover-open")
         ) {
+          clearPendingOpenCheck();
           setPanelInert(true);
         }
       },
       { signal: panelInertEvents.signal },
     );
     releases.push(() => {
+      clearPendingOpenCheck();
       panelInertEvents.abort();
       if (authoredInert === null) panel.removeAttribute("inert");
       else panel.setAttribute("inert", authoredInert);

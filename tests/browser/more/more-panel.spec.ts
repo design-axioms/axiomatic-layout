@@ -154,7 +154,29 @@ test.describe("More native browser qualification", () => {
       expect(state).toEqual({ open: false, inert: true, activeId: "trigger" });
     }).toPass();
 
-    // 4. Case-insensitive data-axm="switcher" matches both CSS and JS.
+    // 4. Canceling an opening beforetoggle from a later listener restores inertness.
+    await panel.evaluate((el) => {
+      el.addEventListener(
+        "beforetoggle",
+        (ev) => {
+          if ((ev as ToggleEvent).newState === "open") {
+            ev.preventDefault();
+          }
+        },
+        { once: true },
+      );
+    });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(async () => {
+      const canceledState = await panel.evaluate((el) => ({
+        open: el.matches(":popover-open"),
+        inert: el.hasAttribute("inert"),
+      }));
+      expect(canceledState).toEqual({ open: false, inert: true });
+    }).toPass();
+
+    // 5. Case-insensitive data-axm="switcher" matches both CSS and JS.
     await expect(page.locator("#lower-switcher")).toHaveAttribute(
       "data-axm-arrangement",
       "row",
