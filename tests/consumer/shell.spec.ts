@@ -321,7 +321,7 @@ test("supports both commandfor and popovertarget triggers, native Escape dismiss
   const shellOnlyCss = await (
     await page.request.get("/qualification/dist/shell-only.css")
   ).text();
-  expect(shellOnlyCss).toMatch(/\[data-axm="?Shell"?\]/);
+  expect(shellOnlyCss).toMatch(/\[data-axm="?Shell"?(?:\s+i)?\]/);
   expect(shellOnlyCss).toContain("[data-axm-mechanical]");
   expect(shellOnlyCss).not.toMatch(
     /\[data-axm="?(?:Stack|Shelf|Switcher|PairList)"?\]/,

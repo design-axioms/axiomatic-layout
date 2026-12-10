@@ -150,14 +150,54 @@ function isLocallyVisible(el: Element): boolean {
   return true;
 }
 
+function isInsideDisabledFieldset(el: Element): boolean {
+  let cur = el.parentElement;
+  while (cur) {
+    if (cur.localName === "fieldset" && cur.hasAttribute("disabled")) {
+      let firstLegend: Element | null = null;
+      for (const child of Array.from(cur.children ?? [])) {
+        if (child.localName === "legend") {
+          firstLegend = child;
+          break;
+        }
+      }
+      if (!firstLegend || !(el === firstLegend || firstLegend.contains(el))) {
+        return true;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+function isInertElement(el: Element): boolean {
+  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+    if (cur.hasAttribute("inert")) return true;
+  }
+  return false;
+}
+
 function isFocusableCandidate(el: HTMLElement): boolean {
   if (!isLocallyVisible(el)) return false;
+  if (isInertElement(el)) return false;
   if (
     (el as Partial<HTMLButtonElement>).disabled ||
     el.hasAttribute("disabled")
   )
     return false;
   const tag = el.localName;
+  if (tag === "input" && (el as Partial<HTMLInputElement>).type === "hidden") {
+    return false;
+  }
+  if (
+    (tag === "button" ||
+      tag === "input" ||
+      tag === "select" ||
+      tag === "textarea") &&
+    isInsideDisabledFieldset(el)
+  ) {
+    return false;
+  }
   const tabindexAttr = el.getAttribute("tabindex");
   if (tabindexAttr !== null) {
     const parsed = Number.parseInt(tabindexAttr, 10);
@@ -188,19 +228,20 @@ function walkElements(root: Node, visit: (el: Element) => void): void {
   }
 }
 
-function findFirstFocusable(container: HTMLElement): HTMLElement | undefined {
+function collectFocusableCandidates(container: HTMLElement): HTMLElement[] {
+  const candidates: HTMLElement[] = [];
   const queue: Element[] = Array.from(container.children ?? []);
   while (queue.length > 0) {
     const el = queue.shift() as HTMLElement;
-    if (!isLocallyVisible(el)) continue;
+    if (!isLocallyVisible(el) || el.hasAttribute("inert")) continue;
     if (el.hasAttribute(closeControlAttribute)) {
       continue;
     }
-    if (isFocusableCandidate(el)) return el;
+    if (isFocusableCandidate(el)) candidates.push(el);
     const kids = Array.from(el.children ?? []);
     if (kids.length > 0) queue.unshift(...kids);
   }
-  return undefined;
+  return candidates;
 }
 
 function focusMoved(
@@ -220,8 +261,7 @@ function focusFirstVisibleIn(
   doc: Document,
 ): boolean {
   const before = getActiveElement(rootNode, doc);
-  const candidate = findFirstFocusable(container);
-  if (candidate) {
+  for (const candidate of collectFocusableCandidates(container)) {
     candidate.focus({ preventScroll: true });
     if (focusMoved(candidate, before, rootNode, doc)) return true;
   }
@@ -324,7 +364,9 @@ function readShell(
   owner: Claimant,
   ignoreOwner?: Claimant,
 ): ShellRegions {
-  if (root.getAttribute(groupAttribute) !== shellKind) {
+  if (
+    root.getAttribute(groupAttribute)?.toLowerCase() !== shellKind.toLowerCase()
+  ) {
     throw new Error(
       `A Shell composition starts at ${groupAttribute}="${shellKind}"`,
     );

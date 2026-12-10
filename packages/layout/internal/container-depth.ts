@@ -114,7 +114,7 @@ export function subscribeContainerAncestors(
       ) {
         if (
           each.getAttribute(containerAtomAttribute) !== "container" &&
-          each.getAttribute(groupAttribute) !== "Shell"
+          each.getAttribute(groupAttribute)?.toLowerCase() !== "shell"
         ) {
           continue;
         }

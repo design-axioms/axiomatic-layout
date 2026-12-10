@@ -11,51 +11,34 @@ export const partAttribute = morePartAttribute;
 export const disclosingAttribute = moreDisclosingAttribute;
 
 /** Structural elements supplied by the application for a single More row. */
-export interface RowBaseParts {
-  /** One line of members, then the trigger, then the panel or parking surface. */
+export interface RowParts {
+  /** One line of members, then the trigger, then the popover panel. */
   row: HTMLElement;
-  /** A child of the row, after its members. Opens the panel or host chooser. */
+  /** A child of the row, after its members. Opens the native popover panel. */
   trigger: HTMLButtonElement;
+  /** The row's own popover: a child of the row with a `popover` attribute. */
+  panel: HTMLElement;
   /**
    * The row's immediate members, in authored order. Each is a child of the
-   * row or, when a previous arrangement left it there, of the panel or
-   * parking surface. Their own boxes are measured.
+   * row or, when a previous arrangement left it there, of the panel. Their
+   * own boxes are measured.
    */
   members: readonly HTMLElement[];
   /**
    * Optional empty child of the row whose inline size is the space offered.
-   * When omitted, More appends an inert `aria-hidden="true"` `<div>` to `row`
-   * and removes it on disposal; supplied elements stay application-owned.
+   * When omitted, More appends an inert `aria-hidden="true"` box (`<li>`
+   * inside `<ul>`/`<ol>`/`<menu>`, `<div>` otherwise) to `row` and removes it
+   * on disposal; supplied elements stay application-owned.
    */
   slot?: HTMLElement;
   /**
    * Optional child of the row holding two empty boxes, with the row's gap
    * between them. When omitted, More appends an inert `aria-hidden="true"`
-   * measurement `<div>` to `row` and removes it on disposal; supplied elements
+   * measurement box to `row` and removes it on disposal; supplied elements
    * stay application-owned.
    */
   gapMeasure?: HTMLElement;
 }
-
-/** Parts for a More row, with either its own popover panel or a non-popover inert parking surface. */
-export type RowParts = RowBaseParts &
-  (
-    | {
-        /** The row's own popover: a child of the row with a `popover` attribute. */
-        panel: HTMLElement;
-        parking?: never;
-      }
-    | {
-        /**
-         * A non-popover child of the row where overflowing members are parked:
-         * laid out for measurement, hidden, and kept `inert` and
-         * `aria-hidden="true"` while installed, for rows whose trigger opens a
-         * separate application-owned chooser.
-         */
-        parking: HTMLElement;
-        panel?: never;
-      }
-  );
 
 /** Installed More controller for one application-owned row. */
 export interface More {

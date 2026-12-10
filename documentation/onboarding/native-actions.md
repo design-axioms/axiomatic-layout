@@ -196,7 +196,7 @@ import { installMore } from "@design-axioms/layout/more";
 const more = installMore({ row, trigger, members, panel });
 ```
 
-`installMore(parts, preferred?)` accepts `{ row, trigger, members }` plus either a native `popover` `panel` child of `row` or a non-popover `parking` child (kept `inert` and `aria-hidden="true"` while installed for rows whose trigger opens a separate application-owned chooser). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` `<div>` measurement boxes inside `row` and removes them on `dispose()`. The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
+`installMore(parts, preferred?)` accepts `{ row, trigger, panel, members }` where `panel` is a native `popover` child of `row` (kept `inert` while closed without interfering with native `Escape` focus return, and using `ParentNode.moveBefore()` when supported). `slot` and `gapMeasure` are optional—when omitted, `installMore` appends inert, `aria-hidden="true"` measurement boxes (`<li>` inside `<ul>`/`<ol>`/`<menu>`, `<div>` otherwise) inside `row` and removes them on `dispose()`. The returned `More` controller exposes `mark(preferred)`, `whenDecided(callback, signal?)`, and `dispose()`.
 
 `@design-axioms/layout/more` shares the document's single `ResizeObserver` coordinator, element ownership ledger, and container-depth registry with `@design-axioms/layout`, so a `More` row hosted inside a `data-axm-atom="container"` adapts cleanly inside nested `Switcher` compositions without observer loops or claim conflicts.
 

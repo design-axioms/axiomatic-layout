@@ -1236,3 +1236,49 @@ test("fake-DOM inspect.custom and assertSameNode stay compact without circular A
     false,
   );
 });
+
+test("focusFirstVisibleIn skips inert and disabled-fieldset candidates and continues past a declining candidate", () => {
+  const h = makeShellHarness("commandfor");
+  // Place an inert wrapper, a disabled fieldset, a declining button, and a real
+  // button ahead of h.mainLink inside h.main so collapse must walk past all three.
+  const inertWrap = h.doc.createElement("div");
+  inertWrap.setAttribute("inert", "");
+  const inertBtn = h.doc.createElement("button");
+  inertWrap.append(inertBtn);
+
+  const disabledFs = h.doc.createElement("fieldset");
+  disabledFs.setAttribute("disabled", "");
+  const fsBtn = h.doc.createElement("button");
+  disabledFs.append(fsBtn);
+
+  const decliningBtn = h.doc.createElement("button");
+  decliningBtn.focus = () => {
+    // Decline focus without moving activeElement
+  };
+
+  const goodBtn = h.doc.createElement("button");
+  h.main.insertBefore(inertWrap, h.mainLink);
+  h.main.insertBefore(disabledFs, h.mainLink);
+  h.main.insertBefore(decliningBtn, h.mainLink);
+  h.main.insertBefore(goodBtn, h.mainLink);
+
+  // Remove the primary trigger outside the rail so collapsing primary while
+  // focus is inside primary must fall back to focusFirstVisibleIn(main).
+  const inRailToggle = h.doc.createElement("button");
+  inRailToggle.setAttribute("command", "toggle-popover");
+  inRailToggle.setAttribute("commandfor", "shell-nav");
+  h.primary.append(inRailToggle);
+  h.primaryTrigger.hidden = true;
+
+  // Also test case-insensitive data-axm="shell".
+  h.shell.setAttribute("data-axm", "shell");
+  const reg = registerAuthoredComposition(h.shell as unknown as HTMLElement);
+  h.deliver({ slot: 900 });
+
+  inRailToggle.focus();
+  h.doc.dispatch(inRailToggle, "click");
+  assert.equal(h.shell.hasAttribute("data-axm-shell-collapsed"), true);
+  assertSameNode(h.doc.activeElement, goodBtn);
+
+  reg.dispose();
+});

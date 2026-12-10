@@ -193,51 +193,43 @@ export const signalRole = "rendered";
 const isAction = (member: Element) =>
   member.localName === "a" || member.localName === "button";
 
-export interface RowBaseParts {
-  /** One line of members, then the trigger, then the panel or parking surface. */
+/** Pick a content-model-valid tag for mechanical measurement boxes. */
+const mechanicalTagFor = (parent: Element): "li" | "div" =>
+  parent.localName === "ul" ||
+  parent.localName === "ol" ||
+  parent.localName === "menu"
+    ? "li"
+    : "div";
+
+export interface RowParts {
+  /** One line of members, then the trigger, then the popover panel. */
   row: HTMLElement;
-  /** A child of the row, after its members. Opens the panel or host chooser. */
+  /** A child of the row, after its members. Opens the native popover panel. */
   trigger: HTMLButtonElement;
+  /** The row's own popover: a child of the row with a `popover` attribute. */
+  panel: HTMLElement;
   /**
    * The row's immediate members, in authored order. Each is a child of the
-   * row or, when a previous arrangement left it there, of the panel or
-   * parking surface. Their own boxes are measured.
+   * row or, when a previous arrangement left it there, of the panel. Their
+   * own boxes are measured.
    */
   members: readonly HTMLElement[];
   /**
    * Optional empty child of the row whose inline size is the space offered.
-   * When omitted, More appends an inert `aria-hidden="true"` `<div>` to `row`
-   * and removes it on disposal; supplied elements remain application-owned and
-   * are never removed on disposal.
+   * When omitted, More appends an inert `aria-hidden="true"` box (`<li>`
+   * inside `<ul>`/`<ol>`/`<menu>`, `<div>` otherwise) to `row` and removes it
+   * on disposal; supplied elements remain application-owned and are never
+   * removed on disposal.
    */
   slot?: HTMLElement;
   /**
    * Optional child of the row holding two empty boxes, with the row's gap
    * between them. When omitted, More appends an inert `aria-hidden="true"`
-   * measurement `<div>` to `row` and removes it on disposal; supplied elements
+   * measurement box to `row` and removes it on disposal; supplied elements
    * remain application-owned and are never removed on disposal.
    */
   gapMeasure?: HTMLElement;
 }
-
-export type RowParts = RowBaseParts &
-  (
-    | {
-        /** The row's own popover: a child of the row with a `popover` attribute. */
-        panel: HTMLElement;
-        parking?: never;
-      }
-    | {
-        /**
-         * A non-popover child of the row where overflowing members are parked:
-         * laid out for measurement, hidden, and kept `inert` and
-         * `aria-hidden="true"` while installed, for rows whose trigger opens a
-         * separate application-owned chooser.
-         */
-        parking: HTMLElement;
-        panel?: never;
-      }
-  );
 
 export interface More {
   /**
@@ -298,47 +290,31 @@ interface Wait {
 /** One element the row was given, and what the row relies on about it. */
 interface Part {
   /** Its {@link partAttribute}. */
-  readonly part:
-    "row" | "panel" | "parking" | "trigger" | "slot" | "gap" | "member";
+  readonly part: "row" | "panel" | "trigger" | "slot" | "gap" | "member";
   /** How an error names it. */
   readonly called: string;
   readonly element: Element;
   readonly relies: readonly Reliance[];
 }
 
-interface OverflowSurface {
-  readonly element: HTMLElement;
-  readonly kind: "panel" | "parking";
-}
-
-function overflowSurface(parts: RowParts): OverflowSurface {
-  const hasPanel = parts.panel !== undefined;
-  const hasParking = parts.parking !== undefined;
-  if (hasPanel && hasParking)
-    throw new Error(
-      "A More row takes either a panel or a parking surface, not both",
-    );
-  if (!hasPanel && !hasParking)
-    throw new Error("A More row requires either a panel or a parking surface");
-  return hasPanel
-    ? { element: parts.panel, kind: "panel" }
-    : { element: parts.parking!, kind: "parking" };
-}
-
 /**
- * More arranges the children of the row and of its overflow surface (panel or
- * parking), and so places every other part. What is inside a member, the
- * trigger's label and where the row itself sits stay the application's.
+ * More arranges the children of the row and of its panel, and so places
+ * every other part. What is inside a member, the trigger's label and where
+ * the row itself sits stay the application's.
  */
-const partsOf = (
-  { row, trigger, slot, gapMeasure, members }: RowParts,
-  overflow: OverflowSurface,
-): Part[] => [
+const partsOf = ({
+  row,
+  panel,
+  trigger,
+  slot,
+  gapMeasure,
+  members,
+}: RowParts): Part[] => [
   { part: "row", called: "row", element: row, relies: ["children"] },
   {
-    part: overflow.kind,
-    called: overflow.kind === "panel" ? "panel" : "parking surface",
-    element: overflow.element,
+    part: "panel",
+    called: "panel",
+    element: panel,
     relies: ["children", "place"],
   },
   { part: "trigger", called: "trigger", element: trigger, relies: ["place"] },
@@ -378,7 +354,7 @@ const beneath: readonly Reliance[] = ["within"];
  */
 function admissible(
   row: HTMLElement,
-  overflow: OverflowSurface,
+  panel: HTMLElement,
   owned: readonly Part[],
   marked: readonly boolean[],
   owner: Claimant,
@@ -399,17 +375,13 @@ function admissible(
     if (part !== "member") {
       if (parent !== row)
         throw new Error(`A More row's ${called} is a child of the row`);
-    } else if (parent !== row && parent !== overflow.element)
+    } else if (parent !== row && parent !== panel)
       throw new Error(
-        overflow.kind === "panel"
-          ? "A member of a More row is a child of the row or of its panel"
-          : "A member of a More row is a child of the row or of its parking surface",
+        "A member of a More row is a child of the row or of its panel",
       );
   }
-  if (overflow.kind === "panel" && !overflow.element.hasAttribute("popover"))
+  if (!panel.hasAttribute("popover"))
     throw new Error("A More row's panel is a popover");
-  if (overflow.kind === "parking" && overflow.element.hasAttribute("popover"))
-    throw new Error("A More row's parking surface is not a popover");
 
   for (const { called, element, relies } of owned) {
     const found = conflict(owner, element, relies);
@@ -450,18 +422,16 @@ export function installMore(
     parts.row.ownerDocument,
   ),
 ): More {
-  const overflow = overflowSurface(parts);
-  const { row, trigger } = parts;
-  const panel = overflow.element;
-  const isPopover = overflow.kind === "panel";
+  if (!parts.panel) throw new Error("A More row requires a panel");
+  const { row, panel, trigger } = parts;
   const page = row.ownerDocument;
   const members = [...parts.members];
   const owner: Claimant = {
     name: "a More row",
     remedy: "Dispose that one first",
   };
-  const owned = partsOf(parts, overflow);
-  const around = admissible(row, overflow, owned, marked, owner);
+  const owned = partsOf(parts);
+  const around = admissible(row, panel, owned, marked, owner);
 
   // ---- What the row holds ---------------------------------------------------
 
@@ -551,13 +521,33 @@ export function installMore(
    * there. Callers work from the last member back, so that member is in its
    * final place and authored order holds on both surfaces. In the row, the
    * last member sits before the trigger.
+   *
+   * Feature-detects `ParentNode.moveBefore()` for atomic moves that preserve
+   * element state (focus, animations, iframe/media state) when both nodes are
+   * connected in the same tree, falling back to `insertBefore()` otherwise.
    */
   function place(index: number, to: HTMLElement) {
+    const member = members[index]!;
     const later = members.find(
       (other, at) => at > index && other.parentNode === to,
     );
     const end = to === row && trigger.parentNode === row ? trigger : null;
-    to.insertBefore(members[index]!, later ?? end);
+    const before = later ?? end;
+    const moveBefore = (
+      to as HTMLElement & {
+        moveBefore?: (node: Node, child: Node | null) => void;
+      }
+    ).moveBefore;
+    if (
+      typeof moveBefore === "function" &&
+      member.isConnected &&
+      to.isConnected &&
+      member.getRootNode() === to.getRootNode()
+    ) {
+      moveBefore.call(to, member, before);
+    } else {
+      to.insertBefore(member, before);
+    }
   }
 
   /**
@@ -661,7 +651,7 @@ export function installMore(
       row.removeAttribute(disclosingAttribute);
       if (stale()) return;
     }
-    if (isPopover && interaction.open) panel.hidePopover();
+    if (interaction.open) panel.hidePopover();
   }
 
   function conclude() {
@@ -756,7 +746,7 @@ export function installMore(
     // If application code has put focus somewhere since, it stays there.
     if (lost && row.contains(lost) && unfocused())
       (lost as HTMLElement).focus({ preventScroll: true });
-    if (isPopover && interaction.open) panel.hidePopover();
+    if (interaction.open) panel.hidePopover();
     row.removeAttribute(disclosingAttribute);
   }
 
@@ -783,28 +773,87 @@ export function installMore(
       });
     }
 
-    // A non-popover parking surface stays inert and hidden from assistive
-    // technology while installed, restoring whatever the author wrote on disposal.
-    if (!isPopover) {
-      if (!panel.hasAttribute("inert")) {
-        panel.setAttribute("inert", "");
-        releases.push(() => panel.removeAttribute("inert"));
+    // Keep a closed popover panel `inert` while installed so descendants with
+    // explicit `visibility: visible` cannot receive focus or pointer input.
+    // Remove `inert` synchronously in `beforetoggle` (opening) before HTML's
+    // popover focusing steps run; restore `inert` in `toggle` (closed) AFTER
+    // HTML's native `focusPreviousElement` has already returned focus to the
+    // trigger (never during closing `beforetoggle`, which would clear focus
+    // inside the popover before the UA inspects it).
+    const authoredInert = panel.getAttribute("inert");
+    const panelInertEvents = new AbortController();
+    const setPanelInert = (inert: boolean) => {
+      if (inert) {
+        if (!panel.hasAttribute("inert")) panel.setAttribute("inert", "");
+      } else if (panel.hasAttribute("inert")) {
+        panel.removeAttribute("inert");
       }
-      const authoredHidden = panel.getAttribute("aria-hidden");
-      if (authoredHidden !== "true") {
-        panel.setAttribute("aria-hidden", "true");
-        releases.push(() => {
-          if (authoredHidden === null) panel.removeAttribute("aria-hidden");
-          else panel.setAttribute("aria-hidden", authoredHidden);
-        });
+    };
+    let pendingOpenCheck: ReturnType<typeof setTimeout> | null = null;
+    const clearPendingOpenCheck = () => {
+      if (pendingOpenCheck !== null) {
+        clearTimeout(pendingOpenCheck);
+        pendingOpenCheck = null;
       }
-    }
+    };
+    setPanelInert(!panel.matches(":popover-open"));
+    panel.addEventListener(
+      "beforetoggle",
+      (event) => {
+        if (event.defaultPrevented) return;
+        const next = (event as ToggleEvent).newState;
+        if (
+          next === "open" ||
+          (next === undefined && !panel.matches(":popover-open"))
+        ) {
+          setPanelInert(false);
+          clearPendingOpenCheck();
+          // If a later beforetoggle listener cancels opening with preventDefault(),
+          // no toggle event follows to restore inertness. Check on the next task
+          // (after showPopover finishes updating :popover-open in all engines).
+          pendingOpenCheck = setTimeout(() => {
+            pendingOpenCheck = null;
+            if (
+              !panelInertEvents.signal.aborted &&
+              !panel.matches(":popover-open")
+            ) {
+              setPanelInert(true);
+            }
+          }, 0);
+        }
+      },
+      { signal: panelInertEvents.signal },
+    );
+    panel.addEventListener(
+      "toggle",
+      (event) => {
+        const next = (event as ToggleEvent).newState;
+        if (next === "open") {
+          clearPendingOpenCheck();
+          return;
+        }
+        if (
+          (next === "closed" || next === undefined) &&
+          !panel.matches(":popover-open")
+        ) {
+          clearPendingOpenCheck();
+          setPanelInert(true);
+        }
+      },
+      { signal: panelInertEvents.signal },
+    );
+    releases.push(() => {
+      clearPendingOpenCheck();
+      panelInertEvents.abort();
+      if (authoredInert === null) panel.removeAttribute("inert");
+      else panel.setAttribute("inert", authoredInert);
+    });
 
     decision = coordinator.decide(conclude);
     releases.push(decision.stop);
     interaction = watchInteraction(
       row,
-      isPopover ? panel : undefined,
+      panel,
       (target) =>
         trigger.contains(target)
           ? trigger
@@ -819,7 +868,7 @@ export function installMore(
     // Supply inert measurement boxes when the application omits `slot` or
     // `gapMeasure`, and remove only the internally created boxes on disposal.
     const createMechanical = (part: "slot" | "gap"): HTMLElement => {
-      const element = page.createElement("div");
+      const element = page.createElement(mechanicalTagFor(row));
       element.setAttribute(partAttribute, part);
       element.setAttribute(mechanicalAttribute, part);
       element.setAttribute("aria-hidden", "true");
@@ -924,7 +973,7 @@ export function installMore(
     // 1px tall (`more.css`). Only that inner box is observed.
     for (const member of members) {
       if (isAction(member)) continue;
-      const holder = page.createElement("div");
+      const holder = page.createElement(mechanicalTagFor(member));
       holder.setAttribute(mechanicalAttribute, signalRole);
       holder.setAttribute("aria-hidden", "true");
       holder.setAttribute("inert", "");

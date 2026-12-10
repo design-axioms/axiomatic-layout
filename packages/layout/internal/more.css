@@ -5,15 +5,15 @@
    opens. It stands alone: it needs neither `primitives.css` nor a teaching
    page, and it is not part of the package's `style.css` entry.
 
-   The application supplies the row, members, trigger, and overflow surface
-   (`panel` or `parking`), flat, and keeps them; `slot` and `gap` are
-   optional and auto-created as inert `aria-hidden` boxes when omitted:
+   The application supplies the row, members, trigger, and native popover
+   `panel`, flat, and keeps them; `slot` and `gap` are optional and
+   auto-created as inert `aria-hidden` boxes when omitted:
 
      <nav>
        <a href="…">…</a>                          a member
        <div role="group" aria-label="…">…</div>   a group is one member
        <button popovertarget="more">More</button> the trigger
-       <div id="more" popover></div>              the panel (or inert parking)
+       <div id="more" popover></div>              the popover panel
        <span></span>                              optional slot
        <span><span></span><span></span></span>    optional gap measure
      </nav>
@@ -100,6 +100,7 @@
   contain: strict;
   visibility: hidden;
   pointer-events: none;
+  list-style: none;
 }
 [data-axm-mechanical="rendered"] > * {
   block-size: 1px;
@@ -149,12 +150,11 @@
   overflow: auto;
 }
 
-/* Closed popover, or a non-popover inert parking surface: keeps a zero-size
-   contained box so parked members stay laid out at their natural size for
-   measurement while nothing of them is seen, reached by the keyboard, exposed
-   to assistive technology or added to the row's extent. */
-[data-axm-more="panel"]:not(:popover-open),
-[data-axm-more="parking"] {
+/* Closed popover: keeps a zero-size contained box so parked members stay
+   laid out at their natural size for measurement while nothing of them is
+   seen, reached by the keyboard, exposed to assistive technology or added
+   to the row's extent. `more.ts` also keeps the closed panel `inert`. */
+[data-axm-more="panel"]:not(:popover-open) {
   display: flex;
   align-items: start;
   position: absolute;
@@ -185,6 +185,7 @@
   padding-inline: inherit;
   visibility: hidden;
   pointer-events: none;
+  list-style: none;
 }
 [data-axm-more="slot"] div {
   display: block;
@@ -207,6 +208,7 @@
   block-size: 1px;
   visibility: hidden;
   pointer-events: none;
+  list-style: none;
 }
 [data-axm-more="gap"] > * {
   flex: none;

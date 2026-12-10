@@ -4,7 +4,7 @@
    ("aligned" | "stacked") and `--axm-pair-key-track` from fit-invariant
    probes. */
 
-:where([data-axm="PairList"]) {
+:where([data-axm="PairList" i]) {
   --axm-gap: initial;
   --axm-gap-block: initial;
   --axm-gap-inline: initial;
@@ -12,8 +12,8 @@
   --axm-pair-start-measure: initial;
 }
 
-[data-axm="PairList"],
-[data-axm="PairList"][data-axm-pairs-layout="stacked"] {
+[data-axm="PairList" i],
+[data-axm="PairList" i][data-axm-pairs-layout="stacked"] {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -27,15 +27,15 @@
   margin: 0;
 }
 
-[data-axm="PairList"][data-axm-pairs-layout="aligned"] {
+[data-axm="PairList" i][data-axm-pairs-layout="aligned"] {
   grid-template-columns: var(--axm-pair-key-track, max-content) minmax(0, 1fr);
 }
 
-[data-axm="PairList"][hidden] {
+[data-axm="PairList" i][hidden] {
   display: none;
 }
 
-[data-axm="PairList"] > [data-axm-pair-row] {
+[data-axm="PairList" i] > [data-axm-pair-row] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: calc(
@@ -44,24 +44,24 @@
   min-inline-size: 0;
 }
 
-[data-axm="PairList"] > [data-axm-pair-row][hidden] {
+[data-axm="PairList" i] > [data-axm-pair-row][hidden] {
   display: none;
 }
 
-[data-axm="PairList"][data-axm-pairs-layout="aligned"] > [data-axm-pair-row] {
+[data-axm="PairList" i][data-axm-pairs-layout="aligned"] > [data-axm-pair-row] {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   column-gap: inherit;
   align-items: baseline;
 }
 
-[data-axm="PairList"] > [data-axm-pair-row] > * {
+[data-axm="PairList" i] > [data-axm-pair-row] > * {
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-[data-axm="PairList"] > [data-axm-pair-row] > :not(:first-child):empty {
+[data-axm="PairList" i] > [data-axm-pair-row] > :not(:first-child):empty {
   display: none;
 }
 

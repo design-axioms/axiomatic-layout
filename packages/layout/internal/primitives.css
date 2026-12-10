@@ -37,12 +37,12 @@
    registration refines `--axm-gap` via zero-specificity `data-axm-level`.
    Resetting inherited gap custom properties at zero specificity stops an
    ancestor's attachment or divider spacing from leaking into child groups. */
-:where([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+:where([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i]) {
   --axm-gap: initial;
   --axm-gap-block: initial;
   --axm-gap-inline: initial;
 }
-:is([data-axm="Stack"], [data-axm="Shelf"], [data-axm="Switcher"]) {
+:is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i]) {
   display: flex;
   align-items: stretch;
   min-inline-size: 0;
@@ -110,14 +110,14 @@
   pointer-events: none;
 }
 
-[data-axm="Stack"] {
+[data-axm="Stack" i] {
   flex-direction: column;
 }
 /* Members of a row are separated by at least 1em unless an attachment tier
    (such as `tight`) specifies an explicit inline gap. In a column the
    declaration is inert. */
-[data-axm="Shelf"],
-[data-axm="Switcher"] {
+[data-axm="Shelf" i],
+[data-axm="Switcher" i] {
   column-gap: var(
     --axm-gap-inline,
     max(1em, var(--axm-gap, var(--axm-space, 8px)))
@@ -125,21 +125,21 @@
 }
 /* A row member keeps its max-content size. A Shelf scrolls instead of
    squeezing; a Switcher becomes a column instead. */
-[data-axm="Shelf"] > *,
-[data-axm="Switcher"] > * {
+[data-axm="Shelf" i] > *,
+[data-axm="Switcher" i] > * {
   flex-shrink: 0;
 }
-[data-axm="Shelf"] {
+[data-axm="Shelf" i] {
   overflow-x: auto;
 }
 
 /* Switcher: all one row or all one column. The coordinator publishes whether
    the row fits the slot. Until it has, the column is the safe arrangement. */
-[data-axm="Switcher"] {
+[data-axm="Switcher" i] {
   position: relative;
   flex-direction: var(--axm-unbounded-direction, column);
 }
-[data-axm="Switcher"][data-axm-arrangement="row"] {
+[data-axm="Switcher" i][data-axm-arrangement="row"] {
   flex-direction: row;
 }
 /* Under a row, a row. A Shelf, or a Switcher whose row fits, sizes every
@@ -148,7 +148,10 @@
    is an available slot. The answer there is already known. The row requirement
    counted every nested Switcher on one line, so each has its full row.
    The context inherits through Stacks. */
-:where([data-axm="Shelf"], [data-axm="Switcher"][data-axm-arrangement="row"])
+:where(
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i][data-axm-arrangement="row"]
+  )
   > * {
   --axm-unbounded-direction: row;
 }

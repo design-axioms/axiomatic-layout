@@ -26,6 +26,8 @@ export class FakeEvent {
   button = 0;
   pointerId = 1;
   defaultPrevented = false;
+  oldState: "open" | "closed" | undefined;
+  newState: "open" | "closed" | undefined;
   constructor(type: string, init: Partial<FakeEvent> = {}) {
     this.type = type;
     Object.assign(this, init);
@@ -245,9 +247,17 @@ export class FakeElement extends Target {
     if (!this.hasAttribute("popover"))
       throw new Error("NotSupportedError: not a popover");
     if (this.#open) return;
-    this.ownerDocument.dispatch(this, "beforetoggle", {});
+    this.ownerDocument.dispatch(this, "beforetoggle", {
+      oldState: "closed",
+      newState: "open",
+    });
     this.#open = true;
-    queueMicrotask(() => this.ownerDocument.dispatch(this, "toggle", {}));
+    queueMicrotask(() =>
+      this.ownerDocument.dispatch(this, "toggle", {
+        oldState: "closed",
+        newState: "open",
+      }),
+    );
   }
   hidePopover() {
     if (!this.hasAttribute("popover"))
@@ -256,11 +266,20 @@ export class FakeElement extends Target {
     const nested = this.#toggling;
     this.#toggling = true;
     try {
-      if (!nested) this.ownerDocument.dispatch(this, "beforetoggle", {});
+      if (!nested)
+        this.ownerDocument.dispatch(this, "beforetoggle", {
+          oldState: "open",
+          newState: "closed",
+        });
       // A handler may already have hidden it.
       if (!this.#open) return;
       this.#open = false;
-      queueMicrotask(() => this.ownerDocument.dispatch(this, "toggle", {}));
+      queueMicrotask(() =>
+        this.ownerDocument.dispatch(this, "toggle", {
+          oldState: "open",
+          newState: "closed",
+        }),
+      );
     } finally {
       if (!nested) this.#toggling = false;
     }
