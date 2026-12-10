@@ -1,4 +1,4 @@
-var at="axiomatic-revision:cd561e7aa1ac498f";var me=`:host {
+var at="axiomatic-revision:46201d53cdde68e7";var me=`:host {
   display: block;
   color: var(--color-text, #26332c);
   font: inherit;
@@ -531,12 +531,12 @@ pre {
 /* packages/layout/internal/primitives.css */
 @property --axm-divider-gap { syntax: "<length>"; inherits: false; initial-value: 24px; }
 @property --axm-divider-inset { syntax: "<length>"; inherits: true; initial-value: 0px; }
-:where([data-axm=Stack], [data-axm=Shelf], [data-axm=Switcher]) {
+:where([data-axm=Stack i], [data-axm=Shelf i], [data-axm=Switcher i]) {
   --axm-gap: initial;
   --axm-gap-block: initial;
   --axm-gap-inline: initial;
 }
-:is([data-axm=Stack], [data-axm=Shelf], [data-axm=Switcher]) {
+:is([data-axm=Stack i], [data-axm=Shelf i], [data-axm=Switcher i]) {
   display: flex;
   align-items: stretch;
   min-inline-size: 0;
@@ -584,28 +584,28 @@ pre {
   background: var( --axm-divider-color, var( --axm-border-decorative, color-mix(in srgb, currentColor 22%, transparent) ) );
   pointer-events: none;
 }
-[data-axm=Stack] {
+[data-axm=Stack i] {
   flex-direction: column;
 }
-[data-axm=Shelf],
-[data-axm=Switcher] {
+[data-axm=Shelf i],
+[data-axm=Switcher i] {
   column-gap: var( --axm-gap-inline, max(1em, var(--axm-gap, var(--axm-space, 8px))) );
 }
-[data-axm=Shelf] > *,
-[data-axm=Switcher] > * {
+[data-axm=Shelf i] > *,
+[data-axm=Switcher i] > * {
   flex-shrink: 0;
 }
-[data-axm=Shelf] {
+[data-axm=Shelf i] {
   overflow-x: auto;
 }
-[data-axm=Switcher] {
+[data-axm=Switcher i] {
   position: relative;
   flex-direction: var(--axm-unbounded-direction, column);
 }
-[data-axm=Switcher][data-axm-arrangement=row] {
+[data-axm=Switcher i][data-axm-arrangement=row] {
   flex-direction: row;
 }
-:where([data-axm=Shelf], [data-axm=Switcher][data-axm-arrangement=row]) > * {
+:where([data-axm=Shelf i], [data-axm=Switcher i][data-axm-arrangement=row]) > * {
   --axm-unbounded-direction: row;
 }
 

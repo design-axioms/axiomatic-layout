@@ -61,9 +61,9 @@ merge approval are explicit workflow obligations in addition to enforced CI.
 ## Preserve local material and hosted data
 
 Original conversations in `history/`, private review records, and `.local/`
-evidence remain outside the repository. The pinned reader tarball under
-`documentation/vendor/` lets a clean checkout build without the original reader
-workspace. Missing source-view links to local history/review records are known
+evidence remain outside the repository. The guide builds with the pinned
+`typebook-docs` package from npm (configured in `documentation/typebook.json`).
+Missing source-view links to local history/review records are known
 build warnings; guide and playground routes must still work. `pnpm docs:build`
 adds the standalone sizing study at `.docs-site/studies/sizing/index.html` after
 the reader's pass. Open that file directly locally; the static host serves it
