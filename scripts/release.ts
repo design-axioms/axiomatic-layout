@@ -532,9 +532,12 @@ export interface Packument {
  * return 404. Any other unsuccessful response is an error, rather than
  * evidence about package availability.
  */
-export async function registered(name: string): Promise<Packument | undefined> {
+export async function registered(
+  name: string,
+  accept = "application/json",
+): Promise<Packument | undefined> {
   const response = await fetch(`${registry}/${name.replace("/", "%2f")}`, {
-    headers: { accept: "application/json" },
+    headers: { accept },
   });
   if (response.status === 404) return undefined;
   if (!response.ok)
@@ -783,18 +786,35 @@ bytes. RELEASING.md says what that establishes.`);
     if (!archive || (option !== undefined && option !== "--trusted"))
       return usage();
     const candidate = identify(named(archive));
-    // The registry can take a few minutes to show a publication.
+    const hasRelease = (doc: Packument | undefined) =>
+      Boolean(doc?.versions[candidate.version]) &&
+      doc?.["dist-tags"]?.[candidate.tag] === candidate.version;
+    // The registry can take a few minutes to show a publication, and its
+    // abbreviated install-v1 metadata (`pnpm add`) can lag behind the full
+    // packument on CDN edges.
+    const installAccept = "application/vnd.npm.install-v1+json";
     let packument = await registered(candidate.name);
+    let abbreviated = hasRelease(packument)
+      ? await registered(candidate.name, installAccept)
+      : undefined;
     for (
       let asked = 1;
-      !packument?.versions[candidate.version] && asked < 20;
+      (!hasRelease(packument) || !hasRelease(abbreviated)) && asked < 24;
       asked++
     ) {
+      const what = hasRelease(packument)
+        ? `install metadata for ${candidate.name}@${candidate.tag} → ${candidate.version}`
+        : `${candidate.name}@${candidate.version}`;
       console.error(
-        `The registry does not show ${candidate.name}@${candidate.version} yet. Asking again in 15 seconds.`,
+        `The registry does not show ${what} yet. Asking again in 15 seconds.`,
       );
       await later(15_000);
-      packument = await registered(candidate.name);
+      if (!hasRelease(packument)) {
+        packument = await registered(candidate.name);
+      }
+      if (hasRelease(packument) && !hasRelease(abbreviated)) {
+        abbreviated = await registered(candidate.name, installAccept);
+      }
     }
     const facts = served(packument, candidate, option === "--trusted");
     console.log(`
