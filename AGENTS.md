@@ -1,8 +1,6 @@
 # Working on Axiomatic
 
-For layout, primitive, example, or inspection changes, start with [the CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [the implementation plan](research/CSS-FIRST-PLAN.md). They carry the user's current direction and link the historical reasoning. The guide now uses the extracted runtime; consult [its contract and qualification](research/CSS-FIRST-RUNTIME.md) before extending a mechanism.
-
-The [discussion plan](research/CSS-FIRST-DISCUSSION.md) records proposed milestone scope and execution ownership. Its alignment record distinguishes prepared work from authorized implementation; update it when the user establishes or revises that scope.
+For layout, primitive, example, or inspection changes, start with [the CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [the runtime contract and qualification](research/CSS-FIRST-RUNTIME.md). They carry the user's current direction, runtime contracts, and remaining boundaries; see also [the sizing model](research/SIZING-AND-COMPOSITION.md).
 
 - Keep adaptation local to content and its actual slot. An authored container threshold is not a substitute for intrinsic switching.
 - Let CSS own geometry, flow, sizing, gap application, overflow behavior, and decoration. Structural metadata computed when a composition changes is distinct from measuring layout on resize.

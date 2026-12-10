@@ -66,7 +66,7 @@ Useful upstream extensions: supported component/asset registration with dependen
 
 ## Review
 
-Local discussion with Fable and verification records live in `documentation/review/`. They and the source archive are excluded from the reader inventory using `.gitignore`. The platform audit and implementation strategy are in `research/`. The public-facing guide distinguishes running examples from the future library contract.
+Local discussion with Fable and verification records live in `documentation/review/`. They and the source archive are excluded from the reader inventory using `.gitignore`. The CSS-first axioms, runtime contract, and sizing model live in `research/`. The public-facing guide distinguishes running examples from the future library contract.
 
 
 ### Combined investigation exercise
@@ -121,4 +121,4 @@ Removal and composition Undo are separate operations. **Remove draft** flushes c
 
 An empty workspace is saved as version 1 with `activeId: null` and `drafts: []`, distinct from a first visit. Existing nonempty version 1 workspaces read identically. Another tab's removal preserves the current editor for saving a copy or explicitly closing it. If an older removal cannot be restored because the workspace is full, replacing its recovery entry requires an explicit choice naming both drafts. A recovery-storage failure prevents deletion; a durable-write failure attempts to restore the previous receipt. Neither storage area is a cloud backup or an atomic transaction spanning both browser stores.
 
-The dedicated site's static build includes the guide, playground, component bundle and source assets together. It uses fixed reader sources rather than development live-update streams. Both surfaces are published at `https://axiomatic-layout.vercel.app`, in the `axiomatic-layout` project under `yehuda-katzs-projects`. Version 1 snapshot URLs keep their existing path. `scripts/stage-site.ts` packages the generated artifact and configures the root to open the guide.
+The dedicated site's static build includes the guide, playground, component bundle and source assets together. It uses fixed reader sources rather than development live-update streams. Both surfaces are published at `https://layout.axioms.design` (also aliased at `https://axiomatic-layout.vercel.app`), in the `axiomatic-layout` project under `yehuda-katzs-projects`. Version 1 snapshot URLs keep their existing path. Root `vercel.json` deploys `.docs-site` from `pnpm docs:build` and redirects the root to open the guide.

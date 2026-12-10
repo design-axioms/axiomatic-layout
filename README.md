@@ -10,9 +10,7 @@ To integrate the experimental `@design-axioms/layout` package (published on npm 
 
 ## Implementation direction
 
-Read the [CSS-first axioms](research/CSS-FIRST-AXIOMS.md) and [staged improvement plan](research/CSS-FIRST-PLAN.md) before extending the implementation. CSS owns geometry; a shared Switcher coordinator handles the exceptional content-driven row/column decision. The documents connect that boundary to the original Gemini exchanges and separate established commitments from mechanisms still to validate. The guide now uses that runtime. [Its contract and qualification](research/CSS-FIRST-RUNTIME.md) describe the controlled-text adapter, native inspection, tested behavior, and remaining library boundaries.
-
-The [discussion plan](research/CSS-FIRST-DISCUSSION.md) records the agreed milestone and execution ownership.
+Read the [CSS-first axioms](research/CSS-FIRST-AXIOMS.md) before extending the implementation. CSS owns geometry; a shared Switcher coordinator handles the exceptional content-driven row/column decision. The guide now uses that runtime. [Its contract and qualification](research/CSS-FIRST-RUNTIME.md) describe the controlled-text adapter, native inspection, tested behavior, and remaining library boundaries.
 
 The [sizing model](research/SIZING-AND-COMPOSITION.md) separates matching card widths from bounding the text inside them. Its [interactive chapter-card comparison](experiments/08-allocation-disclosure/README.md) keeps the authoring intentions and both box boundaries visible as you resize. After `pnpm docs:build`, open `.docs-site/studies/sizing/index.html` directly; hosted static builds serve it at `/studies/sizing/`. Prose measure, general nested sizing and public API spelling remain open.
 
@@ -42,14 +40,7 @@ The Vercel project is `axiomatic-layout` in `yehuda-katzs-projects` (Yehuda Katz
 
 Root `vercel.json` configures Vercel's Git integration directly (`pnpm install --frozen-lockfile`, `pnpm docs:build`, output `.docs-site`) so pushes to `main` deploy automatically to production and pull requests receive preview deployments.
 
-To verify the staged static bundle locally without deploying:
-
-```sh
-pnpm docs:build
-node scripts/stage-site.ts
-```
-
-The optional staging script copies only the generated reader artifact, with static-host configuration, into `.local/vercel-static`. It replaces that generated staging directory each time and leaves the local preview build and research workspace intact.
+To verify the static bundle locally without deploying, run `pnpm docs:build` and `pnpm docs:serve`.
 
 For new package releases, update/verify documentation against the published `@alpha` version as described in [RELEASING.md](RELEASING.md).
 
