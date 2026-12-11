@@ -1,5 +1,24 @@
 # Changelog
 
+## Release (2026-12-11)
+
+* @design-axioms/layout 0.1.0-alpha.11 (patch)
+
+#### :bug: Bug Fix
+* `@design-axioms/layout`
+  * [#48](https://github.com/design-axioms/axiomatic-layout/pull/48) Allow open-panel presentation adaptation in More and fix narrow inset and trigger-open bugs ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* [#44](https://github.com/design-axioms/axiomatic-layout/pull/44) Replace vendored ts-docs reader with typebook-docs@0.1.0-alpha.0 ([@wycats](https://github.com/wycats))
+
+#### :house: Internal
+* [#47](https://github.com/design-axioms/axiomatic-layout/pull/47) Publish Layout API reference, split onboarding chapters, and unify studies on Axiomatic Color ([@wycats](https://github.com/wycats))
+* [#46](https://github.com/design-axioms/axiomatic-layout/pull/46) Remove superseded workbench experiment, staging script, and dated research memos ([@wycats](https://github.com/wycats))
+* [#45](https://github.com/design-axioms/axiomatic-layout/pull/45) Wait for abbreviated install-v1 registry metadata before verifying publish ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-10)
 
 * @design-axioms/layout 0.1.0-alpha.10 (major)

@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "major",
-      "oldVersion": "0.1.0-alpha.9",
-      "newVersion": "0.1.0-alpha.10",
+      "impact": "patch",
+      "oldVersion": "0.1.0-alpha.10",
+      "newVersion": "0.1.0-alpha.11",
       "tagName": "alpha",
       "constraints": [
         {
-          "impact": "major",
-          "reason": "Appears in changelog section :boom: Breaking Change"
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-10)\n\n* @design-axioms/layout 0.1.0-alpha.10 (major)\n\n#### :boom: Breaking Change\n* `@design-axioms/layout`\n  * [#42](https://github.com/design-axioms/axiomatic-layout/pull/42) Narrow More to panel mode, add moveBefore() and closed-panel inert, fix Shell focus and data-axm casing ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#41](https://github.com/design-axioms/axiomatic-layout/pull/41) Vendor ts-docs-fresh 5667565 (@design-axioms/layout/inline reflow) ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-11)\n\n* @design-axioms/layout 0.1.0-alpha.11 (patch)\n\n#### :bug: Bug Fix\n* `@design-axioms/layout`\n  * [#48](https://github.com/design-axioms/axiomatic-layout/pull/48) Allow open-panel presentation adaptation in More and fix narrow inset and trigger-open bugs ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#44](https://github.com/design-axioms/axiomatic-layout/pull/44) Replace vendored ts-docs reader with typebook-docs@0.1.0-alpha.0 ([@wycats](https://github.com/wycats))\n\n#### :house: Internal\n* [#47](https://github.com/design-axioms/axiomatic-layout/pull/47) Publish Layout API reference, split onboarding chapters, and unify studies on Axiomatic Color ([@wycats](https://github.com/wycats))\n* [#46](https://github.com/design-axioms/axiomatic-layout/pull/46) Remove superseded workbench experiment, staging script, and dated research memos ([@wycats](https://github.com/wycats))\n* [#45](https://github.com/design-axioms/axiomatic-layout/pull/45) Wait for abbreviated install-v1 registry metadata before verifying publish ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
