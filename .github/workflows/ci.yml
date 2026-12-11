@@ -57,6 +57,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm more:build
+      - run: pnpm docs:build
       - name: Use the Ubuntu archive mirror for browser dependencies
         run: |
           for source in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
