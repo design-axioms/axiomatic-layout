@@ -45,13 +45,16 @@
  *
  * ## What the reports rely on
  *
- * - A member and the trigger keep one border box wherever they are shown,
- *   on both axes: in the row, in the open panel, in the closed panel, and as
- *   an unused trigger. `more.css` keeps them laid out when they are not
- *   seen. So moving a member resizes nothing this row watches, and a label
- *   or font that changes behind a closed panel is still reported. A member
- *   whose size depends on its surface, such as an adapting Switcher or
- *   wrapping prose, is outside this contract, and nothing diagnoses it.
+ * - A member keeps one natural `max-content` border box in the row and in the
+ *   closed panel, and the trigger keeps one border box on every surface.
+ *   `more.css` keeps them laid out when they are not seen. While the popover
+ *   panel is open (`:popover-open`), members may stretch across the vertical
+ *   menu and wrap or unwrap their labels; positive ResizeObserver reports for
+ *   already-measured members inside the open panel are ignored so open-panel
+ *   presentation cannot corrupt cached row widths, and closed-panel members
+ *   are re-observed when the panel closes to pick up any label or font change
+ *   that occurred while open. A member whose size depends on its container in
+ *   the row or closed panel is outside this contract, and nothing diagnoses it.
  * - A member is **rendered** when the browser has reported a box for it.
  *   For an action, a native link or button, that is its own border box. A
  *   group can be rendered with nothing in it, and then its own box is 0×0,
@@ -440,6 +443,21 @@ export function installMore(
   let gap: number | undefined;
   /** Border-box inline sizes. `undefined` while a box is not rendered. */
   const natural = new Map<Element, number | undefined>();
+  /** Controls border-box observation for each member across open-panel moves/closes. */
+  const memberObservation = new Map<
+    Element,
+    {
+      /** Stops observing and immediately re-observes (for closed-panel re-sync). */
+      resync(): void;
+      /**
+       * Pauses observation across an open-panel DOM move and resumes on the
+       * next frame, preventing same-depth ResizeObserver loop errors when
+       * stretched open-panel items return to row or shrink as a sibling leaves.
+       */
+      pauseUntilNextFrame(): void;
+      cancelPending(): void;
+    }
+  >();
   /** Each group's rendered signal, and whether it has a box. */
   const signals = new Map<
     Element,
@@ -611,6 +629,8 @@ export function installMore(
     behind: ReadonlySet<number>,
     stale: () => boolean,
   ) {
+    const wasOpen = interaction.open;
+    let openPanelChanged = false;
     const returned: HTMLElement[] = [];
     for (let index = members.length - 1; index >= 0; index--) {
       // A member that is not rendered stays where it is.
@@ -624,10 +644,20 @@ export function installMore(
       // made. Application code run by an earlier move may since have put
       // focus in this one. It stays too, and the focus change decides again.
       if (member.contains(interaction.focus)) continue;
+      if (wasOpen) openPanelChanged = true;
       place(index, to);
       if (stale()) return;
       if (to === row) returned.unshift(member);
     }
+
+    const pauseOpenPanelResizes = () => {
+      if (!openPanelChanged) return;
+      for (const member of members) {
+        if (member.parentNode === panel || returned.includes(member)) {
+          memberObservation.get(member)?.pauseUntilNextFrame();
+        }
+      }
+    };
 
     // Application reactions can focus a member we were about to return, or
     // remove one we meant to disclose. Publish what is actually still there;
@@ -639,6 +669,7 @@ export function installMore(
     if (disclosing) {
       if (!row.hasAttribute(disclosingAttribute))
         row.setAttribute(disclosingAttribute, "");
+      if (!stale()) pauseOpenPanelResizes();
       return;
     }
     // More is going away, or is already gone. Focus leaves the trigger
@@ -652,6 +683,7 @@ export function installMore(
       if (stale()) return;
     }
     if (interaction.open) panel.hidePopover();
+    if (!stale()) pauseOpenPanelResizes();
   }
 
   function conclude() {
@@ -807,6 +839,13 @@ export function installMore(
           (next === undefined && !panel.matches(":popover-open"))
         ) {
           setPanelInert(false);
+          // If the trigger click/Space press already completed and is only
+          // waiting on `afterGesture`'s one-task tail, flush admission now
+          // before the popover enters top-layer layout so blurred inline
+          // members move first and the trigger anchor does not shift mid-open.
+          if (interaction.releaseCompletedPress(trigger)) {
+            reconsider();
+          }
           clearPendingOpenCheck();
           // If a later beforetoggle listener cancels opening with preventDefault(),
           // no toggle event follows to restore inertness. Check on the next task
@@ -838,6 +877,13 @@ export function installMore(
         ) {
           clearPendingOpenCheck();
           setPanelInert(true);
+          // Members snap back from open-panel stretch/wrap to closed-panel
+          // max-content on close. Re-observe them so any label/font mutation
+          // that happened while open updates row admission without layout reads.
+          for (const member of members) {
+            if (member.parentNode === panel)
+              memberObservation.get(member)?.resync();
+          }
         }
       },
       { signal: panelInertEvents.signal },
@@ -956,19 +1002,84 @@ export function installMore(
         { box: "border-box" },
       ),
     );
-    for (const box of [...members, trigger])
-      releases.push(
-        coordinator.measure(
-          box,
-          (entry) => {
-            const size = rendered(entry);
-            if (natural.get(box) === size) return;
-            natural.set(box, size);
-            reconsider();
+    for (const box of [...members, trigger]) {
+      const receive = (entry: ResizeObserverEntry) => {
+        const rect = entry.borderBoxSize[0];
+        const inOpenPanel =
+          box !== trigger && box.parentNode === panel && interaction.open;
+        // Inside an open stretched panel (`align-items: stretch`), an empty
+        // group has `inlineSize > 0` and `blockSize === 0`, which represents an
+        // empty (0px-needed) group rather than a stretched member.
+        const size = inOpenPanel
+          ? rect && rect.inlineSize > 0 && rect.blockSize > 0
+            ? rect.inlineSize
+            : undefined
+          : rendered(entry);
+        // While the popover is open, rendered members inside it may stretch or
+        // wrap for vertical-menu presentation. Preserve their cached row width
+        // until the panel closes, while still letting an empty or hidden
+        // transition (`size === undefined`) apply immediately.
+        if (
+          inOpenPanel &&
+          size !== undefined &&
+          (natural.get(box) !== undefined || signals.get(box)?.rendered)
+        ) {
+          return;
+        }
+        if (natural.get(box) === size) return;
+        natural.set(box, size);
+        reconsider();
+      };
+      let stop: (() => void) | undefined = coordinator.measure(box, receive, {
+        box: "border-box",
+      });
+      let resumeHandle: { readonly cancel: () => void } | undefined;
+      const cancelPending = () => {
+        resumeHandle?.cancel();
+        resumeHandle = undefined;
+      };
+      const startObserving = () => {
+        if (disposed || stop) return;
+        stop = coordinator.measure(box, receive, { box: "border-box" });
+      };
+      if (box !== trigger) {
+        memberObservation.set(box, {
+          resync() {
+            if (disposed) return;
+            cancelPending();
+            stop?.();
+            stop = undefined;
+            startObserving();
           },
-          { box: "border-box" },
-        ),
-      );
+          pauseUntilNextFrame() {
+            if (disposed) return;
+            stop?.();
+            stop = undefined;
+            if (resumeHandle) return;
+            const win = page.defaultView;
+            if (win && typeof win.requestAnimationFrame === "function") {
+              const id = win.requestAnimationFrame(() => {
+                resumeHandle = undefined;
+                startObserving();
+              });
+              resumeHandle = { cancel: () => win.cancelAnimationFrame(id) };
+            } else {
+              const id = setTimeout(() => {
+                resumeHandle = undefined;
+                startObserving();
+              }, 0);
+              resumeHandle = { cancel: () => clearTimeout(id) };
+            }
+          },
+          cancelPending,
+        });
+      }
+      releases.push(() => {
+        cancelPending();
+        stop?.();
+        stop = undefined;
+      });
+    }
     // A group's rendered signal: a holder of no size that contains a box
     // 1px tall (`more.css`). Only that inner box is observed.
     for (const member of members) {

@@ -28,25 +28,30 @@
    length. The panel's border, padding, background and gap are the
    application's too, and so is everything inside a member.
 
-   Script chooses from the sizes of the real members and the real trigger,
-   so each must keep one border box wherever it is shown, on both axes:
+   Script chooses from the row sizes of the real members and the real trigger,
+   so each keeps one natural border box while in the row or in the closed
+   panel, on both axes:
 
    - in the row, a member takes its natural size and is not stretched;
-   - in the open panel it keeps that size instead of filling the panel;
-   - in the closed panel it is still laid out at that size, unseen;
-   - the unused trigger is still laid out at its size, unseen.
+   - in the closed panel it is still laid out at that natural size, unseen;
+   - the unused trigger is still laid out at its size, unseen;
+   - in the open panel (`:popover-open`), members may stretch to fill the
+     vertical menu and wrap or unwrap their labels; script freezes each
+     open-panel member's cached row size until the panel closes, then
+     re-syncs from the closed panel's natural `max-content` layout.
 
-   Then moving a member changes no box that script watches, and a label or
-   font that changes behind a closed panel is still reported.
+   Then moving a member changes no box that script relies on for row
+   admission, and a label or font that changes behind a closed panel is
+   still reported.
 
-   What this assumes, and does not check: a member's size does not depend on
-   the space around it, so nothing in it wraps, shrinks, stretches or adapts
-   to its container; a member and the trigger are styled the same on every
-   surface; a rendered native action has at least one nonzero dimension;
-   the row's `column-gap` is not a percentage. A group that arranges
-   its own members as a fixed row or a fixed column meets this. Application
-   CSS that overrides a declaration below is outside the contract, and
-   nothing reports it.
+   What this assumes, and does not check: in the row and in the closed panel,
+   a member's size does not depend on the space around it, so nothing in it
+   wraps, shrinks, stretches or adapts to its container; the trigger is
+   styled the same on every surface; a rendered native action has at least
+   one nonzero dimension; the row's `column-gap` is not a percentage. A
+   group that arranges its own members as a fixed row or a fixed column
+   meets this. Application CSS that overrides a declaration below is outside
+   the contract, and nothing reports it.
 
    Groups must accept an appended inert `div`. Application selectors see
    it: `:empty`, `:last-child` and child counts can change. For example,
@@ -127,27 +132,36 @@
   visibility: hidden;
 }
 
-/* Open: a column beside the trigger, each member at its own size. Native
-   anchor alignment keeps the panel by its trigger inside viewport insets,
-   even when the trigger is partly clipped by the scrolling row, and can
-   flip it above the trigger when there is no room below. */
+/* Open: a vertical menu beside the trigger, stretching members across the
+   panel and letting narrow viewports constrain and wrap them without
+   horizontal clipping. `box-sizing: border-box` and `min(calc(100% - 2rem),
+   calc(100dvi - 2rem))` preserve the 1rem viewport insets across both
+   overlay and classic scrollbars. Native anchor alignment keeps the panel
+   by its trigger inside viewport insets, even when the trigger is partly
+   clipped by the scrolling row, and can flip it above the trigger when
+   there is no room below. */
 [data-axm-more="panel"] {
   position-anchor: --axm-more;
 }
 [data-axm-more="panel"]:popover-open {
   display: flex;
   flex-direction: column;
-  align-items: start;
+  align-items: stretch;
+  box-sizing: border-box;
   inset: auto;
   inset-block-start: anchor(bottom);
   inset-inline: 1rem;
   justify-self: anchor-center;
   margin: 0.3rem 0;
   inline-size: max-content;
-  max-inline-size: calc(100dvi - 2rem);
+  max-inline-size: min(calc(100% - 2rem), calc(100dvi - 2rem));
   max-block-size: calc(100dvb - 2rem);
   position-try-fallbacks: flip-block;
   overflow: auto;
+}
+[data-axm-more="panel"]:popover-open > [data-axm-more="member"] {
+  inline-size: auto;
+  max-inline-size: 100%;
 }
 
 /* Closed popover: keeps a zero-size contained box so parked members stay

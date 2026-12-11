@@ -44,6 +44,13 @@ export interface Interaction {
   readonly open: boolean;
   /** Whether a press has begun and has not yet completed or been cancelled. */
   readonly pressed: boolean;
+  /**
+   * Releases any already-completed press on `target` (pointerup/keyup already
+   * ran and is only waiting on the one-task `afterGesture` tail) so a native
+   * default action such as opening the popover can settle before paint.
+   * Returns true if a completed press was cleared.
+   */
+  releaseCompletedPress(target: Element): boolean;
   /** Removes every listener and forgets every press. The getters above
    * keep answering from the document. */
   dispose(): void;
@@ -63,11 +70,11 @@ export function watchInteraction(
 
   // Remember what a pointer pressed as well as the pointer: ending a native
   // drag must not clear an unrelated pointer's press.
-  type Pointer = { readonly on: Element };
+  type Pointer = { readonly on: Element; released: boolean };
   const pointers = new Map<number, Pointer>();
   let drag: { readonly pointers: [number, Pointer][] } | undefined;
   /** The button a Space press began on. */
-  let key: Element | undefined;
+  let key: { readonly on: Element; released: boolean } | undefined;
 
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const afterGesture = (finish: () => void) => {
@@ -92,7 +99,7 @@ export function watchInteraction(
     "focusout",
     (event) => {
       // Leaving the button cancels a Space press that began on it.
-      if (event.target === key) key = undefined;
+      if (event.target === key?.on) key = undefined;
       // While focus moves within the row the body is briefly active: Escape
       // returning from the panel to More has not left the row. The focusin
       // that follows reconsiders, once focus has arrived.
@@ -108,7 +115,8 @@ export function watchInteraction(
     "pointerdown",
     (event) => {
       const on = pressed(event);
-      if (event.button === 0 && on) pointers.set(event.pointerId, { on });
+      if (event.button === 0 && on)
+        pointers.set(event.pointerId, { on, released: false });
     },
     { signal },
   );
@@ -118,6 +126,7 @@ export function watchInteraction(
       (event) => {
         const pointer = pointers.get(event.pointerId);
         if (!pointer) return;
+        pointer.released = true;
         afterGesture(() => {
           if (pointers.get(event.pointerId) === pointer)
             pointers.delete(event.pointerId);
@@ -171,7 +180,7 @@ export function watchInteraction(
         target?.localName === "button" &&
         pressed(event)
       )
-        key = target;
+        key = { on: target, released: false };
     },
     { signal },
   );
@@ -180,6 +189,7 @@ export function watchInteraction(
     (event) => {
       const held = key;
       if (event.key !== " " || !held) return;
+      held.released = true;
       afterGesture(() => {
         if (key === held) key = undefined;
       });
@@ -215,8 +225,22 @@ export function watchInteraction(
     get pressed() {
       // Removal or transfer need not fire focusout. A native Space action
       // no longer belongs to this row once its button has lost focus.
-      if (key && focus() !== key) key = undefined;
+      if (key && !key.released && focus() !== key.on) key = undefined;
       return Boolean(drag || pointers.size || key);
+    },
+    releaseCompletedPress(target: Element) {
+      let cleared = false;
+      for (const [id, pointer] of pointers) {
+        if (pointer.on === target && pointer.released) {
+          pointers.delete(id);
+          cleared = true;
+        }
+      }
+      if (key && key.on === target && key.released) {
+        key = undefined;
+        cleared = true;
+      }
+      return cleared;
     },
     dispose() {
       events.abort();
