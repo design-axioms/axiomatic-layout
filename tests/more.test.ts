@@ -2760,3 +2760,90 @@ test("Switcher > Switcher > container > More pads More slot deeper than inner Sw
     }
   }
 });
+
+test("open-panel stretch/wrap reports do not overwrite cached row widths, and closing re-syncs", async () => {
+  const {
+    install,
+    report,
+    offer,
+    observer,
+    panel,
+    alert,
+    follow,
+    inRow,
+    inPanel,
+  } = investigation();
+  const more = install(openAndFollow);
+  report(60, sizes);
+  assert.deepEqual(inRow(), ["open", "runs"]);
+  assert.deepEqual(inPanel(), ["alert", "follow"]);
+
+  // Open panel: stretching/wrapping reports for alert/follow must not alter
+  // cached row widths (e.g., shrinking follow from 22 -> 10 while open must not
+  // falsely admit follow into the 60ch row).
+  panel.showPopover();
+  observer.deliver([alert, 40, 20], [follow, 10, 44]);
+  assert.deepEqual(inRow(), ["open", "runs"]);
+  assert.deepEqual(inPanel(), ["alert", "follow"]);
+
+  // Hiding and re-showing a member while the panel stays open must not seed
+  // its row requirement from the stretched open-panel width (40ch): when the
+  // slot widens to 62ch, Follow still uses its cached 22ch row width and is
+  // admitted back into the row.
+  observer.deliver([follow, 0, 0]);
+  observer.deliver([follow, 40, 20]);
+  offer(62);
+  assert.deepEqual(inRow(), ["open", "follow"]);
+  assert.deepEqual(inPanel(), ["runs", "alert"]);
+  offer(60);
+  assert.deepEqual(inRow(), ["open", "runs"]);
+  assert.deepEqual(inPanel(), ["alert", "follow"]);
+
+  // Closing the panel re-observes closed-panel members on toggle so a label
+  // change reflected back in max-content layout updates row admission
+  // (preferred follow at 10ch now fits beside open + More in 60ch, replacing runs).
+  panel.hidePopover();
+  await settle();
+  observer.deliver([follow, 10, 20]);
+  assert.deepEqual(inRow(), ["open", "follow"]);
+  assert.deepEqual(inPanel(), ["runs", "alert"]);
+  more.dispose();
+});
+
+test("opening beforetoggle flushes a completed trigger press so blurred members move before paint", async () => {
+  const { document, install, report, trigger, panel, open, inRow, inPanel } =
+    investigation();
+  const more = install(onlyOpen);
+  // 20ch cannot fit Open (28ch) + More (8ch), so Open overflows unless focused.
+  report(20, sizes);
+  assert.deepEqual(inRow(), []);
+  assert.deepEqual(inPanel(), ["open", "runs", "alert", "follow"]);
+
+  // Widen so Open returns, focus Open, then narrow back to 20ch so Open stays
+  // retained in the row beside More.
+  report(85, sizes);
+  open.focus();
+  await settle();
+  report(20, sizes);
+  assert.deepEqual(inRow(), ["open"]);
+
+  // Press More: pointerdown blurs Open -> focuses trigger while pausing row.
+  document.dispatch(trigger, "pointerdown");
+  trigger.focus();
+  await settle();
+  assert.deepEqual(inRow(), ["open"], "held press pauses admission");
+
+  // pointerup completes the press (normally waiting 1 task in afterGesture),
+  // then native popovertarget calls showPopover() -> beforetoggle flushes
+  // admission synchronously BEFORE :popover-open paints.
+  document.dispatch(trigger, "pointerup");
+  let rowDuringBeforeToggle: (string | null)[] | undefined;
+  panel.addEventListener("beforetoggle", () => {
+    rowDuringBeforeToggle = inRow();
+  });
+  panel.showPopover();
+  assert.deepEqual(rowDuringBeforeToggle, []);
+  assert.deepEqual(inRow(), []);
+  assert.deepEqual(inPanel(), ["open", "runs", "alert", "follow"]);
+  more.dispose();
+});

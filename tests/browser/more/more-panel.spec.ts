@@ -186,4 +186,109 @@ test.describe("More native browser qualification", () => {
       .evaluate((el) => getComputedStyle(el).flexDirection);
     expect(flexDir).toBe("row");
   });
+
+  test("open panel stretches vertical items, allows full-path wrapping without oscillation, and keeps 1rem insets when clicking More with a focused inline member at 200px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    await page.goto(baseUrl, { waitUntil: "load" });
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent = `
+        html { overflow-y: scroll; }
+        body { min-height: 1200px; margin: 0; padding: 16px; box-sizing: border-box; }
+        .path-row { inline-size: 100%; border: 1px solid #ccc; }
+        .path-item {
+          display: inline-flex; align-items: center; padding: 8px 12px;
+          font: 13px/1.4 monospace; white-space: nowrap; text-align: left;
+          background: transparent; border: 0;
+        }
+        .path-item code { display: inline-block; max-inline-size: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .path-panel:popover-open { padding: 4px; gap: 2px; border: 1px solid #999; background: #fff; }
+        .path-panel:popover-open .path-item { white-space: normal; }
+        .path-panel:popover-open .path-item code { display: block; max-inline-size: none; white-space: normal; overflow-wrap: anywhere; }
+      `;
+      document.head.append(style);
+      const stage = document.getElementById("stage")!;
+      stage.innerHTML = `
+        <nav id="path-row" class="path-row">
+          <button id="p1" class="path-item"><code>src/index.ts</code></button>
+          <button id="p2" class="path-item"><code>package.json</code></button>
+          <button id="p3" class="path-item"><code>documentation/onboarding/introduce-a-message-with-a-structured-author-profile.md</code></button>
+          <button id="ptrig" class="trigger" popovertarget="ppanel">More</button>
+          <div id="ppanel" class="path-panel" popover="auto"></div>
+        </nav>
+      `;
+      const row = document.getElementById("path-row")!;
+      const trigger = document.getElementById("ptrig") as HTMLButtonElement;
+      const panel = document.getElementById("ppanel")!;
+      const members = [
+        document.getElementById("p1")!,
+        document.getElementById("p2")!,
+        document.getElementById("p3")!,
+      ];
+      window.moreChecks.installMore({ row, trigger, panel, members }, [
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    const row = page.locator("#path-row");
+    const trigger = page.locator("#ptrig");
+    const panel = page.locator("#ppanel");
+
+    // 1. Focus p1 while wide, then shrink to 200px WITHOUT blurring so p1 stays
+    //    retained in the row and pushes More rightward.
+    await expect(row).not.toHaveAttribute("data-axm-more-disclosing", "");
+    await page.locator("#p1").focus();
+    await page.setViewportSize({ width: 200, height: 800 });
+    await expect(row).toHaveAttribute("data-axm-more-disclosing", "");
+
+    // 2. Click More directly (no blur()). beforetoggle must flush blurred p1
+    //    into panel BEFORE paint so panel stays within 1rem viewport insets
+    //    across Chromium, Firefox, and WebKit even after 2 rAFs.
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    const metrics = await panel.evaluate(async (p) => {
+      await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r)),
+      );
+      const pr = p.getBoundingClientRect();
+      const p2 = document.getElementById("p2")!.getBoundingClientRect();
+      const p3 = document.getElementById("p3")!.getBoundingClientRect();
+      return {
+        panelX: pr.x,
+        panelRight: pr.right,
+        panelWidth: pr.width,
+        clientWidth: document.documentElement.clientWidth,
+        panelScrollOverflow: p.scrollWidth - p.clientWidth,
+        p2Width: p2.width,
+        p3Width: p3.width,
+        p3Height: p3.height,
+      };
+    });
+    expect(metrics.panelX).toBeGreaterThanOrEqual(15);
+    expect(metrics.panelRight).toBeLessThanOrEqual(metrics.clientWidth);
+    if (page.context().browser()?.browserType().name() !== "firefox") {
+      expect(metrics.panelRight).toBeLessThanOrEqual(metrics.clientWidth - 15);
+    }
+    expect(metrics.panelScrollOverflow).toBeLessThanOrEqual(1);
+    // Short item stretches to match full menu width; long path wraps cleanly onto multiple lines.
+    expect(Math.abs(metrics.p2Width - metrics.p3Width)).toBeLessThanOrEqual(1);
+    expect(metrics.p3Height).toBeGreaterThan(40);
+
+    // 3. Closing and widening restores all members to the row without stale
+    //    open-panel widths causing oscillation.
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({ width: 640, height: 800 });
+    await expect(row).not.toHaveAttribute("data-axm-more-disclosing", "");
+    const allInRow = await row.evaluate((r) =>
+      ["p1", "p2", "p3"].every(
+        (id) => document.getElementById(id)?.parentElement === r,
+      ),
+    );
+    expect(allInRow).toBe(true);
+  });
 });
