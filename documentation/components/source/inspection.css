@@ -33,23 +33,31 @@
 }
 .inspection-gap[data-axis="block"] {
   inset-inline: 0;
-  inset-block-start: anchor(var(--before) end);
-  inset-block-end: anchor(var(--after) start);
 }
 .inspection-gap[data-axis="inline"] {
   inset-block: 0;
-  inset-inline-start: anchor(var(--before) end);
-  inset-inline-end: anchor(var(--after) start);
 }
 .rendered .run-preview {
   position: absolute;
-  inset-block-start: anchor(var(--run-first) start);
-  inset-inline-start: anchor(var(--run-first) start);
-  inset-inline-end: anchor(var(--run-last) end);
-  inset-block-end: anchor(var(--run-last) end);
   outline: 1px dashed var(--ink);
   outline-offset: 2px;
   pointer-events: none;
+}
+@supports (inset-block-start: anchor(--axm-anchor start)) {
+  .inspection-gap[data-axis="block"] {
+    inset-block-start: anchor(var(--before) end);
+    inset-block-end: anchor(var(--after) start);
+  }
+  .inspection-gap[data-axis="inline"] {
+    inset-inline-start: anchor(var(--before) end);
+    inset-inline-end: anchor(var(--after) start);
+  }
+  .rendered .run-preview {
+    inset-block-start: anchor(var(--run-first) start);
+    inset-inline-start: anchor(var(--run-first) start);
+    inset-inline-end: anchor(var(--run-last) end);
+    inset-block-end: anchor(var(--run-last) end);
+  }
 }
 .rendered .run-preview[hidden] {
   display: none;

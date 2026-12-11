@@ -74,8 +74,8 @@ experiments.forEach((each, index) => {
 });
 
 const width = bindAvailableWidth(
-  get("width"),
-  get("edge"),
+  get<HTMLInputElement>("width"),
+  get<HTMLInputElement>("edge"),
   get("limit-note"),
   (next) => {
     requested.set(experiment, next);

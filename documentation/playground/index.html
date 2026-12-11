@@ -1,23 +1,130 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="referrer" content="no-referrer">
-    <title>Playground · Axiomatic</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Playground · Axiomatic Layout</title>
+    <script>
+      try {
+        const t = localStorage.getItem("reader-theme");
+        if (t === "light" || t === "dark")
+          document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="./color.generated.css" />
     <style>
-      :root { color-scheme: light dark; scrollbar-gutter: stable; background: light-dark(#fff,#14171c); color: light-dark(#252b33,#e4e8ee); font-family: system-ui,sans-serif; --color-background: light-dark(#fff,#14171c); --color-background-secondary: light-dark(#f4f6f8,#20252d); --color-text: light-dark(#252b33,#e4e8ee); --color-text-aside: light-dark(#657080,#a5afbe); --color-link: light-dark(#245e9c,#9dc8f5); --color-accent: light-dark(#e4e8ee,#38414d); }
-      body { margin: 0; }
-      header { border-bottom: 1px solid var(--color-accent); padding: 20px max(24px,calc((100vw - 1160px)/2)); display:flex; align-items:baseline; gap:14px; }
-      header a { color: inherit; text-decoration: none; font-weight: 650; }
-      header span { color: var(--color-text-aside); font-size: 14px; }
-      main { max-width: 1160px; padding: 28px 24px 64px; margin: auto; }
-      a:focus-visible { outline: 2px solid var(--color-link); outline-offset: 4px; }
+      @font-face {
+        font-family: "Geist";
+        src: url("../../../_reader/fonts/Geist-Variable.woff2") format("woff2");
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: optional;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        src: url("../../../_reader/fonts/GeistMono-Variable.woff2")
+          format("woff2");
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: optional;
+      }
+      @layer lab.base {
+        :root {
+          scrollbar-gutter: stable;
+          --font-sans:
+            "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+            sans-serif;
+          --font-mono:
+            "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+            monospace;
+          font-family: var(--font-sans);
+          --lab-accent: light-dark(
+            oklch(0.45 var(--axm-key-accent-chroma) var(--axm-key-accent-hue)),
+            oklch(0.76 var(--axm-key-accent-chroma) var(--axm-key-accent-hue))
+          );
+          --lab-secondary-surface: light-dark(
+            oklch(0.955 0 0),
+            oklch(0.18 0 0)
+          );
+        }
+        body {
+          margin: 0;
+          --color-background: var(--axm-surface);
+          --color-background-secondary: var(--lab-secondary-surface);
+          --color-text: var(--axm-text-high);
+          --color-text-aside: var(--axm-text-subtle);
+          --color-link: var(--lab-accent);
+          --color-accent: var(--axm-border-decorative);
+        }
+        .lab-return-bar {
+          border-block-end: 1px solid var(--axm-border-decorative);
+          padding: 0.75rem max(1.5rem, calc((100vw - 1160px) / 2));
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 0.4rem 1rem;
+          font-size: 0.875rem;
+        }
+        .lab-return-bar a {
+          color: var(--axm-text-high);
+          text-decoration: none;
+          font-weight: 600;
+          display: inline-flex;
+          align-items: center;
+          min-block-size: 28px;
+        }
+        .lab-return-bar a:hover,
+        .lab-return-bar a:focus-visible {
+          text-decoration: underline;
+        }
+        main {
+          max-inline-size: 1160px;
+          padding: 1.75rem 1.5rem 4rem;
+          margin: auto;
+        }
+        a:focus-visible {
+          outline: 2px solid var(--lab-accent);
+          outline-offset: 3px;
+        }
+        @media (pointer: coarse) {
+          .lab-return-bar a {
+            min-block-size: 44px;
+          }
+        }
+        @media (forced-colors: active) {
+          body {
+            --color-background: Canvas;
+            --color-background-secondary: Canvas;
+            --color-text: CanvasText;
+            --color-text-aside: CanvasText;
+            --color-link: LinkText;
+            --color-accent: CanvasText;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          *,
+          *::before,
+          *::after {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+          }
+        }
+      }
     </style>
   </head>
-  <body>
-    <header><a href="../../../getting-started/investigation.html#compose-your-own">Axiomatic</a><span>Playground</span></header>
-    <main><axiomatic-workspace></axiomatic-workspace><noscript>This playground needs JavaScript to edit and adapt compositions.</noscript></main>
+  <body class="surface-page text-high">
+    <header class="lab-return-bar surface-workspace">
+      <a href="../../../index.html">← Axiomatic Layout</a>
+      <span class="text-subtle">Playground</span>
+    </header>
+    <main>
+      <axiomatic-workspace></axiomatic-workspace>
+      <noscript
+        >This playground needs JavaScript to edit and adapt
+        compositions.</noscript
+      >
+    </main>
     <script type="module" src="../components/layout-examples.js"></script>
   </body>
 </html>

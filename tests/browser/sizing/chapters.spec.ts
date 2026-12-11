@@ -227,14 +227,14 @@ test("a row decides again when space or the row itself returns", async ({
   // The edge's keys reach both limits. A column does not stick once the
   // space widens again.
   await study.edge.press("Home");
-  await expect(study.edge).toHaveAttribute("aria-valuenow", "20");
+  await expect(study.edge).toHaveValue("20");
   for (const row of ["own", "equal"] as const)
     await study.expectRow(row, {
       arrangement: "column",
       cards: [ch(20), ch(20)],
     });
   await study.edge.press("End");
-  await expect(study.edge).toHaveAttribute("aria-valuenow", "100");
+  await expect(study.edge).toHaveValue("100");
   await study.expectRow("own", { cards: [ch(45.5), ch(52.5)] });
   await study.expectRow("equal", { cards: [ch(49), ch(49)] });
 
@@ -318,7 +318,7 @@ test("choosing a comparison keeps the titles, the width and the live rows", asyn
     "Read more",
   );
   await expect(study.widthField).toHaveValue("45");
-  await expect(study.edge).toHaveAttribute("aria-valuenow", "45");
+  await expect(study.edge).toHaveValue("45");
   expect(await link.evaluate((card, first) => card === first, original)).toBe(
     true,
   );
@@ -347,5 +347,20 @@ test("each row is one navigation of two native links", async ({
       await previous!.evaluate((card) => (card as HTMLElement).innerText),
     ).toMatch(/^Previous\s+Publish your docs$/);
   }
-  await expect(page.getByRole("link")).toHaveCount(4);
+  await expect(page.locator("main").getByRole("link")).toHaveCount(4);
+  await expect(page.locator("header").getByRole("link")).toHaveCount(1);
+  // The draggable edge is a native range slider meeting WCAG 2.5.8 target size.
+  const edgeMeta = await study.edge.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return {
+      tag: el.tagName.toLowerCase(),
+      type: (el as HTMLInputElement).type,
+      width: rect.width,
+      height: rect.height,
+    };
+  });
+  expect(edgeMeta.tag).toBe("input");
+  expect(edgeMeta.type).toBe("range");
+  expect(edgeMeta.width).toBeGreaterThanOrEqual(24);
+  expect(edgeMeta.height).toBeGreaterThanOrEqual(24);
 });

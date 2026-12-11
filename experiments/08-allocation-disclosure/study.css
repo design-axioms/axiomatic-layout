@@ -35,6 +35,26 @@
 body {
   margin: 0;
 }
+.lab-return-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
+  border-block-end: 1px solid var(--hairline);
+  font-size: 0.875rem;
+}
+.lab-return-bar a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.lab-return-bar a:hover,
+.lab-return-bar a:focus-visible {
+  text-decoration: underline;
+}
+.lab-return-bar span {
+  color: var(--quiet);
+}
 main {
   max-inline-size: 80rem;
   margin: auto;
@@ -213,7 +233,7 @@ h1 {
   --control-padding-block: 0.3rem;
   --available: 60ch;
   /* The edge is drawn beside the space it bounds, in room kept for it. */
-  --edge-gutter: 14px;
+  --edge-gutter: 24px;
   display: grid;
   grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
   gap: 1.25rem 1.5rem;
@@ -299,21 +319,52 @@ h1 {
   inset-block: 0;
   inset-inline-start: calc(100% - 4px);
   inline-size: calc(4px + var(--edge-gutter));
+  block-size: 100%;
+  min-block-size: 28px;
+  margin: 0;
   padding: 0;
   border: 0;
-  background: none;
+  background: transparent;
   cursor: ew-resize;
   pointer-events: auto;
   touch-action: pan-y;
+  -webkit-appearance: none;
+  appearance: none;
 }
-#edge::after {
+#edge::-webkit-slider-runnable-track,
+#edge::-moz-range-track {
+  background: transparent;
+  border: 0;
+}
+#edge::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+#edge::-moz-range-thumb {
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+.edge-visual {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% - 4px);
+  inline-size: calc(4px + var(--edge-gutter));
+  pointer-events: none;
+}
+.edge-visual::after {
   content: "";
   position: absolute;
   inset-block: 0;
   inset-inline-start: 4px;
   border-inline-start: 1px solid var(--quiet);
 }
-#edge::before {
+.edge-visual::before {
   content: "";
   position: absolute;
   z-index: 1;
@@ -324,13 +375,13 @@ h1 {
   border-radius: 3px;
   background: var(--quiet);
 }
-#edge:hover::before {
+#edge:hover + .edge-visual::before {
   background: var(--accent);
 }
 #edge:focus-visible {
   outline: none;
 }
-#edge:focus-visible::before {
+#edge:focus-visible + .edge-visual::before {
   background: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -589,12 +640,15 @@ h1 {
   .edge-track {
     grid-row: 2 / 5;
   }
-  #edge {
+  #edge,
+  .edge-visual {
     block-size: 2rem;
     inset-block: 0 auto;
-    touch-action: none;
   }
-  #edge::after {
+  #edge {
+    touch-action: pan-y;
+  }
+  .edge-visual::after {
     content: none;
   }
   .result {
@@ -680,16 +734,20 @@ h1 {
       grid-row: 2;
       block-size: 0.7rem;
     }
-    #edge {
-      inset-block: -0.3rem auto;
-      block-size: 1.5rem;
-      touch-action: none;
+    #edge,
+    .edge-visual {
+      inset-block: -0.55rem auto;
+      block-size: 28px;
     }
-    #edge::after {
+    #edge {
+      touch-action: pan-y;
+    }
+    .edge-visual::after {
       content: none;
     }
-    #edge::before {
-      block-size: 1.3rem;
+    .edge-visual::before {
+      inset-block-start: 4px;
+      block-size: 1.25rem;
     }
     .result {
       position: relative;
@@ -751,11 +809,68 @@ h1 {
   border-color: var(--card-line);
 }
 
-/* Forced colors suppress box shadows. Preserve the outer boundary without
-   replacing the link's stronger focus outline. */
+@media (pointer: coarse) {
+  .comparison {
+    --edge-gutter: 40px;
+  }
+  #edge,
+  .edge-visual {
+    min-block-size: 44px;
+  }
+  .lab-return-bar a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+}
+
+/* Forced colors suppress box shadows. Preserve boundaries and pressed/active
+   states across all four study questions (widths, growth, text, actions) and
+   the draggable width slider without adding box-model size. */
 @media (forced-colors: active) {
-  .comparison[data-question="text"] .chapters .chapter:not(:focus-visible) {
+  .chapters .chapter:not(:focus-visible),
+  .actions .control:not(:focus-visible) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
+  }
+  .actions .primary:not(:focus-visible) {
+    outline: 2px solid LinkText;
+    outline-offset: -2px;
+  }
+  .actions .follow[aria-pressed="true"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .questions label:has(:checked) {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .edge-visual::before {
+    background: ButtonText;
+    border: 1px solid ButtonText;
+  }
+  .edge-visual::after {
+    border-inline-start-color: CanvasText;
+  }
+  #edge:focus-visible + .edge-visual::before {
+    background: Highlight;
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .chapters-start > .chapter,
+  .actions-start .control,
+  .key {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

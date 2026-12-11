@@ -1,3 +1,4 @@
+import "axiomatic:color.css";
 import { registerAuthoredComposition } from "../../documentation/components/source/authored-elements.ts";
 import { switcherCoordinator } from "../../documentation/components/source/switcher-coordinator.ts";
 import { mountComposition } from "../../documentation/components/source/primitives.ts";

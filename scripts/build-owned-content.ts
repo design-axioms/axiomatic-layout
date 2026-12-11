@@ -1,4 +1,19 @@
-import { build, context, type BuildOptions } from "esbuild";
+import { build, context, type BuildOptions, type Plugin } from "esbuild";
+import { axiomaticColorCSS, colorPolarityCSS } from "./color-css.ts";
+
+const axiomaticColorPlugin: Plugin = {
+  name: "axiomatic-color-css",
+  setup(builder) {
+    builder.onResolve({ filter: /^axiomatic:color\.css$/ }, () => ({
+      path: "axiomatic-color.css",
+      namespace: "axiomatic-color",
+    }));
+    builder.onLoad({ filter: /.*/, namespace: "axiomatic-color" }, () => ({
+      contents: axiomaticColorCSS() + colorPolarityCSS,
+      loader: "css",
+    }));
+  },
+};
 
 /** A separate consumer: no dependency on the guide renderer or editor. */
 export async function buildOwnedContent(watch = false) {
@@ -13,6 +28,8 @@ export async function buildOwnedContent(watch = false) {
     platform: "browser",
     target: "es2024",
     minify: true,
+    external: ["*.woff2"],
+    plugins: [axiomaticColorPlugin],
   };
   if (watch) {
     const watcher = await context(options);

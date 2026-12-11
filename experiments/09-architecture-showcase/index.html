@@ -3,12 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Living Architecture Showcase · Axiomatic</title>
+    <title>Living Architecture Showcase · Axiomatic Layout</title>
+    <script>
+      try {
+        const t = localStorage.getItem("reader-theme");
+        if (t === "light" || t === "dark")
+          document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
     <!-- styles -->
     <!-- script -->
   </head>
-  <body class="surface-page">
+  <body class="surface-page text-high">
     <header class="showcase-header surface-workspace">
+      <div class="lab-return-bar surface-page">
+        <div class="lab-return-bar-inner">
+          <a href="../../index.html">← Axiomatic Layout</a>
+          <span class="text-subtle">Living Architecture Showcase</span>
+        </div>
+      </div>
       <div class="showcase-header-inner">
         <div class="showcase-brand">
           <h1>Axiomatic Layout — Living Architecture Showcase</h1>
@@ -80,7 +93,9 @@
           <div class="specimen-head">
             <div class="specimen-head-row">
               <p class="specimen-eyebrow">Micro · Split File Heading</p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · packages/layout</span
               >
             </div>
@@ -295,7 +310,9 @@
           <div class="specimen-head">
             <div class="specimen-head-row">
               <p class="specimen-eyebrow">Micro · Overflow Tab Bar (More)</p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · @design-axioms/layout/more</span
               >
             </div>
@@ -421,7 +438,9 @@
               <p class="specimen-eyebrow">
                 Micro · Proportional InlineSwitcher
               </p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · packages/layout/inline</span
               >
             </div>
@@ -665,7 +684,7 @@
                         ><span data-axm-inline="flat"> </span></span
                       ><span
                         ><span class="meta-key">Release:</span>
-                        <span class="meta-val">0.1.0-alpha.9</span
+                        <span class="meta-val">0.1.0-alpha.10</span
                         ><span class="meta-dot">·</span></span
                       ><span data-axm-inline="break"
                         ><span data-axm-inline="flat"> </span></span
@@ -715,7 +734,9 @@
           <div class="specimen-head">
             <div class="specimen-head-row">
               <p class="specimen-eyebrow">Meso · Chapter Navigation Cards</p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · packages/layout</span
               >
             </div>
@@ -892,7 +913,7 @@
                   <a
                     rel="prev"
                     href="#prev"
-                    class="surface-card surface-card-interactive"
+                    class="surface-action"
                     data-axm="Stack"
                     data-axm-attachment="tight"
                     data-axm-enclosure="card"
@@ -908,7 +929,7 @@
                   <a
                     rel="next"
                     href="#next"
-                    class="surface-card surface-card-interactive"
+                    class="surface-action"
                     data-axm="Stack"
                     data-axm-attachment="tight"
                     data-axm-enclosure="card"
@@ -938,7 +959,9 @@
               <p class="specimen-eyebrow">
                 Meso · Aligned Multi-Row Pairs (<code>PairList</code>)
               </p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · packages/layout</span
               >
             </div>
@@ -1159,7 +1182,9 @@
               <p class="specimen-eyebrow">
                 Macro · Unified 1/2/3-Region Page Shell
               </p>
-              <span class="status-badge" data-status="shipped"
+              <span
+                class="status-badge surface-action hue-success text-strong"
+                data-status="shipped"
                 >Shipped · packages/layout</span
               >
             </div>

@@ -548,7 +548,7 @@
 .workbench .choice small {
   margin-inline-start: 4px;
   color: var(--quiet);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .workbench .choice p {
   margin-block-start: 6px;
