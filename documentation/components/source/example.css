@@ -26,8 +26,7 @@ button {
 }
 button:focus-visible,
 input:focus-visible,
-summary:focus-visible,
-[role="slider"]:focus-visible {
+summary:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -54,7 +53,7 @@ button {
   gap: 8px;
   min-block-size: 32px;
   color: var(--quiet);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .bar button {
   padding: 4px 0;
@@ -111,7 +110,7 @@ button {
   display: grid;
   place-items: center;
   cursor: ew-resize;
-  touch-action: none;
+  touch-action: pan-y;
   border: 0;
   background: none;
   border-radius: 3px;
@@ -128,11 +127,13 @@ button {
   opacity: 0.55;
 }
 /* Keep the grip under the pointer while linked examples above it reflow. */
-.resize[data-dragging="true"]::after {
-  position: fixed;
-  top: var(--grip-y);
-  left: anchor(--axm-resize-handle center);
-  transform: translate(-50%, -50%);
+@supports (left: anchor(--axm-resize-handle center)) {
+  .resize[data-dragging="true"]::after {
+    position: fixed;
+    top: var(--grip-y);
+    left: anchor(--axm-resize-handle center);
+    transform: translate(-50%, -50%);
+  }
 }
 .resize:hover::after,
 .resize:focus-visible::after {
@@ -148,8 +149,8 @@ button {
   align-items: baseline;
   gap: 12px;
   margin-block-start: 7px;
-  min-block-size: 18px;
-  font-size: 11px;
+  min-block-size: 1.125rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--quiet);
 }
@@ -174,7 +175,7 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font:
-    12px/1.7 ui-monospace,
+    0.75rem/1.7 ui-monospace,
     SFMono-Regular,
     monospace;
   background: var(--color-background-secondary, #f4f6f2);
@@ -217,7 +218,7 @@ pre {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   margin-block-start: 10px;
   color: var(--quiet);
 }
@@ -265,7 +266,7 @@ pre {
   align-items: baseline;
   gap: 6px 16px;
   margin-block: 10px 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .authoring button {
   padding: 6px 0;
@@ -314,6 +315,10 @@ pre {
 /* One native choice for the selected group. The status takes its own row
    beneath, so the choice stays put while the status changes. */
 .arrangement {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -325,6 +330,9 @@ pre {
   gap: 14px;
 }
 .arrangement-label {
+  float: inline-start;
+  padding: 0;
+  margin-inline-end: 14px;
   color: var(--quiet);
 }
 .arrangement label {
@@ -385,10 +393,23 @@ pre {
   position: absolute;
   inset-block-start: 0;
   block-size: 0;
-  inset-inline-start: anchor(var(--extent-first) start);
-  inset-inline-end: anchor(var(--extent-last) end);
   visibility: hidden;
   pointer-events: none;
+}
+@supports (inset-inline-start: anchor(--axm-extent start)) {
+  .overflow-extent {
+    inset-inline-start: anchor(var(--extent-first) start);
+    inset-inline-end: anchor(var(--extent-last) end);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Width-only observations do not subscribe to mode-dependent heights. */

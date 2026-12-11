@@ -5,6 +5,8 @@ test.describe("Living Architecture Showcase", () => {
   test("micro → meso → macro specimens verify shipped primitives and working studies", async ({
     page,
   }) => {
+    // Runs 6 specimens including 3 full 1px-stepped zero-flap sweeps; Linux WebKit CI can exceed 30s.
+    test.slow();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (msg) => {

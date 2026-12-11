@@ -34,7 +34,8 @@ export const proseFitView = `
           <a href="https://axioms.design/#session">Open investigation session</a>
         </div>
       </div>
-      <div id="grip" role="slider" tabindex="0" aria-label="Example width" aria-orientation="horizontal" aria-controls="viewport" title="Drag or use the arrow keys to change the width"></div>
+      <input id="grip" type="range" min="160" max="720" step="8" value="550" aria-label="Example width" aria-controls="viewport" title="Drag or use the arrow keys to change the width" autocomplete="off">
+      <span class="grip-mark" aria-hidden="true"></span>
     </div>
   </div>
 </div>

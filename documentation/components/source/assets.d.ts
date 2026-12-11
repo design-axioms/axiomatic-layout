@@ -5,3 +5,4 @@ declare module "*.css" {
 declare module "axiomatic:revision" {
   export const revision: string;
 }
+declare module "axiomatic:color.css" {}

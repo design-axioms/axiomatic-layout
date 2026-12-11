@@ -142,14 +142,14 @@ const stripMarkup = `
   <div class="editor-panel">
   <div class="authoring combined working" role="group" aria-label="Edit your composition">
     <label class="edit text-edit">Wording<input class="text-field" type="text" autocomplete="off" spellcheck="true" disabled></label>
-    <div class="content-role arrangement" role="radiogroup" aria-labelledby="role-label" aria-describedby="author-status" hidden>
-      <span class="arrangement-label" id="role-label">Content role</span>
+    <fieldset class="content-role arrangement" aria-describedby="author-status" hidden>
+      <legend class="arrangement-label">Content role</legend>
       <span class="arrangement-options">${contentKinds.map((kind) => `<label><input type="radio" name="content-role" value="${kind}">${kind}</label>`).join("")}</span>
-    </div>
-    <div class="group-arrangement arrangement" role="radiogroup" aria-labelledby="arrangement-label">
-      <span class="arrangement-label" id="arrangement-label"></span>
+    </fieldset>
+    <fieldset class="group-arrangement arrangement">
+      <legend class="arrangement-label"></legend>
       <span class="arrangement-options">${arrangements.map((kind) => `<label><input type="radio" name="arrangement" value="${kind}">${kind}</label>`).join("")}</span>
-    </div>
+    </fieldset>
     <div class="creation">
       <label>Add <select class="new-member" aria-label="Kind of new member"><option value="Text">Text</option>${arrangements.map((kind) => `<option value="${kind}">Empty ${kind}</option>`).join("")}</select></label>
       <button class="inside-action" type="button"></button>
@@ -1198,10 +1198,10 @@ export class AxiomaticPlayground extends HTMLElement {
       ? ""
       : "Select one fact to edit its text";
     this.get(".content-role").hidden = !edits.text;
-    const choice = this.get(".group-arrangement");
+    const choice = this.get<HTMLFieldSetElement>(".group-arrangement");
     choice.hidden = !!edits.text;
     const target = edits.arrange;
-    choice.setAttribute("aria-disabled", String(!target));
+    choice.disabled = !target;
     const count = target?.group.children.length;
     this.get(".group-arrangement .arrangement-label").textContent = !target
       ? "Arrange a group as"

@@ -41,9 +41,10 @@ is never removed.
 To try the standalone example against a locally packed archive of your
 checkout, run `pnpm example:kit /tmp/axiomatic-native-actions` and follow the
 commands it prints. Choose an empty directory outside this repository and any other pnpm
-workspace. [Use native actions in your app](documentation/onboarding/native-actions.md)
-leads with the normal `@design-axioms/layout@alpha` install path and includes
-the local-archive steps and current native-action integration boundaries.
+workspace. [Action bars with Switcher](documentation/onboarding/native-actions.md)
+leads with the normal `@design-axioms/layout@alpha` install path, and
+[Developing the guide](documentation/README.md#testing-an-unreleased-checkout-from-a-local-archive)
+documents the local-archive workflow.
 
 The `CI` workflow runs these checks on every PR, including documentation-only
 changes. Its `Validate` check is required by the active `main` ruleset. The PR

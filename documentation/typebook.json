@@ -1,5 +1,5 @@
 {
-  "name": "Axiomatic",
+  "name": "Axiomatic Layout",
   "packageRoot": "..",
   "typedoc": "typedoc.json",
   "onboarding": "chapters.json",

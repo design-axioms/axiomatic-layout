@@ -1,10 +1,11 @@
-// The page's one width control: a number field and a draggable edge. The
-// edge also takes focus when a pointer starts resizing the rows.
+// The page's one width control: a number field and a native range slider
+// positioned along the rows' draggable edge. The edge also takes focus when
+// a pointer starts resizing the rows.
 
 /** The narrowest and widest space the page offers the rows, in ch. */
 export const widthRange = { min: 20, max: 100 } as const;
 
-/** Dragging snaps to half characters; arrow keys move whole characters. */
+/** Dragging and native range input snap to half characters. */
 const step = 0.5;
 
 /** What the page knows about the rows' space, in ch unless noted. */
@@ -20,9 +21,10 @@ export interface WidthState {
 }
 
 /**
- * The rows' one width control: a number field and the draggable edge beside
- * both rows. Arrow keys step the edge; Shift steps it by five; Home and End
- * reach its limits.
+ * The rows' one width control: a number field and the draggable native range
+ * edge beside both rows. Native `<input type="range">` handles Arrow keys,
+ * PageUp/PageDown, and RTL; Shift+Arrow steps by five; Home and End reach
+ * its limits.
  *
  * `request` receives the requested width. Typed requests may exceed the space
  * the page currently offers. Edge gestures stay within that space and move
@@ -31,7 +33,7 @@ export interface WidthState {
  */
 export function bindAvailableWidth(
   field: HTMLInputElement,
-  edge: HTMLElement,
+  edge: HTMLInputElement,
   note: HTMLElement,
   request: (width: number) => void,
 ): { show(state: WidthState): void } {
@@ -69,10 +71,22 @@ export function bindAvailableWidth(
     request(next);
   });
 
-  let drag: { pointer: number; x: number; from: number } | undefined;
+  // Native range keyboard / assistive-technology input (Arrows, PageUp/Down, RTL).
+  edge.addEventListener("input", () => {
+    const value = edge.valueAsNumber;
+    if (Number.isFinite(value)) request(within(value));
+  });
+
+  let drag:
+    { pointer: number; x: number; from: number; direction: number } | undefined;
   edge.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
-    drag = { pointer: event.pointerId, x: event.clientX, from: inEffect() };
+    drag = {
+      pointer: event.pointerId,
+      x: event.clientX,
+      from: inEffect(),
+      direction: getComputedStyle(edge).direction === "rtl" ? -1 : 1,
+    };
     edge.setPointerCapture(event.pointerId);
     event.preventDefault();
     // Preventing selection also cancels native focus transfer. Taking the
@@ -82,24 +96,39 @@ export function bindAvailableWidth(
   });
   edge.addEventListener("pointermove", (event) => {
     if (drag?.pointer !== event.pointerId) return;
-    request(within(drag.from + (event.clientX - drag.x) / state.unit));
+    request(
+      within(
+        drag.from + ((event.clientX - drag.x) * drag.direction) / state.unit,
+      ),
+    );
   });
   edge.addEventListener("lostpointercapture", () => {
     drag = undefined;
   });
   edge.addEventListener("keydown", (event) => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const amount = event.shiftKey ? 5 : 1;
-    request(
-      within(
-        event.key === "Home"
-          ? widthRange.min
-          : event.key === "End"
-            ? widthRange.max
-            : inEffect() + (event.key === "ArrowRight" ? amount : -amount),
-      ),
-    );
+    const direction = getComputedStyle(edge).direction === "rtl" ? -1 : 1;
+    if (event.key === "Home") {
+      event.preventDefault();
+      request(within(widthRange.min));
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      request(within(widthRange.max));
+      return;
+    }
+    if (!event.shiftKey) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      request(
+        within(inEffect() + 5 * (event.key === "ArrowRight" ? direction : 1)),
+      );
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      request(
+        within(inEffect() - 5 * (event.key === "ArrowLeft" ? direction : 1)),
+      );
+    }
   });
 
   return {
@@ -109,9 +138,10 @@ export function bindAvailableWidth(
       if (document.activeElement !== field && field.value !== requested)
         field.value = requested;
       const actual = state.actual ?? inEffect();
-      edge.setAttribute("aria-valuenow", String(actual));
+      edge.min = String(widthRange.min);
+      edge.max = String(most());
+      edge.value = String(actual);
       edge.setAttribute("aria-valuetext", `${actual} ch`);
-      edge.setAttribute("aria-valuemax", String(most()));
       // The page may be narrower than the request. Say what the rows have.
       const text =
         actual < state.requested ? `The page fits ${actual}ch here.` : "";

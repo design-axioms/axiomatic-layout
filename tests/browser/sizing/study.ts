@@ -78,7 +78,7 @@ export class Study {
   async offer(width: number): Promise<void> {
     await this.widthField.fill(String(width));
     await this.widthField.press("Enter");
-    await expect(this.edge).toHaveAttribute("aria-valuenow", String(width));
+    await expect(this.edge).toHaveValue(String(width));
   }
 
   async retitle(card: "Previous" | "Next", title: string): Promise<void> {

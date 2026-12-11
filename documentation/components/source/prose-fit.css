@@ -163,19 +163,54 @@ input {
   cursor: help;
 }
 
-/* The grip fills its lane beside the frame, for the height of both panels. */
+/* The native range grip fills its lane beside the frame, for the height of
+   both panels. A decorative sibling renders the grip bar across all engines. */
 #grip {
   anchor-name: --prose-fit-grip;
   position: absolute;
   inset-block: 0;
   inset-inline-start: calc(100% + 1px);
   inline-size: var(--grip-lane);
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   border-radius: 3px;
   color: var(--quiet);
   cursor: ew-resize;
-  touch-action: none;
+  touch-action: pan-y;
+  -webkit-appearance: none;
+  appearance: none;
 }
-#grip::after {
+#grip::-webkit-slider-runnable-track,
+#grip::-moz-range-track {
+  background: transparent;
+  border: 0;
+}
+#grip::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+#grip::-moz-range-thumb {
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+.grip-mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% + 1px);
+  inline-size: var(--grip-lane);
+  pointer-events: none;
+  color: var(--quiet);
+}
+.grip-mark::after {
   content: "";
   position: absolute;
   inset-block-start: 50%;
@@ -187,16 +222,16 @@ input {
   border-inline: 1px solid currentColor;
   opacity: 0.55;
 }
-#grip:hover::after,
-#grip:focus-visible::after,
-#grip[data-dragging="true"]::after {
+#grip:hover + .grip-mark::after,
+#grip:focus-visible + .grip-mark::after,
+#grip[data-dragging="true"] + .grip-mark::after {
   opacity: 1;
   color: var(--ink);
 }
 /* Keep the mark under the pointer while a drag changes the panels' height.
    The width control reports the pointer's position as `--grip-y`. */
 @supports (left: anchor(--prose-fit-grip center)) {
-  #grip[data-dragging="true"]::after {
+  #grip[data-dragging="true"] + .grip-mark::after {
     position: fixed;
     inset-inline: auto;
     margin-inline: 0;
@@ -240,10 +275,21 @@ input:focus-visible {
   }
 }
 @media (forced-colors: active) {
-  #grip {
+  .grip-mark {
     color: ButtonText;
+  }
+  #grip:focus-visible + .grip-mark::after {
+    color: Highlight;
   }
   .measure span {
     opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
