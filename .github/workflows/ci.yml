@@ -65,8 +65,7 @@ jobs:
             fi
           done
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - if: matrix.browser == 'chromium'
-        run: pnpm test:consumer
+      - run: pnpm test:consumer --project=${{ matrix.browser }}
       - run: pnpm exec playwright test --project=${{ matrix.browser }}
 
   validate:
