@@ -33,8 +33,8 @@ importers:
         specifier: 4.1.0
         version: 4.1.0
       typebook-docs:
-        specifier: 0.1.0-alpha.0
-        version: 0.1.0-alpha.0
+        specifier: 0.1.0-alpha.1
+        version: 0.1.0-alpha.1
       typescript:
         specifier: 7.1.0-beta
         version: 7.1.0-beta
@@ -49,10 +49,6 @@ importers:
         version: 7.1.0-beta
 
 packages:
-
-  '@design-axioms/color@0.1.0-alpha.1':
-    resolution: {integrity: sha512-6LdbXMzSnKShqio8E4mT36ZHkVJO9MLZU0V89+I1pNQz/fm/US5jc/m1Jq54PYWiF6bL08Cxkgbk1tM80HJKPw==}
-    engines: {node: '>=24'}
 
   '@design-axioms/color@0.1.0-alpha.2':
     resolution: {integrity: sha512-A1EWJEuU5nLc4l7sZewDYDnBCk2F6DbHm5lxNgTijFIa5cjbA8UtrRl0hJ0sND3mq/+8GFXIs+h+kE5cPJ/sTw==}
@@ -1228,8 +1224,8 @@ packages:
   trim-lines@3.0.1:
     resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
 
-  typebook-docs@0.1.0-alpha.0:
-    resolution: {integrity: sha512-amUdbwyL0n/kuQlqa8LFpVBggfWMj2AivGgkivwFak3V+v+tYa5TaEcbt5rduqeMsqrHhTp938EA7Pt4LQRAxg==}
+  typebook-docs@0.1.0-alpha.1:
+    resolution: {integrity: sha512-B3umuQ0y1mzfXhz9nOuUq3nz6MGAF+S/cjVEVfTyaCbAPYIS635sr+64P6L+Qzqx53GSD8dIjOfXDXKWCkHoTQ==}
     engines: {node: 24.x}
     hasBin: true
 
@@ -1326,11 +1322,6 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
-
-  '@design-axioms/color@0.1.0-alpha.1':
-    dependencies:
-      apca-w3: 0.1.9
-      culori: 4.0.2
 
   '@design-axioms/color@0.1.0-alpha.2':
     dependencies:
@@ -2442,9 +2433,9 @@ snapshots:
 
   trim-lines@3.0.1: {}
 
-  typebook-docs@0.1.0-alpha.0:
+  typebook-docs@0.1.0-alpha.1:
     dependencies:
-      '@design-axioms/color': 0.1.0-alpha.1
+      '@design-axioms/color': 0.1.0-alpha.2
       markdown-it: 14.3.2
       parse5: 7.3.0
       shiki: 4.1.0

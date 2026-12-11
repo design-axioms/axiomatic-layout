@@ -39,7 +39,7 @@
     "prettier": "3.10.1",
     "release-plan": "0.20.1",
     "shiki": "4.1.0",
-    "typebook-docs": "0.1.0-alpha.0",
+    "typebook-docs": "0.1.0-alpha.1",
     "typescript": "7.1.0-beta"
   },
   "license": "(MIT OR Apache-2.0)"
