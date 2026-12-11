@@ -319,6 +319,7 @@ h1 {
   inset-block: 0;
   inset-inline-start: calc(100% - 4px);
   inline-size: calc(4px + var(--edge-gutter));
+  block-size: 100%;
   min-block-size: 28px;
   margin: 0;
   padding: 0;
