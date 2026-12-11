@@ -443,12 +443,21 @@ export function installMore(
   let gap: number | undefined;
   /** Border-box inline sizes. `undefined` while a box is not rendered. */
   const natural = new Map<Element, number | undefined>();
+  /**
+   * Whether each box's own border-box is currently rendered (non-zero).
+   * Kept separate from `natural` so hiding and re-showing a member while the
+   * panel is open preserves its cached row width instead of seeding from the
+   * stretched/wrapped open-panel box.
+   */
+  const boxRendered = new Map<Element, boolean>();
   /** Controls border-box observation for each member across open-panel moves/closes. */
   const memberObservation = new Map<
     Element,
     {
       /** Stops observing and immediately re-observes (for closed-panel re-sync). */
       resync(): void;
+      /** Resumes observation immediately if currently paused after an open-panel move. */
+      resumeNow(): void;
       /**
        * Pauses observation across an open-panel DOM move and resumes on the
        * next frame, preventing same-depth ResizeObserver loop errors when
@@ -496,15 +505,18 @@ export function installMore(
    */
   const needs = (member: Element): number | undefined => {
     if (!present(member)) return undefined;
+    if (boxRendered.get(member)) {
+      const width = natural.get(member);
+      if (width !== undefined) return width;
+    }
     const signal = signals.get(member);
-    return (
-      natural.get(member) ??
-      (signal?.rendered && signal.holder.parentNode === member ? 0 : undefined)
-    );
+    return signal?.rendered && signal.holder.parentNode === member
+      ? 0
+      : undefined;
   };
   /** What is tried now, once the row's own boxes have reported. */
   const requirements = (): Requirements | undefined => {
-    const width = natural.get(trigger);
+    const width = boxRendered.get(trigger) ? natural.get(trigger) : undefined;
     return gap === undefined || width === undefined
       ? undefined
       : { members: members.map(needs), gap, trigger: width };
@@ -878,11 +890,14 @@ export function installMore(
           clearPendingOpenCheck();
           setPanelInert(true);
           // Members snap back from open-panel stretch/wrap to closed-panel
-          // max-content on close. Re-observe them so any label/font mutation
-          // that happened while open updates row admission without layout reads.
+          // max-content on close, and any member whose observation was paused
+          // after an open-panel move needs observation restored too.
           for (const member of members) {
-            if (member.parentNode === panel)
+            if (member.parentNode === panel) {
               memberObservation.get(member)?.resync();
+            } else {
+              memberObservation.get(member)?.resumeNow();
+            }
           }
         }
       },
@@ -1015,18 +1030,20 @@ export function installMore(
             ? rect.inlineSize
             : undefined
           : rendered(entry);
+        const nowRendered = size !== undefined;
+        const wasRendered = boxRendered.get(box) ?? false;
         // While the popover is open, rendered members inside it may stretch or
         // wrap for vertical-menu presentation. Preserve their cached row width
-        // until the panel closes, while still letting an empty or hidden
-        // transition (`size === undefined`) apply immediately.
-        if (
-          inOpenPanel &&
-          size !== undefined &&
-          (natural.get(box) !== undefined || signals.get(box)?.rendered)
-        ) {
+        // until the panel closes (including across hide/show transitions), while
+        // still updating rendered visibility immediately.
+        if (inOpenPanel) {
+          if (wasRendered === nowRendered) return;
+          boxRendered.set(box, nowRendered);
+          reconsider();
           return;
         }
-        if (natural.get(box) === size) return;
+        if (wasRendered === nowRendered && natural.get(box) === size) return;
+        boxRendered.set(box, nowRendered);
         natural.set(box, size);
         reconsider();
       };
@@ -1049,6 +1066,11 @@ export function installMore(
             cancelPending();
             stop?.();
             stop = undefined;
+            startObserving();
+          },
+          resumeNow() {
+            if (disposed) return;
+            cancelPending();
             startObserving();
           },
           pauseUntilNextFrame() {

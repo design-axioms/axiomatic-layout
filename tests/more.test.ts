@@ -2761,9 +2761,18 @@ test("Switcher > Switcher > container > More pads More slot deeper than inner Sw
   }
 });
 
-test("open-panel stretch/wrap reports do not overwrite cached row widths, and closing re-syncs", () => {
-  const { install, report, observer, panel, alert, follow, inRow, inPanel } =
-    investigation();
+test("open-panel stretch/wrap reports do not overwrite cached row widths, and closing re-syncs", async () => {
+  const {
+    install,
+    report,
+    offer,
+    observer,
+    panel,
+    alert,
+    follow,
+    inRow,
+    inPanel,
+  } = investigation();
   const more = install(openAndFollow);
   report(60, sizes);
   assert.deepEqual(inRow(), ["open", "runs"]);
@@ -2777,15 +2786,24 @@ test("open-panel stretch/wrap reports do not overwrite cached row widths, and cl
   assert.deepEqual(inRow(), ["open", "runs"]);
   assert.deepEqual(inPanel(), ["alert", "follow"]);
 
-  // Hiding a member (0x0) while open still removes it from admission.
-  observer.deliver([alert, 0, 0]);
+  // Hiding and re-showing a member while the panel stays open must not seed
+  // its row requirement from the stretched open-panel width (40ch): when the
+  // slot widens to 62ch, Follow still uses its cached 22ch row width and is
+  // admitted back into the row.
+  observer.deliver([follow, 0, 0]);
+  observer.deliver([follow, 40, 20]);
+  offer(62);
+  assert.deepEqual(inRow(), ["open", "follow"]);
+  assert.deepEqual(inPanel(), ["runs", "alert"]);
+  offer(60);
+  assert.deepEqual(inRow(), ["open", "runs"]);
   assert.deepEqual(inPanel(), ["alert", "follow"]);
-  observer.deliver([alert, 17, 20]);
 
-  // Closing the panel re-observes closed-panel members so a label change
-  // reflected back in max-content layout updates row admission (preferred
-  // follow at 10ch now fits beside open + More in 60ch, replacing runs).
+  // Closing the panel re-observes closed-panel members on toggle so a label
+  // change reflected back in max-content layout updates row admission
+  // (preferred follow at 10ch now fits beside open + More in 60ch, replacing runs).
   panel.hidePopover();
+  await settle();
   observer.deliver([follow, 10, 20]);
   assert.deepEqual(inRow(), ["open", "follow"]);
   assert.deepEqual(inPanel(), ["runs", "alert"]);
