@@ -5,9 +5,6 @@
    probes. */
 
 :where([data-axm="PairList" i]) {
-  --axm-gap: initial;
-  --axm-gap-block: initial;
-  --axm-gap-inline: initial;
   --axm-pair-key-track: initial;
   --axm-pair-start-measure: initial;
 }
@@ -19,9 +16,12 @@
   grid-template-columns: minmax(0, 1fr);
   column-gap: var(
     --axm-gap-inline,
-    max(1.25rem, calc(2 * var(--axm-space, 8px)))
+    max(1.25rem, calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)))
   );
-  row-gap: var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px)));
+  row-gap: var(
+    --axm-gap-block,
+    var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+  );
   inline-size: var(--axm-unbounded-pair-inline, auto);
   min-inline-size: 0;
   margin: 0;

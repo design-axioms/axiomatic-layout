@@ -79,11 +79,31 @@ axiomatic-layout[hidden] {
   max-inline-size: var(--axm-readable-measure, 65ch);
 }
 /* Coordinated enclosure surface (`data-axm-enclosure="card"`). When placed on
-   a nested group, the `enclosure` probe reads its inline padding + border. */
+   a nested group, the `enclosure` probe reads its inline padding + border.
+   Reset inherited enclosure padding tokens at zero specificity so nested cards
+   taper cleanly without inheriting outer overrides.
+   - `padding-block` tracks `max(base, --axm-gap-block)` (Law 5: never tighter
+     than promoted internal row-gap; 100% fit-invariant since `enclosureProbe`
+     only measures inline geometry).
+   - `padding-inline` depends ONLY on static inputs (`--axm-space`, `--axm-density`)
+     to preserve Axiom 5 fit-invariance. */
+:where([data-axm-enclosure]) {
+  --axm-enclosure-pad-block: initial;
+  --axm-enclosure-pad-inline: initial;
+}
 [data-axm-enclosure="card"] {
   box-sizing: border-box;
-  padding: var(--axm-enclosure-pad-block, calc(1.5 * var(--axm-space, 8px)))
-    var(--axm-enclosure-pad-inline, calc(2 * var(--axm-space, 8px)));
+  padding: var(
+      --axm-enclosure-pad-block,
+      max(
+        calc(1.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)),
+        var(--axm-gap-block, 0px)
+      )
+    )
+    var(
+      --axm-enclosure-pad-inline,
+      min(calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)), 1.5rem)
+    );
   border: 1px solid
     var(
       --axm-enclosure-border,
@@ -94,6 +114,19 @@ axiomatic-layout[hidden] {
     );
   border-radius: var(--axm-enclosure-radius, 8px);
   min-inline-size: 0;
+}
+/* Nested enclosures taper one step so 3-deep cards never starve 320px viewports,
+   while still honoring Law 5 (`padding-block >= internal row-gap`). */
+:where([data-axm-enclosure="card"] [data-axm-enclosure="card"]) {
+  --axm-enclosure-pad-block: max(
+    0.75rem,
+    calc(1 * var(--axm-space, 0.5rem) * var(--axm-density, 1)),
+    var(--axm-gap-block, 0px)
+  );
+  --axm-enclosure-pad-inline: max(
+    0.75rem,
+    min(calc(1.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)), 1.25rem)
+  );
 }
 /* Under a fitting Shelf or Switcher row, row-context custom properties inherit
    through intervening Stacks so equal Switchers, growing groups, and container
