@@ -107,6 +107,11 @@ import {
 } from "./switcher-coordinator.ts";
 import { registerInline, validateInline } from "./inline.ts";
 import { registerShell, shellKind, validateShell } from "./shell.ts";
+import {
+  clearSpacingAttributes,
+  syncBlockSpacingAncestors,
+  syncTreeSpacing,
+} from "./spacing.ts";
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axm";
@@ -746,6 +751,7 @@ function registerGroupComposition(
         switcher: group.element,
         slot: target,
         requirement: () => requirementOf(group),
+        onArrangement: () => syncBlockSpacingAncestors(group),
       });
       group.slot = { holder, below, registration };
     }
@@ -761,6 +767,7 @@ function registerGroupComposition(
     removeSlot(group);
     group.element.removeAttribute(levelAttribute);
     group.element.removeAttribute(arrangementAttribute);
+    clearSpacingAttributes(group.element);
     releaseClaim(owner, group.element);
   }
 
@@ -898,7 +905,8 @@ function registerGroupComposition(
       }
       return { group: placed, level };
     }
-    place(outline, undefined, 0, 0, []);
+    const placedRoot = place(outline, undefined, 0, 0, []);
+    syncTreeSpacing(placedRoot.group);
 
     for (const [element, atom] of atoms)
       if (!current.has(atom)) {

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spacing Algebra qualification</title>
+    <link rel="stylesheet" href="./dist/layout.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      .host {
+        inline-size: 640px;
+        overflow-x: auto;
+        scrollbar-gutter: stable;
+      }
+      .unframed-link {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 28px;
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      .framed-btn {
+        padding: 4px 10px;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      .field-input {
+        padding: 6px 10px;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Spacing Algebra qualification</h1>
+
+      <!-- Specimen 1: Unframed link Switcher (pillars-grid pattern) + Law 4 flip promotion -->
+      <div class="host" id="sa-links-host">
+        <axiomatic-layout>
+          <div
+            id="sa-card"
+            data-axm="Stack"
+            data-axm-attachment="related"
+            data-axm-enclosure="card"
+          >
+            <div
+              id="sa-heading-group"
+              data-axm="Stack"
+              data-axm-attachment="tight"
+            >
+              <strong data-axm-atom>Layout</strong>
+              <span data-axm-atom="wrap"
+                >Group related items with nested Switcher blocks.</span
+              >
+            </div>
+            <nav
+              id="sa-links"
+              aria-label="Layout links"
+              data-axm="Switcher"
+              data-axm-attachment="tight"
+              data-axm-framing="unframed"
+            >
+              <a class="unframed-link" data-axm-atom href="#why"
+                >Why breakpoints break</a
+              >
+              <a class="unframed-link" data-axm-atom href="#guide"
+                >Layout guide</a
+              >
+              <a class="unframed-link" data-axm-atom href="#play">Playground</a>
+            </nav>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <!-- Specimen 2: Unframed vs Framed inline progression & Compact density D = 0.75 -->
+      <div class="host" id="sa-inline-host" style="--axm-density: 0.75">
+        <axiomatic-layout>
+          <div data-axm="Stack" data-axm-attachment="related">
+            <div
+              id="sa-unframed-fused"
+              data-axm="Shelf"
+              data-axm-attachment="fused"
+              data-axm-framing="unframed"
+            >
+              <span data-axm-atom>Icon</span>
+              <span data-axm-atom>Label</span>
+            </div>
+            <div
+              id="sa-unframed-tight"
+              data-axm="Shelf"
+              data-axm-attachment="tight"
+              data-axm-framing="unframed"
+            >
+              <a class="unframed-link" data-axm-atom href="#a">Alpha</a>
+              <a class="unframed-link" data-axm-atom href="#b">Beta</a>
+            </div>
+            <div
+              id="sa-unframed-related"
+              data-axm="Shelf"
+              data-axm-attachment="related"
+              data-axm-framing="unframed"
+            >
+              <a class="unframed-link" data-axm-atom href="#a">Alpha</a>
+              <a class="unframed-link" data-axm-atom href="#b">Beta</a>
+            </div>
+            <div
+              id="sa-unframed-distinct"
+              data-axm="Shelf"
+              data-axm-attachment="distinct"
+              data-axm-framing="unframed"
+            >
+              <a class="unframed-link" data-axm-atom href="#a">Alpha</a>
+              <a class="unframed-link" data-axm-atom href="#b">Beta</a>
+            </div>
+            <div
+              id="sa-unframed-section"
+              data-axm="Shelf"
+              data-axm-attachment="section"
+              data-axm-framing="unframed"
+            >
+              <a class="unframed-link" data-axm-atom href="#a">Alpha</a>
+              <a class="unframed-link" data-axm-atom href="#b">Beta</a>
+            </div>
+            <div
+              id="sa-framed-tight"
+              data-axm="Shelf"
+              data-axm-attachment="tight"
+              data-axm-framing="framed"
+            >
+              <button class="framed-btn" type="button" data-axm-atom>
+                Save
+              </button>
+              <button class="framed-btn" type="button" data-axm-atom>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <!-- Specimen 3: Settings Form (Law 1 open promotion + enclosure absorption + nested taper) -->
+      <div class="host" id="sa-form-host">
+        <axiomatic-layout>
+          <div
+            id="sa-form-outer"
+            data-axm="Stack"
+            data-axm-attachment="related"
+            data-axm-enclosure="card"
+          >
+            <div
+              id="sa-form-fields"
+              data-axm="Stack"
+              data-axm-attachment="related"
+            >
+              <div id="sa-field-1" data-axm="Stack" data-axm-attachment="tight">
+                <label data-axm-atom for="sa-email">Email</label>
+                <input
+                  id="sa-email"
+                  class="field-input"
+                  data-axm-atom="wrap"
+                  type="email"
+                />
+                <span data-axm-atom="wrap">Used for build alerts.</span>
+              </div>
+              <div id="sa-field-2" data-axm="Stack" data-axm-attachment="tight">
+                <label data-axm-atom for="sa-team">Team</label>
+                <input
+                  id="sa-team"
+                  class="field-input"
+                  data-axm-atom="wrap"
+                  type="text"
+                />
+              </div>
+            </div>
+            <div
+              id="sa-nested-card"
+              data-axm="Stack"
+              data-axm-attachment="related"
+              data-axm-enclosure="card"
+            >
+              <strong data-axm-atom>Nested note</strong>
+              <span data-axm-atom="wrap"
+                >Nested enclosures taper padding inward.</span
+              >
+            </div>
+          </div>
+        </axiomatic-layout>
+      </div>
+    </main>
+    <script type="module" src="./dist/boundary.js"></script>
+  </body>
+</html>
