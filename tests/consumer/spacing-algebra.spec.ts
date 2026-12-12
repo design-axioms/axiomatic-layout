@@ -76,6 +76,7 @@ test("Law 2 + Law 5: unframed inline progression preserves exact 1.5x ratios and
       related: col("#sa-unframed-related"),
       distinct: col("#sa-unframed-distinct"),
       section: col("#sa-unframed-section"),
+      sectionDivider: col("#sa-unframed-section-divider"),
       framedTight: col("#sa-framed-tight"),
     };
   });
@@ -87,6 +88,8 @@ test("Law 2 + Law 5: unframed inline progression preserves exact 1.5x ratios and
   expect(gaps.related).toBeCloseTo(24, 2);
   expect(gaps.distinct).toBeCloseTo(36, 2);
   expect(gaps.section).toBeCloseTo(54, 2);
+  // Row-only divider acts as a floor (2.25em = 36px) and never shrinks `section` (54px).
+  expect(gaps.sectionDivider).toBeCloseTo(54, 2);
   expect(gaps.related / gaps.tight).toBeCloseTo(1.5, 4);
   expect(gaps.distinct / gaps.related).toBeCloseTo(1.5, 4);
   expect(gaps.section / gaps.distinct).toBeCloseTo(1.5, 4);
@@ -110,6 +113,7 @@ test("Law 1 + Law 5: Settings Form promotes open outer Stack, absorbs nested enc
     return {
       outerEffBlock: outer.getAttribute("data-axm-eff-block"),
       outerRowGap: parseFloat(os.rowGap),
+      outerPadBlock: parseFloat(os.paddingBlockStart),
       fieldsEffBlock: fields.getAttribute("data-axm-eff-block"),
       fieldsRowGap: parseFloat(fs.rowGap),
       outerPadInline: parseFloat(os.paddingInlineStart),
@@ -124,6 +128,10 @@ test("Law 1 + Law 5: Settings Form promotes open outer Stack, absorbs nested enc
   // sa-form-outer (Stack(related=2)) contains open sa-form-fields (eff=2) -> promotes to distinct(3) = 16px.
   expect(formMetrics.outerEffBlock).toBe("3");
   expect(formMetrics.outerRowGap).toBe(16);
+  // Law 5: enclosure block padding >= promoted internal row-gap (16px >= 16px).
+  expect(formMetrics.outerPadBlock).toBeGreaterThanOrEqual(
+    formMetrics.outerRowGap,
+  );
   // Nested card tapers inline padding inward (16px -> 12px).
   expect(formMetrics.outerPadInline).toBe(16);
   expect(formMetrics.nestedPadInline).toBe(12);

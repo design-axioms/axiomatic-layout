@@ -47,6 +47,7 @@
   --axm-gap: initial;
   --axm-gap-block: initial;
   --axm-gap-inline: initial;
+  --axm-gap-inline-tier: initial;
   --axm-hit-comp: 0px;
 }
 :is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i]) {
@@ -144,41 +145,55 @@
    for rows of unframed text links: exact 1.5x progression anchored at 1em,
    preserving floor & ratios even at compact density D = 0.75). */
 :where([data-axm-framing="unframed"][data-axm-eff-inline="0"]) {
-  --axm-gap-inline: calc(0.375em * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(0.375em * var(--axm-density, 1));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="unframed"][data-axm-eff-inline="1"]) {
-  --axm-gap-inline: calc(1em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline-tier: calc(1em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="unframed"][data-axm-eff-inline="2"]) {
-  --axm-gap-inline: calc(1.5em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline-tier: calc(1.5em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="unframed"][data-axm-eff-inline="3"]) {
-  --axm-gap-inline: calc(2.25em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline-tier: calc(2.25em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="unframed"][data-axm-eff-inline="4"]) {
-  --axm-gap-inline: calc(3.375em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline-tier: calc(3.375em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 
 /* Law 2 framed inline progression (`data-axm-framing="framed"`): bordered buttons,
    chips, and inputs carry their own shape cue so 0.5x inline tightness is crisp. */
 :where([data-axm-framing="framed"][data-axm-eff-inline="0"]) {
-  --axm-gap-inline: calc(
+  --axm-gap-inline-tier: calc(
     0.25 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
   );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="framed"][data-axm-eff-inline="1"]) {
-  --axm-gap-inline: calc(
+  --axm-gap-inline-tier: calc(
     0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
   );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="framed"][data-axm-eff-inline="2"]) {
-  --axm-gap-inline: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="framed"][data-axm-eff-inline="3"]) {
-  --axm-gap-inline: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(
+    2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 :where([data-axm-framing="framed"][data-axm-eff-inline="4"]) {
-  --axm-gap-inline: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(
+    4 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 
 /* Law 2 coarse-touch proximity-viability transition: when stacked unframed
@@ -215,11 +230,14 @@
 
 /* Arrangement-invariant row-only divider. `--axm-gap-inline` MUST remain
    unconditional across `row` and `column` so the Switcher ruler reports the
-   identical row requirement in both arrangements (fit-invariance). */
+   identical row requirement in both arrangements (fit-invariance). Treated as
+   a floor over `--axm-gap-inline-tier` so higher inline tiers (e.g. `section`)
+   are never shrunk. */
 [data-axm-divider="row-only"] {
   --axm-divider-gap: max(
     2.25em,
-    calc(3 * var(--axm-space, 0.5rem) * var(--axm-density, 1))
+    calc(3 * var(--axm-space, 0.5rem) * var(--axm-density, 1)),
+    var(--axm-gap-inline-tier, 0px)
   );
   --axm-gap-inline: var(--axm-divider-gap);
   --axm-divider-inset: calc(-0.5 * var(--axm-gap-inline));
