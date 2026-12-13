@@ -1,5 +1,17 @@
 # Changelog
 
+## Release (2026-12-13)
+
+* @design-axioms/layout 0.1.0-alpha.12 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#52](https://github.com/design-axioms/axiomatic-layout/pull/52) Simplify core Spacing Algebra to pure CSS ([@wycats](https://github.com/wycats))
+  * [#51](https://github.com/design-axioms/axiomatic-layout/pull/51) Implement axis-split Spacing Algebra (Laws 1–5) ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-11)
 
 * @design-axioms/layout 0.1.0-alpha.11 (patch)
