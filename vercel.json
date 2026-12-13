@@ -1,14 +1,59 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm docs:build",
-  "outputDirectory": ".docs-site",
+  "installCommand": "true",
+  "buildCommand": "mkdir -p .vercel-redirect-out && cp scripts/recover-drafts.html .vercel-redirect-out/recover-drafts.html && printf 'Redirecting to https://axioms.design/layout/\\n' > .vercel-redirect-out/index.html",
+  "outputDirectory": ".vercel-redirect-out",
   "redirects": [
     {
       "source": "/",
-      "destination": "/getting-started/index.html",
-      "permanent": false
+      "destination": "https://axioms.design/layout/",
+      "permanent": true
+    },
+    {
+      "source": "/getting-started",
+      "destination": "https://axioms.design/layout/getting-started/",
+      "permanent": true
+    },
+    {
+      "source": "/getting-started/",
+      "destination": "https://axioms.design/layout/getting-started/",
+      "permanent": true
+    },
+    {
+      "source": "/getting-started/:slug",
+      "destination": "https://axioms.design/layout/getting-started/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/playground",
+      "destination": "https://axioms.design/layout/playground/",
+      "permanent": true
+    },
+    {
+      "source": "/playground/:path*",
+      "destination": "https://axioms.design/layout/playground/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/api",
+      "destination": "https://axioms.design/api/",
+      "permanent": true
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://axioms.design/api/",
+      "permanent": true
+    },
+    {
+      "source": "/modules/:path*",
+      "destination": "https://axioms.design/modules/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!recover-drafts(?:\\.html)?$).*)",
+      "destination": "https://axioms.design/layout/:path*",
+      "permanent": true
     }
   ]
 }
