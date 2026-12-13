@@ -82,150 +82,103 @@
   --axm-gap: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
 }
 
-/* Semantic attachment overrides (`0.25x / 0.5x / 1x / 2x / 4x` of `--axm-space * --axm-density`).
-   Zero-specificity defaults work pre-JS and yield to Law 1 effective promotion
-   (`data-axm-eff-block` / `data-axm-eff-inline`) and application CSS overrides.
-   Unframed/mixed inline rows anchor at `1em` with exact 1.5x ratios (`1 / 1.5 / 2.25 / 3.375em`)
-   except intra-unit `fused` (`0.375em * D`); framed rows (`data-axm-framing="framed"`)
-   use the geometric block scale on both axes. */
+/* Semantic attachment tiers (`0.25x / 0.5x / 1x / 2x / 4x` of `--axm-space * --axm-density`).
+   Pure-CSS zero-specificity defaults work pre-JS without runtime attributes and
+   yield cleanly to application overrides. */
 :where([data-axm-attachment="fused"]) {
   --axm-gap-block: calc(
     0.25 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
   );
-  --axm-gap-inline: calc(0.375em * var(--axm-density, 1));
-}
-:where([data-axm-attachment="tight"]) {
-  --axm-gap-block: calc(0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-  --axm-gap-inline: calc(
-    0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
-  );
-}
-:where([data-axm-attachment="related"]) {
-  --axm-gap-block: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
-  --axm-gap-inline: max(
-    1em,
-    calc(var(--axm-space, 0.5rem) * var(--axm-density, 1))
-  );
-}
-:where([data-axm-attachment="distinct"]) {
-  --axm-gap-block: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-  --axm-gap-inline: max(
-    1.5em,
-    calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1))
-  );
-}
-:where([data-axm-attachment="section"]) {
-  --axm-gap-block: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-  --axm-gap-inline: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-}
-
-/* Law 1 + Law 4 promoted block-axis effective tiers (applies when attachment is
-   explicit or when an open same-axis child promotes the parent). Only overrides
-   when promoted above declared attachment, preserving backwards compatibility
-   with existing `data-axm-level` defaults when no attachment is declared. */
-:where([data-axm-attachment][data-axm-eff-block="0"]) {
-  --axm-gap-block: calc(
-    0.25 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
-  );
-}
-:where([data-axm-attachment][data-axm-eff-block="1"]) {
-  --axm-gap-block: calc(0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-}
-:where([data-axm-attachment][data-axm-eff-block="2"]) {
-  --axm-gap-block: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
-}
-:where([data-axm-attachment][data-axm-eff-block="3"]) {
-  --axm-gap-block: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-}
-:where([data-axm-attachment][data-axm-eff-block="4"]) {
-  --axm-gap-block: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
-}
-
-/* Law 2 unframed inline progression (opt-in via `data-axm-framing="unframed"`
-   for rows of unframed text links: exact 1.5x progression anchored at 1em,
-   preserving floor & ratios even at compact density D = 0.75). */
-:where([data-axm-framing="unframed"][data-axm-eff-inline="0"]) {
   --axm-gap-inline-tier: calc(0.375em * var(--axm-density, 1));
   --axm-gap-inline: var(--axm-gap-inline-tier);
 }
-:where([data-axm-framing="unframed"][data-axm-eff-inline="1"]) {
-  --axm-gap-inline-tier: calc(1em * max(1, var(--axm-density, 1)));
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-:where([data-axm-framing="unframed"][data-axm-eff-inline="2"]) {
-  --axm-gap-inline-tier: calc(1.5em * max(1, var(--axm-density, 1)));
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-:where([data-axm-framing="unframed"][data-axm-eff-inline="3"]) {
-  --axm-gap-inline-tier: calc(2.25em * max(1, var(--axm-density, 1)));
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-:where([data-axm-framing="unframed"][data-axm-eff-inline="4"]) {
-  --axm-gap-inline-tier: calc(3.375em * max(1, var(--axm-density, 1)));
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-
-/* Law 2 framed inline progression (`data-axm-framing="framed"`): bordered buttons,
-   chips, and inputs carry their own shape cue so 0.5x inline tightness is crisp. */
-:where([data-axm-framing="framed"][data-axm-eff-inline="0"]) {
-  --axm-gap-inline-tier: calc(
-    0.25 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
-  );
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-:where([data-axm-framing="framed"][data-axm-eff-inline="1"]) {
+:where([data-axm-attachment="tight"]) {
+  --axm-gap-block: calc(0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
   --axm-gap-inline-tier: calc(
     0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
   );
   --axm-gap-inline: var(--axm-gap-inline-tier);
 }
-:where([data-axm-framing="framed"][data-axm-eff-inline="2"]) {
-  --axm-gap-inline-tier: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
-  --axm-gap-inline: var(--axm-gap-inline-tier);
-}
-:where([data-axm-framing="framed"][data-axm-eff-inline="3"]) {
-  --axm-gap-inline-tier: calc(
-    2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+:where([data-axm-attachment="related"]) {
+  --axm-gap-block: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: max(
+    1em,
+    calc(var(--axm-space, 0.5rem) * var(--axm-density, 1))
   );
   --axm-gap-inline: var(--axm-gap-inline-tier);
 }
-:where([data-axm-framing="framed"][data-axm-eff-inline="4"]) {
+:where([data-axm-attachment="distinct"]) {
+  --axm-gap-block: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: max(
+    1.5em,
+    calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1))
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-attachment="section"]) {
+  --axm-gap-block: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
   --axm-gap-inline-tier: calc(
     4 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
   );
   --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 
-/* Law 2 coarse-touch proximity-viability transition: when stacked unframed
-   targets have 44px touch boxes (2*eta > distinct), proximity cannot carry
-   tight grouping without overlapping hit-boxes; switch to block-axis hairline
-   row cues at 0px gap (never touching inline geometry, preserving Axiom 5). */
-@media (pointer: coarse) {
-  :where(
-    [data-axm="Stack" i][data-axm-framing="unframed"],
-    [data-axm="Switcher" i][data-axm-framing="unframed"]:not(
-        [data-axm-arrangement="row"]
-      )
-  ) {
-    --axm-gap-block: 0px;
-  }
-  :where(
-      [data-axm="Stack" i][data-axm-framing="unframed"],
-      [data-axm="Switcher" i][data-axm-framing="unframed"]:not(
-          [data-axm-arrangement="row"]
-        )
-    )
-    > :not([data-axm-mechanical], [hidden])
-    ~ :not([data-axm-mechanical], [hidden]) {
-    border-block-start: 1px solid
-      var(
-        --axm-divider-color,
-        var(
-          --axm-border-decorative,
-          color-mix(in srgb, currentColor 14%, transparent)
-        )
-      );
-  }
+/* Explicit unframed inline progression (`data-axm-framing="unframed"`):
+   exact 1.5x progression anchored at `1em` (`1 / 1.5 / 2.25 / 3.375em`),
+   preserving the `1em` word-clearance floor and exact 1.5x ratios even at
+   compact density `D = 0.75`. Intra-unit `fused` stays `0.375em * D`.
+   Works purely in CSS pre-JS. */
+:where([data-axm-framing="unframed"][data-axm-attachment="fused"]) {
+  --axm-gap-inline-tier: calc(0.375em * var(--axm-density, 1));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="unframed"][data-axm-attachment="tight"]) {
+  --axm-gap-inline-tier: calc(1em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="unframed"][data-axm-attachment="related"]) {
+  --axm-gap-inline-tier: calc(1.5em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="unframed"][data-axm-attachment="distinct"]) {
+  --axm-gap-inline-tier: calc(2.25em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="unframed"][data-axm-attachment="section"]) {
+  --axm-gap-inline-tier: calc(3.375em * max(1, var(--axm-density, 1)));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+
+/* Explicit framed inline progression (`data-axm-framing="framed"`): bordered
+   buttons, chips, and inputs carry their own shape cue so 0.5x inline tightness
+   is crisp. Works purely in CSS pre-JS. */
+:where([data-axm-framing="framed"][data-axm-attachment="fused"]) {
+  --axm-gap-inline-tier: calc(
+    0.25 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="framed"][data-axm-attachment="tight"]) {
+  --axm-gap-inline-tier: calc(
+    0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="framed"][data-axm-attachment="related"]) {
+  --axm-gap-inline-tier: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="framed"][data-axm-attachment="distinct"]) {
+  --axm-gap-inline-tier: calc(
+    2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where([data-axm-framing="framed"][data-axm-attachment="section"]) {
+  --axm-gap-inline-tier: calc(
+    4 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
 }
 
 /* Arrangement-invariant row-only divider. `--axm-gap-inline` MUST remain

@@ -7,12 +7,11 @@ import {
   test,
 } from "./consumer.ts";
 
-test("Law 2 + Law 4: unframed link Switcher keeps >= 1em inline clearance in row, promotes parent block gap on flip without disturbing inline fit-invariance", async ({
+test("unframed link Switcher keeps >= 1em inline clearance in row pre-JS and preserves fit-invariance on flip", async ({
   page,
 }) => {
   await page.goto("/qualification/spacing-algebra.html");
   const host = page.locator("#sa-links-host");
-  const card = page.locator("#sa-card");
   const links = page.locator("#sa-links");
   await painted(links);
 
@@ -22,22 +21,22 @@ test("Law 2 + Law 4: unframed link Switcher keeps >= 1em inline clearance in row
     const c = document.querySelector("#sa-card")!;
     const l = document.querySelector("#sa-links")!;
     return {
-      linksEffInline: l.getAttribute("data-axm-eff-inline"),
       linksColumnGap: parseFloat(getComputedStyle(l).columnGap),
       linksRowGap: parseFloat(getComputedStyle(l).rowGap),
-      cardEffBlock: c.getAttribute("data-axm-eff-block"),
-      cardRowGap: parseFloat(getComputedStyle(c).rowGap),
       cardPadInline: parseFloat(getComputedStyle(c).paddingInlineStart),
+      hasDividerInsetOnUnmarked: [...l.children].some(
+        (ch) =>
+          ch instanceof HTMLElement &&
+          ch.style.getPropertyValue("--axm-divider-inset") !== "",
+      ),
     };
   });
-  expect(rowMetrics.linksEffInline).toBe("1");
   expect(rowMetrics.linksColumnGap).toBe(16);
   expect(rowMetrics.linksRowGap).toBe(4);
-  // While links is in `row`, only sa-heading-group (tight=1) is open same-axis -> card stays related(2) = 8px.
-  expect(rowMetrics.cardEffBlock).toBe("2");
-  expect(rowMetrics.cardRowGap).toBe(8);
+  // Switchers without `data-axm-divider="row-only"` do not write inline `--axm-divider-inset` styles.
+  expect(rowMetrics.hasDividerInsetOnUnmarked).toBe(false);
 
-  // Measure row requirement and narrow below it so links flips to `column`.
+  // Narrow below row requirement so links flips to `column`.
   const need = await rowWidth(links);
   await offer(host, links, Math.floor(need) - 20);
   expect(await arrangement(links)).toBe("column");
@@ -46,13 +45,11 @@ test("Law 2 + Law 4: unframed link Switcher keeps >= 1em inline clearance in row
     const c = document.querySelector("#sa-card")!;
     const l = document.querySelector("#sa-links")!;
     return {
-      linksEffInline: l.getAttribute("data-axm-eff-inline"),
       linksColumnGap: parseFloat(getComputedStyle(l).columnGap),
       cardPadInline: parseFloat(getComputedStyle(c).paddingInlineStart),
     };
   });
   // Fit-invariance: inline gap and card inline padding MUST NOT change on flip.
-  expect(colMetrics.linksEffInline).toBe("1");
   expect(colMetrics.linksColumnGap).toBe(16);
   expect(colMetrics.cardPadInline).toBe(rowMetrics.cardPadInline);
 
@@ -61,7 +58,7 @@ test("Law 2 + Law 4: unframed link Switcher keeps >= 1em inline clearance in row
   expect(await arrangement(links)).toBe("row");
 });
 
-test("Law 2 + Law 5: unframed inline progression preserves exact 1.5x ratios and 1em floor even under compact density (D=0.75)", async ({
+test("unframed inline progression preserves exact 1.5x ratios, 1em floor, and divider floor under compact density (D=0.75)", async ({
   page,
 }) => {
   await page.goto("/qualification/spacing-algebra.html");
@@ -97,7 +94,7 @@ test("Law 2 + Law 5: unframed inline progression preserves exact 1.5x ratios and
   expect(gaps.framedTight).toBeCloseTo(3, 2);
 });
 
-test("Law 1 + Law 5: Settings Form promotes open outer Stack, absorbs nested enclosure, and tapers nested card padding", async ({
+test("Settings Form card enclosure keeps logical padding-block >= internal row-gap", async ({
   page,
 }) => {
   await page.goto("/qualification/spacing-algebra.html");
@@ -105,35 +102,17 @@ test("Law 1 + Law 5: Settings Form promotes open outer Stack, absorbs nested enc
 
   const formMetrics = await page.evaluate(() => {
     const outer = document.querySelector("#sa-form-outer")!;
-    const fields = document.querySelector("#sa-form-fields")!;
-    const nested = document.querySelector("#sa-nested-card")!;
     const os = getComputedStyle(outer);
-    const fs = getComputedStyle(fields);
-    const ns = getComputedStyle(nested);
     return {
-      outerEffBlock: outer.getAttribute("data-axm-eff-block"),
       outerRowGap: parseFloat(os.rowGap),
       outerPadBlock: parseFloat(os.paddingBlockStart),
-      fieldsEffBlock: fields.getAttribute("data-axm-eff-block"),
-      fieldsRowGap: parseFloat(fs.rowGap),
       outerPadInline: parseFloat(os.paddingInlineStart),
-      nestedPadInline: parseFloat(ns.paddingInlineStart),
-      nestedPadBlock: parseFloat(ns.paddingBlockStart),
     };
   });
 
-  // sa-form-fields (open Stack(related=2)) contains open Stack(tight=1) -> stays related(2) = 8px.
-  expect(formMetrics.fieldsEffBlock).toBe("2");
-  expect(formMetrics.fieldsRowGap).toBe(8);
-  // sa-form-outer (Stack(related=2)) contains open sa-form-fields (eff=2) -> promotes to distinct(3) = 16px.
-  expect(formMetrics.outerEffBlock).toBe("3");
   expect(formMetrics.outerRowGap).toBe(16);
-  // Law 5: enclosure block padding >= promoted internal row-gap (16px >= 16px).
   expect(formMetrics.outerPadBlock).toBeGreaterThanOrEqual(
     formMetrics.outerRowGap,
   );
-  // Nested card tapers inline padding inward (16px -> 12px).
   expect(formMetrics.outerPadInline).toBe(16);
-  expect(formMetrics.nestedPadInline).toBe(12);
-  expect(formMetrics.nestedPadBlock).toBe(12);
 });
