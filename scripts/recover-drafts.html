@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Recover Axiomatic Layout Drafts</title>
+    <style>
+      body {
+        font: 16px/1.6 system-ui, sans-serif;
+        max-inline-size: 46rem;
+        margin: 2rem auto;
+        padding: 0 1.25rem;
+      }
+      pre {
+        background: #f5f5f5;
+        padding: 1rem;
+        border-radius: 6px;
+        overflow: auto;
+        max-block-size: 24rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.45rem 0.9rem;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Recover saved drafts from layout.axioms.design</h1>
+    <p>
+      Axiomatic Layout now lives at
+      <a href="https://axioms.design/layout/playground/">axioms.design/layout/playground/</a>.
+      Any drafts saved on this origin under <code>localStorage["axiomatic-drafts:v1"]</code>
+      are shown below so you can copy or download them.
+    </p>
+    <p>
+      <button type="button" id="download" disabled>Download JSON</button>
+      <button type="button" id="copy" disabled>Copy JSON</button>
+      <span id="status" role="status"></span>
+    </p>
+    <pre id="output">Checking localStorage…</pre>
+    <script type="module">
+      const key = "axiomatic-drafts:v1";
+      const out = document.getElementById("output");
+      const download = document.getElementById("download");
+      const copy = document.getElementById("copy");
+      const status = document.getElementById("status");
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        out.textContent = "No saved drafts found on this origin.";
+      } else {
+        out.textContent = raw;
+        download.disabled = false;
+        copy.disabled = false;
+        download.addEventListener("click", () => {
+          const blob = new Blob([raw], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "axiomatic-layout-drafts.json";
+          a.click();
+          status.textContent = "Downloaded.";
+        });
+        copy.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(raw);
+          status.textContent = "Copied to clipboard.";
+        });
+      }
+    </script>
+  </body>
+</html>
