@@ -1156,12 +1156,15 @@ test("nested Switchers publish --axm-divider-inset to direct members across arbi
   const innerLead = trackStyle(atom("a"));
   const innerEnd = trackStyle(atom("a"));
   const inner = trackStyle(group("Switcher", innerLead.el, innerEnd.el));
+  inner.el.setAttribute("data-axm-divider", "row-only");
 
   const midLead = trackStyle(atom("a"));
   const middle = trackStyle(group("Switcher", midLead.el, inner.el));
+  middle.el.setAttribute("data-axm-divider", "row-only");
 
   const outerLead = trackStyle(atom("span"));
   const outer = trackStyle(group("Switcher", outerLead.el, middle.el));
+  outer.el.setAttribute("data-axm-divider", "row-only");
 
   const registration = register(outer.el);
   observer.deliver(

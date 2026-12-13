@@ -117,13 +117,6 @@ export interface DerivedSwitcherRegistration {
    * it must not depend on any Switcher's current arrangement.
    */
   requirement(): number | undefined;
-  /**
-   * Optional flip-time notification called inside {@link SwitcherCoordinator.publish}
-   * only when `data-axm-arrangement` actually changes. Used by block-axis
-   * spacing promotion (Law 4) without touching inline geometry or triggering
-   * extra ResizeObserver passes.
-   */
-  onArrangement?(arrangement: Arrangement): void;
 }
 
 export interface DerivedSwitcher {
@@ -252,11 +245,8 @@ export class SwitcherCoordinator {
     const { switcher, slot } = registration;
     if (this.#receivers.has(slot))
       throw new Error("This Switcher is already registered");
-    const deciding = this.#switcher(
-      switcher,
-      slot,
-      () => registration.requirement(),
-      registration.onArrangement,
+    const deciding = this.#switcher(switcher, slot, () =>
+      registration.requirement(),
     );
     return {
       invalidate: () => this.#invalidate(deciding.state),
@@ -339,13 +329,11 @@ export class SwitcherCoordinator {
     switcher: Element,
     slot: Element,
     required: () => number | undefined,
-    onArrangement?: (arrangement: Arrangement) => void,
   ) {
     const publish = (arrangement: Arrangement) =>
-      this.publish(() => {
-        switcher.setAttribute(arrangementAttribute, arrangement);
-        onArrangement?.(arrangement);
-      });
+      this.publish(() =>
+        switcher.setAttribute(arrangementAttribute, arrangement),
+      );
     const state: Deciding = {
       active: true,
       slot: 0,

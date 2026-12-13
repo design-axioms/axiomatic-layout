@@ -107,11 +107,6 @@ import {
 } from "./switcher-coordinator.ts";
 import { registerInline, validateInline } from "./inline.ts";
 import { registerShell, shellKind, validateShell } from "./shell.ts";
-import {
-  clearSpacingAttributes,
-  syncBlockSpacingAncestors,
-  syncTreeSpacing,
-} from "./spacing.ts";
 
 /** Marks a group, with the name of its primitive. */
 export const groupAttribute = "data-axm";
@@ -466,11 +461,14 @@ function registerGroupComposition(
   const atoms = new Map<Element, Atom>();
   const groups = new Map<Element, Group>();
   const dividerInsetOwners = new Map<Element, Group>();
-  let rootGroup: Group | undefined;
   let disposed = false;
 
   function syncDividerInsets(group: Group) {
-    if (group.kind !== "Switcher" || group.gap === undefined) {
+    if (
+      group.kind !== "Switcher" ||
+      group.gap === undefined ||
+      group.element.getAttribute("data-axm-divider") !== "row-only"
+    ) {
       for (const [el, holder] of dividerInsetOwners) {
         if (holder !== group) continue;
         setStyleProperty(el, dividerInsetProperty, undefined);
@@ -605,9 +603,7 @@ function registerGroupComposition(
         const rendered = size.inlineSize > 0 || size.blockSize > 0;
         const inline = rendered ? size.inlineSize : undefined;
         if (inline === atom.inline) return;
-        const visibilityChanged = (atom.inline !== undefined) !== rendered;
         atom.inline = inline;
-        if (visibilityChanged && rootGroup) syncTreeSpacing(rootGroup);
         invalidate(atom.parent);
       },
       { box: "border-box" },
@@ -675,9 +671,7 @@ function registerGroupComposition(
         const rendered = size.inlineSize > 0 || size.blockSize > 0;
         const gap = rendered ? size.inlineSize : undefined;
         if (gap === group.gap) return;
-        const visibilityChanged = (group.gap !== undefined) !== rendered;
         group.gap = gap;
-        if (visibilityChanged && rootGroup) syncTreeSpacing(rootGroup);
         syncDividerInsets(group);
         invalidate(group);
       });
@@ -756,7 +750,6 @@ function registerGroupComposition(
         switcher: group.element,
         slot: target,
         requirement: () => requirementOf(group),
-        onArrangement: () => syncBlockSpacingAncestors(group),
       });
       group.slot = { holder, below, registration };
     }
@@ -772,7 +765,6 @@ function registerGroupComposition(
     removeSlot(group);
     group.element.removeAttribute(levelAttribute);
     group.element.removeAttribute(arrangementAttribute);
-    clearSpacingAttributes(group.element);
     releaseClaim(owner, group.element);
   }
 
@@ -910,9 +902,7 @@ function registerGroupComposition(
       }
       return { group: placed, level };
     }
-    const placedRoot = place(outline, undefined, 0, 0, []);
-    rootGroup = placedRoot.group;
-    syncTreeSpacing(placedRoot.group);
+    place(outline, undefined, 0, 0, []);
 
     for (const [element, atom] of atoms)
       if (!current.has(atom)) {
@@ -966,7 +956,6 @@ function registerGroupComposition(
     dispose() {
       if (disposed) return;
       disposed = true;
-      rootGroup = undefined;
       ancestors.dispose();
       for (const containerEl of ownedContainers.keys())
         updateContainerFloor(containerEl, 0);
