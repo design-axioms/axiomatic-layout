@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.11",
-      "newVersion": "0.1.0-alpha.12",
+      "oldVersion": "0.1.0-alpha.12",
+      "newVersion": "0.1.0-alpha.13",
       "tagName": "alpha",
       "constraints": [
         {
@@ -14,5 +14,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-13)\n\n* @design-axioms/layout 0.1.0-alpha.12 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#52](https://github.com/design-axioms/axiomatic-layout/pull/52) Simplify core Spacing Algebra to pure CSS ([@wycats](https://github.com/wycats))\n  * [#51](https://github.com/design-axioms/axiomatic-layout/pull/51) Implement axis-split Spacing Algebra (Laws 1–5) ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-14)\n\n* @design-axioms/layout 0.1.0-alpha.13 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#56](https://github.com/design-axioms/axiomatic-layout/pull/56) Add balanced orphan-free Grid primitive and fix equal Switcher wrap latch ([@wycats](https://github.com/wycats))\n\n#### :house: Internal\n* [#55](https://github.com/design-axioms/axiomatic-layout/pull/55) Cut over layout.axioms.design to 308 redirects to axioms.design/layout/ ([@wycats](https://github.com/wycats))\n* [#54](https://github.com/design-axioms/axiomatic-layout/pull/54) Remove JSONC comment from consumer fixture tsconfig.json ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
