@@ -100,8 +100,16 @@ import {
   type PairListController,
 } from "./pair-list.ts";
 import {
+  gridColumnsAttribute,
+  gridColumnsFor,
+  gridMaxColumnsAttribute,
+  maxGridColumns,
+  parseMaxColumns,
+} from "./grid.ts";
+import {
   arrangementAttribute,
   switcherCoordinator,
+  type Decision,
   type DerivedSwitcher,
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
@@ -144,7 +152,7 @@ function setResolvedMeasure(element: Element, value: number | undefined) {
   );
 }
 
-type Kind = "Stack" | "Shelf" | "Switcher" | "PairList";
+type Kind = "Stack" | "Shelf" | "Switcher" | "PairList" | "Grid";
 type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
@@ -154,6 +162,7 @@ export function kindOf(element: Element): Kind | undefined {
   if (value === "shelf") return "Shelf";
   if (value === "switcher") return "Switcher";
   if (value === "pairlist") return "PairList";
+  if (value === "grid") return "Grid";
   return undefined;
 }
 
@@ -176,6 +185,7 @@ type Outline =
   | {
       readonly kind: Kind;
       readonly allocation: Allocation;
+      readonly maxColumns: number | undefined;
       readonly element: Element;
       readonly members: readonly Outline[];
       readonly rows: readonly Element[];
@@ -198,6 +208,7 @@ interface Group {
   readonly element: Element;
   kind: Kind;
   allocation: Allocation;
+  maxColumns: number | undefined;
   parent: Group | undefined;
   members: readonly (Atom | Group)[];
   ruler:
@@ -211,9 +222,11 @@ interface Group {
   slot:
     | {
         readonly holder: Element;
-        /** How many levels below the Switcher the observed target sits. */
+        /** How many levels below the Switcher/Grid the observed target sits. */
         readonly below: number;
-        readonly registration: DerivedSwitcher;
+        readonly mode: "switcher" | "grid";
+        readonly invalidate: () => void;
+        readonly unregister: () => void;
       }
     | undefined;
   /** The separation between members of a row, as the ruler reports it.
@@ -354,6 +367,7 @@ function readGroupOutline(
   owner: Claimant,
   ignoreOwner?: Claimant,
   wanted = outermost,
+  insideGrid = false,
 ): GroupOutline {
   function refuse(
     target: Element,
@@ -374,7 +388,7 @@ function readGroupOutline(
   const kind = kindOf(element);
   if (!kind)
     throw new Error(
-      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher" or "PairList"`,
+      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher", "Grid" or "PairList"`,
     );
   const allocationAttr = element.getAttribute(allocationAttribute);
   let allocation: Allocation;
@@ -388,6 +402,15 @@ function readGroupOutline(
         `A ${allocationAttribute} attribute is "equal" or "grow", not "${allocationAttr}"`,
       );
     allocation = allocationAttr;
+  }
+  const maxColumnsAttr = element.getAttribute(gridMaxColumnsAttribute);
+  let maxColumns: number | undefined;
+  if (maxColumnsAttr !== null && maxColumnsAttr !== "") {
+    if (kind !== "Grid")
+      throw new Error(
+        `A ${gridMaxColumnsAttribute} attribute is only supported on Grid, not ${kind}`,
+      );
+    maxColumns = parseMaxColumns(maxColumnsAttr);
   }
   refuse(element, "group", wanted);
   if (kind === "PairList") {
@@ -411,7 +434,7 @@ function readGroupOutline(
       refuse(child, "row", nested);
       rows.push(child);
     }
-    return { kind, allocation, element, members: [], rows };
+    return { kind, allocation, maxColumns, element, members: [], rows };
   }
   const members: Outline[] = [];
   for (const node of Array.from(element.childNodes)) {
@@ -425,7 +448,15 @@ function readGroupOutline(
     const child = node as Element;
     if (child.hasAttribute(mechanicalAttribute)) continue;
     if (kindOf(child)) {
-      members.push(readGroupOutline(child, owner, ignoreOwner, nested));
+      members.push(
+        readGroupOutline(
+          child,
+          owner,
+          ignoreOwner,
+          nested,
+          insideGrid || kind === "Grid",
+        ),
+      );
       continue;
     }
     if (!child.hasAttribute(atomAttribute))
@@ -443,10 +474,14 @@ function readGroupOutline(
         : atomValue === "container"
           ? "container"
           : "fixed";
+    if ((kind === "Grid" || insideGrid) && atom === "wrap")
+      throw new Error(
+        `A member inside an authored Grid cannot use ${atomAttribute}="wrap" because its width depends on the Grid's column count; isolate it in ${atomAttribute}="container" with --axm-start-measure or use a fixed ${atomAttribute}=""`,
+      );
     refuse(child, "atom", atom === "container" ? placed : sealed);
     members.push({ kind: "Atom", atom, element: child });
   }
-  return { kind, allocation, element, members, rows: [] };
+  return { kind, allocation, maxColumns, element, members, rows: [] };
 }
 
 function registerGroupComposition(
@@ -549,17 +584,11 @@ function registerGroupComposition(
   function invalidate(group: Group) {
     for (let each: Group | undefined = group; each; each = each.parent) {
       each.requirement = stale;
-      each.slot?.registration.invalidate();
+      each.slot?.invalidate();
     }
   }
 
-  function requirementOf(group: Group): number | undefined {
-    if (group.requirement === stale) group.requirement = required(group);
-    return group.requirement;
-  }
-
-  function required(group: Group): number | undefined {
-    if (group.kind === "PairList") return group.pairList?.requirement();
+  function memberRequirements(group: Group): number[] | undefined {
     if (group.gap === undefined) return undefined;
     // A member that is not rendered takes no room and no gap. An empty group
     // that is rendered takes a gap, as it does in the browser's row.
@@ -577,8 +606,30 @@ function registerGroupComposition(
         sizes.push(member.inline);
       }
     }
+    return sizes;
+  }
+
+  function requirementOf(group: Group): number | undefined {
+    if (group.requirement === stale) group.requirement = required(group);
+    return group.requirement;
+  }
+
+  function required(group: Group): number | undefined {
+    if (group.kind === "PairList") return group.pairList?.requirement();
+    const sizes = memberRequirements(group);
+    if (sizes === undefined) return undefined;
     if (group.kind === "Stack") return Math.max(0, ...sizes);
-    const between = group.gap * Math.max(0, sizes.length - 1);
+    if (group.kind === "Grid") {
+      if (sizes.length === 0) return 0;
+      const n = Math.min(
+        sizes.length,
+        group.maxColumns ?? maxGridColumns,
+        maxGridColumns,
+      );
+      const maxItem = Math.max(...sizes);
+      return n * maxItem + group.gap! * Math.max(0, n - 1);
+    }
+    const between = group.gap! * Math.max(0, sizes.length - 1);
     if (group.kind === "Switcher" && group.allocation === "equal")
       return sizes.length === 0
         ? 0
@@ -711,7 +762,7 @@ function registerGroupComposition(
   }
 
   function removeSlot(group: Group) {
-    group.slot?.registration.unregister();
+    group.slot?.unregister();
     group.slot?.holder.remove();
     group.slot = undefined;
   }
@@ -736,7 +787,9 @@ function registerGroupComposition(
    */
   function placeSlot(group: Group, own: number, depth: number): boolean {
     const below = depth - own;
-    const kept = group.slot?.below === below;
+    const mode: "switcher" | "grid" =
+      group.kind === "Grid" ? "grid" : "switcher";
+    const kept = group.slot?.below === below && group.slot.mode === mode;
     if (!kept) {
       removeSlot(group);
       const holder = mechanical("slot");
@@ -746,12 +799,57 @@ function registerGroupComposition(
         target.append(next);
         target = next;
       }
-      const registration = coordinator.registerDerived({
-        switcher: group.element,
-        slot: target,
-        requirement: () => requirementOf(group),
-      });
-      group.slot = { holder, below, registration };
+      if (mode === "grid") {
+        let slotInline = 0;
+        const decision: Decision = coordinator.decide(() => {
+          const sizes = memberRequirements(group);
+          if (sizes === undefined || group.gap === undefined) return;
+          const itemWidth = sizes.length > 0 ? Math.max(...sizes) : 0;
+          const cols = gridColumnsFor(
+            sizes.length,
+            itemWidth,
+            group.gap,
+            slotInline,
+            group.maxColumns,
+          );
+          const next = `${cols}`;
+          if (group.element.getAttribute(gridColumnsAttribute) !== next) {
+            coordinator.publish(() =>
+              group.element.setAttribute(gridColumnsAttribute, next),
+            );
+          }
+        });
+        const stopMeasure = coordinator.measure(target, (entry) => {
+          const size = entry.contentBoxSize[0];
+          if (!size) return;
+          if (size.inlineSize === slotInline) return;
+          slotInline = size.inlineSize;
+          decision.invalidate();
+        });
+        group.slot = {
+          holder,
+          below,
+          mode,
+          invalidate: () => decision.invalidate(),
+          unregister: () => {
+            decision.stop();
+            stopMeasure();
+          },
+        };
+      } else {
+        const registration: DerivedSwitcher = coordinator.registerDerived({
+          switcher: group.element,
+          slot: target,
+          requirement: () => requirementOf(group),
+        });
+        group.slot = {
+          holder,
+          below,
+          mode,
+          invalidate: () => registration.invalidate(),
+          unregister: () => registration.unregister(),
+        };
+      }
     }
     const { holder } = group.slot!;
     if (holder.parentElement !== group.element) group.element.append(holder);
@@ -765,6 +863,7 @@ function registerGroupComposition(
     removeSlot(group);
     group.element.removeAttribute(levelAttribute);
     group.element.removeAttribute(arrangementAttribute);
+    group.element.removeAttribute(gridColumnsAttribute);
     releaseClaim(owner, group.element);
   }
 
@@ -792,13 +891,14 @@ function registerGroupComposition(
       enclosing: number,
       ancestors: readonly Group[],
     ): { group: Group; level: number } {
-      const { element, kind, allocation } = outline;
+      const { element, kind, allocation, maxColumns } = outline;
       let group = groups.get(element);
       if (!group) {
         group = {
           element,
           kind,
           allocation,
+          maxColumns,
           parent,
           members: [],
           ruler: undefined,
@@ -816,11 +916,12 @@ function registerGroupComposition(
       current.add(placed);
       placed.kind = kind;
       placed.allocation = allocation;
+      placed.maxColumns = maxColumns;
       placed.parent = parent;
-      const measured = enclosing > 0 || kind === "Switcher";
-      const childEnclosing = enclosing + (kind === "Switcher" ? 1 : 0);
-      const childAncestors =
-        kind === "Switcher" ? [...ancestors, placed] : ancestors;
+      const isAdaptive = kind === "Switcher" || kind === "Grid";
+      const measured = enclosing > 0 || isAdaptive;
+      const childEnclosing = enclosing + (isAdaptive ? 1 : 0);
+      const childAncestors = isAdaptive ? [...ancestors, placed] : ancestors;
       let inner = 0;
       let needsMeasure = false;
       for (const rowEl of outline.rows) nextPairRows.add(rowEl);
@@ -893,11 +994,15 @@ function registerGroupComposition(
         rule(placed, measured, needsMeasure, measured && parent !== undefined);
         syncDividerInsets(placed);
         if (measured) deepest = Math.max(deepest, own + 2);
-        if (kind === "Switcher")
+        if (kind === "Switcher" || kind === "Grid") {
+          if (kind === "Switcher")
+            element.removeAttribute(gridColumnsAttribute);
+          else element.removeAttribute(arrangementAttribute);
           slotGroups.push({ group: placed, own, enclosing });
-        else if (placed.slot) {
+        } else if (placed.slot) {
           removeSlot(placed);
           element.removeAttribute(arrangementAttribute);
+          element.removeAttribute(gridColumnsAttribute);
         }
       }
       return { group: placed, level };
@@ -945,7 +1050,7 @@ function registerGroupComposition(
     // slot is decided now from the sizes already held, because removing a
     // member produces no report. A new slot is decided when it first reports.
     for (const group of groups.values()) group.requirement = stale;
-    for (const group of kept) group.slot?.registration.invalidate();
+    for (const group of kept) group.slot?.invalidate();
     for (const pairList of existingPairLists) pairList.refresh();
   }
 

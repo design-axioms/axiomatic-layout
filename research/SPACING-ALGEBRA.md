@@ -1,6 +1,8 @@
 # The Axiomatic Spacing Algebra (Formally Audited)
 
 > **Goal:** Make spacing a deterministic consequence of declared relationships, enclosures, and platform floors — composing cleanly with `@design-axioms/layout`'s `Stack`, `Shelf`, and `Switcher` with zero per-frame JS solvers, 100% `Switcher` fit-invariance, and verified behavior under Forced Colors, 200% text zoom, and coarse touch.
+>
+> **Acceptance bar:** A good designer should be happy to leave spacing to the algorithm after tuning the semantic knobs (`attachment`, `enclosure`, `framing`, `density`), especially once they see it hold up reliably across viewports, devices, and zoom levels without case-by-case hand-tuning. "Plausible at a quick glance" does not pass.
 
 ---
 

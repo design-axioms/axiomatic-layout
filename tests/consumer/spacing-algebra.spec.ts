@@ -116,3 +116,70 @@ test("Settings Form card enclosure keeps logical padding-block >= internal row-g
   );
   expect(formMetrics.outerPadInline).toBe(16);
 });
+
+test("Grid steps 4 items 4 -> 2 -> 1 without 3+1 orphan, lifts 2D row-gap >= column-gap, and nests Switcher cleanly", async ({
+  page,
+}) => {
+  const loopErrors: string[] = [];
+  page.on("pageerror", (err) => loopErrors.push(err.message));
+
+  await page.goto("/qualification/spacing-algebra.html");
+  const host = page.locator("#sa-grid-host");
+  const grid = page.locator("#sa-grid");
+  await painted(grid);
+
+  const readGrid = () =>
+    grid.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        columns: el.getAttribute("data-axm-columns"),
+        rowGap: parseFloat(s.rowGap),
+        columnGap: parseFloat(s.columnGap),
+      };
+    });
+
+  // 4 items * 180 + 3 * 24 = 792px fits inside 900px -> 4 columns
+  await expect.poll(async () => (await readGrid()).columns).toBe("4");
+  const wide = await readGrid();
+  expect(wide.columnGap).toBeCloseTo(24, 1);
+  expect(wide.rowGap).toBeGreaterThanOrEqual(wide.columnGap);
+
+  // 640px fits 3 columns (588px) but NOT 4 (792px) -> orphan-free 2x2, never 3+1
+  await offer(host, grid, 640);
+  await expect.poll(async () => (await readGrid()).columns).toBe("2");
+  const mid = await readGrid();
+  expect(mid.columnGap).toBeCloseTo(24, 1);
+  expect(mid.rowGap).toBeGreaterThanOrEqual(mid.columnGap);
+
+  // 300px fits only 1 column -> 1 column, row-gap returns to block tier (8px)
+  await offer(host, grid, 300);
+  await expect.poll(async () => (await readGrid()).columns).toBe("1");
+  const narrow = await readGrid();
+  expect(narrow.columnGap).toBeCloseTo(24, 1);
+  expect(narrow.rowGap).toBeCloseTo(8, 1);
+
+  // Widening back to 900px recovers 4 columns (path-independent)
+  await offer(host, grid, 900);
+  await expect.poll(async () => (await readGrid()).columns).toBe("4");
+  expect(loopErrors).toEqual([]);
+});
+
+test("Switcher[allocation=equal] with wrap atoms does not latch in row mode when narrowed", async ({
+  page,
+}) => {
+  await page.goto("/qualification/spacing-algebra.html");
+  const host = page.locator("#sa-equal-wrap-host");
+  const sw = page.locator("#sa-equal-wrap");
+  await painted(sw);
+
+  // Starts wide -> row
+  await expect(sw).toHaveAttribute("data-axm-arrangement", "row");
+
+  // Narrowed to 500px -> must flip to column (not latch in row by squeezing wrap atoms)
+  await offer(host, sw, 500);
+  await expect(sw).toHaveAttribute("data-axm-arrangement", "column");
+
+  // Widened back to 1200px -> recovers row
+  await offer(host, sw, 1200);
+  await expect(sw).toHaveAttribute("data-axm-arrangement", "row");
+});
