@@ -1,5 +1,20 @@
 # Changelog
 
+## Release (2026-12-14)
+
+* @design-axioms/layout 0.1.0-alpha.13 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#56](https://github.com/design-axioms/axiomatic-layout/pull/56) Add balanced orphan-free Grid primitive and fix equal Switcher wrap latch ([@wycats](https://github.com/wycats))
+
+#### :house: Internal
+* [#55](https://github.com/design-axioms/axiomatic-layout/pull/55) Cut over layout.axioms.design to 308 redirects to axioms.design/layout/ ([@wycats](https://github.com/wycats))
+* [#54](https://github.com/design-axioms/axiomatic-layout/pull/54) Remove JSONC comment from consumer fixture tsconfig.json ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-13)
 
 * @design-axioms/layout 0.1.0-alpha.12 (minor)
