@@ -103,6 +103,7 @@ import {
   gridColumnsAttribute,
   gridColumnsFor,
   gridMaxColumnsAttribute,
+  maxGridColumns,
   parseMaxColumns,
 } from "./grid.ts";
 import {
@@ -366,6 +367,7 @@ function readGroupOutline(
   owner: Claimant,
   ignoreOwner?: Claimant,
   wanted = outermost,
+  insideGrid = false,
 ): GroupOutline {
   function refuse(
     target: Element,
@@ -446,7 +448,15 @@ function readGroupOutline(
     const child = node as Element;
     if (child.hasAttribute(mechanicalAttribute)) continue;
     if (kindOf(child)) {
-      members.push(readGroupOutline(child, owner, ignoreOwner, nested));
+      members.push(
+        readGroupOutline(
+          child,
+          owner,
+          ignoreOwner,
+          nested,
+          insideGrid || kind === "Grid",
+        ),
+      );
       continue;
     }
     if (!child.hasAttribute(atomAttribute))
@@ -464,9 +474,9 @@ function readGroupOutline(
         : atomValue === "container"
           ? "container"
           : "fixed";
-    if (kind === "Grid" && atom === "wrap")
+    if ((kind === "Grid" || insideGrid) && atom === "wrap")
       throw new Error(
-        `A direct member of an authored Grid cannot use ${atomAttribute}="wrap" because its width depends on the Grid's column count; use ${atomAttribute}="container" with --axm-start-measure or a fixed ${atomAttribute}=""`,
+        `A member inside an authored Grid cannot use ${atomAttribute}="wrap" because its width depends on the Grid's column count; isolate it in ${atomAttribute}="container" with --axm-start-measure or use a fixed ${atomAttribute}=""`,
       );
     refuse(child, "atom", atom === "container" ? placed : sealed);
     members.push({ kind: "Atom", atom, element: child });
@@ -611,10 +621,11 @@ function registerGroupComposition(
     if (group.kind === "Stack") return Math.max(0, ...sizes);
     if (group.kind === "Grid") {
       if (sizes.length === 0) return 0;
-      const n =
-        group.maxColumns !== undefined
-          ? Math.min(sizes.length, group.maxColumns)
-          : sizes.length;
+      const n = Math.min(
+        sizes.length,
+        group.maxColumns ?? maxGridColumns,
+        maxGridColumns,
+      );
       const maxItem = Math.max(...sizes);
       return n * maxItem + group.gap! * Math.max(0, n - 1);
     }

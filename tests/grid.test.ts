@@ -62,6 +62,16 @@ describe("gridColumnsFor", () => {
     assert.equal(gridColumnsFor(4, 100, 16, 0), 1);
   });
 
+  it("caps column counts at 12 to match primitives.css rules for N > 12", () => {
+    for (let n = 13; n <= 24; n++) {
+      const cols = gridColumnsFor(n, 50, 8, 5000);
+      assert.ok(cols >= 1 && cols <= 12, `n=${n} cols=${cols} exceeded 12`);
+      if (cols > 1) assert.notEqual(n % cols, 1, `n=${n} cols=${cols} orphan`);
+    }
+    assert.equal(gridColumnsFor(13, 50, 8, 5000), 7);
+    assert.equal(gridColumnsFor(14, 50, 8, 5000), 7);
+  });
+
   it("applies maxColumns cap before balancing", () => {
     assert.equal(gridColumnsFor(8, 100, 16, 2000, 4), 4);
     assert.equal(gridColumnsFor(6, 100, 16, 2000, 3), 3);
@@ -85,11 +95,13 @@ describe("gridColumnsFor", () => {
 });
 
 describe("parseMaxColumns", () => {
-  it("parses positive integers and rejects invalid values", () => {
+  it("parses positive integers in 1..12 and rejects invalid values", () => {
     assert.equal(parseMaxColumns(null), undefined);
     assert.equal(parseMaxColumns(""), undefined);
     assert.equal(parseMaxColumns("3"), 3);
+    assert.equal(parseMaxColumns("12"), 12);
     assert.throws(() => parseMaxColumns("0"));
+    assert.throws(() => parseMaxColumns("13"));
     assert.throws(() => parseMaxColumns("-2"));
     assert.throws(() => parseMaxColumns("2.5"));
     assert.throws(() => parseMaxColumns("abc"));

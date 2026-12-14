@@ -15,6 +15,8 @@ import { fitTolerance } from "./switcher-coordinator.ts";
 
 export const gridColumnsAttribute = "data-axm-columns";
 export const gridMaxColumnsAttribute = "data-axm-max-columns";
+/** Maximum column count mapped by `primitives.css` (`data-axm-columns="1".."12"`). */
+export const maxGridColumns = 12;
 
 /**
  * Computes the balanced, orphan-free column count for a Grid.
@@ -53,8 +55,8 @@ export function gridColumnsFor(
   const n = Math.floor(count);
   const cap =
     maxColumns !== undefined && Number.isFinite(maxColumns) && maxColumns >= 1
-      ? Math.min(n, Math.floor(maxColumns))
-      : n;
+      ? Math.min(n, Math.floor(maxColumns), maxGridColumns)
+      : Math.min(n, maxGridColumns);
   if (cap <= 1) return 1;
 
   const w = Math.max(0, Number.isFinite(itemWidth) ? itemWidth : 0);
@@ -98,13 +100,18 @@ export function balancedOrphanFreeColumns(n: number, kFit: number): number {
   return best;
 }
 
-/** Parses `data-axm-max-columns` (positive integer or undefined). */
+/** Parses `data-axm-max-columns` (integer in `1..12` or undefined). */
 export function parseMaxColumns(raw: string | null): number | undefined {
   if (raw === null || raw.trim() === "") return undefined;
   const parsed = Number.parseInt(raw.trim(), 10);
-  if (!Number.isFinite(parsed) || parsed < 1 || `${parsed}` !== raw.trim()) {
+  if (
+    !Number.isFinite(parsed) ||
+    parsed < 1 ||
+    parsed > maxGridColumns ||
+    `${parsed}` !== raw.trim()
+  ) {
     throw new Error(
-      `A ${gridMaxColumnsAttribute} attribute must be a positive integer, not "${raw}"`,
+      `A ${gridMaxColumnsAttribute} attribute must be an integer between 1 and ${maxGridColumns}, not "${raw}"`,
     );
   }
   return parsed;
