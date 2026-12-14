@@ -210,6 +210,51 @@
           </div>
         </axiomatic-layout>
       </div>
+
+      <!-- Specimen 4: Balanced orphan-free Grid (4 items -> 4/2/1, 2D row-gap >= column-gap) -->
+      <div class="host" id="sa-grid-host" style="inline-size: 900px">
+        <axiomatic-layout>
+          <div
+            id="sa-grid"
+            data-axm="Grid"
+            data-axm-attachment="related"
+            data-axm-framing="unframed"
+            style="--axm-start-measure: 180px"
+          >
+            <div data-axm-atom="container">
+              <axiomatic-layout>
+                <div
+                  id="sa-grid-inner-switcher"
+                  data-axm="Switcher"
+                  data-axm-attachment="tight"
+                >
+                  <span data-axm-atom>01</span>
+                  <span data-axm-atom>First stop</span>
+                </div>
+              </axiomatic-layout>
+            </div>
+            <div data-axm-atom="container">02 Second stop</div>
+            <div data-axm-atom="container">03 Third stop</div>
+            <div data-axm-atom="container">04 Fourth stop</div>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <!-- Specimen 5: Equal Switcher with wrap atoms (path independence / no latch) -->
+      <div class="host" id="sa-equal-wrap-host" style="inline-size: 1000px">
+        <axiomatic-layout>
+          <div
+            id="sa-equal-wrap"
+            data-axm="Switcher"
+            data-axm-allocation="equal"
+            data-axm-attachment="related"
+          >
+            <span data-axm-atom="wrap">Short label</span>
+            <span data-axm-atom="wrap">A noticeably longer wrapping label</span>
+            <span data-axm-atom="wrap">Third peer label</span>
+          </div>
+        </axiomatic-layout>
+      </div>
     </main>
     <script type="module" src="./dist/boundary.js"></script>
   </body>

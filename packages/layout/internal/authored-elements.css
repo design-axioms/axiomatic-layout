@@ -160,17 +160,34 @@ axiomatic-layout[hidden] {
   > [data-axm-atom]:not([data-axm-atom="container"]) {
   justify-self: start;
 }
+/* In an equal Switcher row, a `wrap` atom sits inside a `minmax(0, 1fr)` grid
+   track. Keeping `max-inline-size: 100%` lets a narrowing track clamp the atom
+   before the Switcher flips to a column, feeding the clamped width back into
+   the coordinator and latching the Switcher in `row` mode. In `row` mode the
+   row is only active when every atom's natural width fits its equal track, so
+   releasing `max-inline-size` to `none` keeps the observed width mode-independent
+   while `column` mode still wraps cleanly at `100%`. */
+[data-axm="Switcher" i][data-axm-allocation="equal"][data-axm-arrangement="row"]
+  > [data-axm-atom="wrap"] {
+  max-inline-size: none;
+}
 [data-axm="Switcher" i][data-axm-allocation="grow"]
   > :is(
     [data-axm="Stack" i],
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
+    [data-axm="Grid" i],
     [data-axm="PairList" i]
   ) {
   flex: var(--axm-unbounded-grow-group, 0 1 auto);
 }
 [data-axm="Switcher" i][data-axm-allocation="grow"][data-axm-arrangement="row"]
-  > :is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i]) {
+  > :is(
+    [data-axm="Stack" i],
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i],
+    [data-axm="Grid" i]
+  ) {
   flex: 1 0 auto;
 }
 [data-axm="Switcher" i][data-axm-allocation="grow"][data-axm-arrangement="row"]
@@ -187,31 +204,44 @@ axiomatic-layout[hidden] {
    inline size, so a wrapping atom's border box stays `min(natural, slot)` in
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
-:is([data-axm="Stack" i], [data-axm="Switcher" i])
+:is([data-axm="Stack" i], [data-axm="Switcher" i], [data-axm="Grid" i])
   > :is(
     [data-axm="Stack" i],
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
+    [data-axm="Grid" i],
     [data-axm="PairList" i]
   ) {
   max-inline-size: 100%;
+}
+/* Direct non-container atoms inside a Grid keep their natural width so
+   ResizeObserver border-box reports remain independent of the track width. */
+[data-axm="Grid" i] > [data-axm-atom]:not([data-axm-atom="container"]) {
+  justify-self: start;
 }
 /* `primitives.css` gives every group a display, which would otherwise win
    over the browser's own rule for `hidden`. */
 :is(
   [data-axm="Stack" i],
   [data-axm="Shelf" i],
-  [data-axm="Switcher" i]
+  [data-axm="Switcher" i],
+  [data-axm="Grid" i]
 )[hidden] {
   display: none;
 }
 /* Separation between members is the group's gap, and nothing else. */
-:is([data-axm="Stack" i], [data-axm="Shelf" i], [data-axm="Switcher" i])
+:is(
+    [data-axm="Stack" i],
+    [data-axm="Shelf" i],
+    [data-axm="Switcher" i],
+    [data-axm="Grid" i]
+  )
   > :is(
     [data-axm-atom],
     [data-axm="Stack" i],
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
+    [data-axm="Grid" i],
     [data-axm="PairList" i]
   ) {
   margin: 0;

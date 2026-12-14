@@ -42,6 +42,7 @@
   [data-axm="Stack" i],
   [data-axm="Shelf" i],
   [data-axm="Switcher" i],
+  [data-axm="Grid" i],
   [data-axm="PairList" i]
 ) {
   --axm-gap: initial;
@@ -225,7 +226,8 @@
    (such as `tight`) specifies an explicit inline gap. In a column the
    declaration is inert. */
 [data-axm="Shelf" i],
-[data-axm="Switcher" i] {
+[data-axm="Switcher" i],
+[data-axm="Grid" i] {
   column-gap: var(
     --axm-gap-inline,
     max(
@@ -265,4 +267,85 @@
   )
   > * {
   --axm-unbounded-direction: row;
+}
+
+/* Grid: regular equal-track CSS Grid with orphan-free balanced column counts.
+   The shared coordinator publishes only `data-axm-columns` (a single source of
+   truth so framework style re-renders cannot desync). Pre-JS safe default is
+   one column; CSS owns track sizing, placement, alignment, and 2D gaps.
+   2D Spacing Algebra: when `k >= 2`, `row-gap` is at least `column-gap` so
+   row-major peers never group visually into columns; `column-gap` stays
+   strictly independent of `k` to preserve fit-invariance. */
+[data-axm="Grid" i] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--axm-grid-cols, 1), minmax(0, 1fr));
+  min-inline-size: 0;
+  row-gap: max(
+    0px,
+    calc(
+      var(
+          --axm-gap-block,
+          var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+        ) -
+        var(--axm-hit-comp, 0px)
+    )
+  );
+}
+[data-axm="Grid" i][data-axm-columns="1"] {
+  --axm-grid-cols: 1;
+}
+[data-axm="Grid" i][data-axm-columns="2"] {
+  --axm-grid-cols: 2;
+}
+[data-axm="Grid" i][data-axm-columns="3"] {
+  --axm-grid-cols: 3;
+}
+[data-axm="Grid" i][data-axm-columns="4"] {
+  --axm-grid-cols: 4;
+}
+[data-axm="Grid" i][data-axm-columns="5"] {
+  --axm-grid-cols: 5;
+}
+[data-axm="Grid" i][data-axm-columns="6"] {
+  --axm-grid-cols: 6;
+}
+[data-axm="Grid" i][data-axm-columns="7"] {
+  --axm-grid-cols: 7;
+}
+[data-axm="Grid" i][data-axm-columns="8"] {
+  --axm-grid-cols: 8;
+}
+[data-axm="Grid" i][data-axm-columns="9"] {
+  --axm-grid-cols: 9;
+}
+[data-axm="Grid" i][data-axm-columns="10"] {
+  --axm-grid-cols: 10;
+}
+[data-axm="Grid" i][data-axm-columns="11"] {
+  --axm-grid-cols: 11;
+}
+[data-axm="Grid" i][data-axm-columns="12"] {
+  --axm-grid-cols: 12;
+}
+/* 2D row dominance: when a Grid shows 2+ columns, lift `row-gap` to at least
+   `column-gap` (while `column-gap` stays invariant across `k`). */
+[data-axm="Grid" i][data-axm-columns]:not([data-axm-columns="1"]) {
+  row-gap: max(
+    0px,
+    calc(
+      var(
+          --axm-gap-block,
+          var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+        ) -
+        var(--axm-hit-comp, 0px)
+    ),
+    var(
+      --axm-gap-inline,
+      max(
+        1em,
+        var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+      )
+    )
+  );
 }
