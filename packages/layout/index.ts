@@ -33,7 +33,7 @@ function resolveLayoutRoot(boundary: Element): HTMLElement | undefined {
   for (const node of Array.from(boundary.childNodes)) {
     if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? "")) {
       throw new Error(
-        `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "PairList", "Shell" or "InlineSwitcher"), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+        `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "RowList", "PairList", "Shell" or "InlineSwitcher"), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
       );
     }
     if (node.nodeType === 1) elements.push(node as Element);
@@ -41,13 +41,13 @@ function resolveLayoutRoot(boundary: Element): HTMLElement | undefined {
   if (elements.length === 0) return undefined;
   if (elements.length > 1) {
     throw new Error(
-      `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "PairList", "Shell" or "InlineSwitcher"), found ${elements.length} child elements`,
+      `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "RowList", "PairList", "Shell" or "InlineSwitcher"), found ${elements.length} child elements`,
     );
   }
   const child = elements[0]!;
   if (!isRootKind(child)) {
     throw new Error(
-      `<${axiomaticLayoutTag}> root child must be a group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "PairList", "Shell" or "InlineSwitcher"): <${child.tagName.toLowerCase()}>`,
+      `<${axiomaticLayoutTag}> root child must be a group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "RowList", "PairList", "Shell" or "InlineSwitcher"): <${child.tagName.toLowerCase()}>`,
     );
   }
   return child as HTMLElement;

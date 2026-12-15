@@ -45,6 +45,7 @@
   [data-axm="Grid" i],
   [data-axm="Lead" i],
   [data-axm="Cluster" i],
+  [data-axm="RowList" i],
   [data-axm="PairList" i]
 ) {
   --axm-gap: initial;
@@ -417,6 +418,112 @@
   align-items: baseline;
   min-inline-size: 0;
   column-gap: var(--axm-gap-inline, calc(0.375em * var(--axm-density, 1)));
+}
+
+/* RowList: dense interactive row & tree list (pure CSS, zero ResizeObserver).
+   Accounts for the Ink-Contrast & Air-Floor Law: `12-13px` labels inside
+   WCAG 2.5.8 `24px` fine (or `44px` coarse) interactive rows already contain
+   `~14.6px` (`34.6px` coarse) of irreducible ink air, so direct leaf rows pack
+   at `row-gap: 0px`, while outer groups/sections use air-calibrated separation
+   (`>= 1.5x` optical ink contrast) plus optional Forced-Colors-safe non-proximity
+   cues (`data-axm-guide="rail"` for nested trees, `data-axm-divider="rows"` for
+   flat feeds). */
+[data-axm="RowList" i] {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  --axm-row-min-block: 24px;
+  row-gap: 0px;
+}
+@media (pointer: coarse) {
+  [data-axm="RowList" i] {
+    --axm-row-min-block: 44px;
+  }
+}
+/* Outer group/section RowLists separate `[data-axm-row-group]` or
+   `[data-axm-row-section]` children by air-calibrated spacing (`related` ~= 11px
+   at 24px pitch for >= 1.5x ink-to-ink contrast; `distinct` ~= 18px). */
+[data-axm="RowList" i][data-axm-attachment="related"]:has(
+    > [data-axm-row-group],
+    > [data-axm-row-section]
+  ) {
+  row-gap: max(
+    calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)),
+    calc(0.45 * var(--axm-row-min-block, 24px) * var(--axm-density, 1))
+  );
+}
+[data-axm="RowList" i][data-axm-attachment="distinct"]:has(
+    > [data-axm-row-group],
+    > [data-axm-row-section]
+  ) {
+  row-gap: max(
+    calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)),
+    calc(0.75 * var(--axm-row-min-block, 24px) * var(--axm-density, 1))
+  );
+}
+:is([data-axm-row-group], [data-axm-row-section]):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  row-gap: 0px;
+}
+/* Nested RowList branch indentation + optional Forced-Colors-safe guide rail. */
+[data-axm="RowList" i] [data-axm="RowList" i] {
+  margin-inline-start: var(--axm-row-indent, 0.75rem);
+}
+[data-axm="RowList" i][data-axm-guide="rail"] {
+  padding-inline-start: var(--axm-row-rail-pad, 0.5rem);
+  border-inline-start: 1px solid
+    var(
+      --axm-divider-color,
+      var(
+        --axm-border-decorative,
+        color-mix(in srgb, currentColor 22%, transparent)
+      )
+    );
+}
+/* Optional horizontal hairline dividers for flat feeds (e.g. Inbox, Delegates). */
+[data-axm="RowList" i][data-axm-divider="rows"]
+  > :is([data-axm-row], [data-axm-row-group])
+  + :is([data-axm-row], [data-axm-row-group]) {
+  border-block-start: 1px solid
+    var(
+      --axm-divider-color,
+      var(
+        --axm-border-decorative,
+        color-mix(in srgb, currentColor 18%, transparent)
+      )
+    );
+}
+/* Individual interactive row: primary control spans `minmax(0, 1fr)` while
+   optional `[data-axm-row-actions]` sits cleanly in `auto`. Uses a transparent
+   1px border + inset focus ring so touching rows (`gap: 0px`) never bleed
+   focus outlines or merge hover plates, and survive Forced Colors + 200% zoom. */
+[data-axm-row]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--axm-row-col-gap, 0.5rem);
+  min-block-size: var(--axm-row-min-block, 24px);
+  min-inline-size: 0;
+  padding-inline: var(--axm-row-pad-inline, 0.5rem);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+[data-axm-row] > :first-child {
+  min-block-size: calc(var(--axm-row-min-block, 24px) - 2px);
+  min-inline-size: 0;
+}
+[data-axm-row] > :is(button, a):focus-visible,
+[data-axm-row]:focus-visible {
+  outline: 2px solid var(--axm-focus-ring, currentColor);
+  outline-offset: -2px;
+}
+[data-axm-row-actions] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 /* Cluster: wrapping inline collection for chips, tags, and metadata tokens

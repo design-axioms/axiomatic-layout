@@ -243,7 +243,8 @@ axiomatic-layout[hidden] {
   [data-axm="Switcher" i],
   [data-axm="Grid" i],
   [data-axm="Lead" i],
-  [data-axm="Cluster" i]
+  [data-axm="Cluster" i],
+  [data-axm="RowList" i]
 )[hidden] {
   display: none;
 }
