@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.14",
-      "newVersion": "0.1.0-alpha.15",
+      "oldVersion": "0.1.0-alpha.15",
+      "newVersion": "0.1.0-alpha.16",
       "tagName": "alpha",
       "constraints": [
         {
@@ -14,5 +14,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-15)\n\n* @design-axioms/layout 0.1.0-alpha.15 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#60](https://github.com/design-axioms/axiomatic-layout/pull/60) Add pure-CSS RowList primitive and Ink-Contrast & Air-Floor Law ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-15)\n\n* @design-axioms/layout 0.1.0-alpha.16 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#62](https://github.com/design-axioms/axiomatic-layout/pull/62) Distill core layout to six primitives and retire RowList and Lead ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }

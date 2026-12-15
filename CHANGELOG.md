@@ -2,6 +2,17 @@
 
 ## Release (2026-12-15)
 
+* @design-axioms/layout 0.1.0-alpha.16 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#62](https://github.com/design-axioms/axiomatic-layout/pull/62) Distill core layout to six primitives and retire RowList and Lead ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
+## Release (2026-12-15)
+
 * @design-axioms/layout 0.1.0-alpha.15 (minor)
 
 #### :rocket: Enhancement
