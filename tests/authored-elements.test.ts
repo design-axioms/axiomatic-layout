@@ -1212,3 +1212,27 @@ test("nested Switchers publish --axm-divider-inset to direct members across arbi
     assert.equal(item.el.hasAttribute("style"), false);
   }
 });
+
+test("Cluster cannot be nested directly inside a Switcher or Grid without a container atom", () => {
+  const { document, group, atom, register } = setup();
+  const cluster = group("Cluster", atom("span"), atom("span"));
+  const switcher = group("Switcher", atom("span"), cluster);
+  assert.throws(
+    () => register(switcher),
+    /Cluster cannot be nested directly inside a Switcher or Grid/,
+  );
+
+  const clusterInGrid = group("Cluster", atom("span"));
+  const grid = group("Grid", atom("span"), clusterInGrid);
+  assert.throws(
+    () => register(grid),
+    /Cluster cannot be nested directly inside a Switcher or Grid/,
+  );
+
+  const isolated = document.createElement("div");
+  isolated.setAttribute("data-axm-atom", "container");
+  isolated.append(group("Cluster", atom("span"), atom("span")));
+  const okSwitcher = group("Switcher", atom("span"), isolated);
+  const reg = register(okSwitcher);
+  reg.dispose();
+});

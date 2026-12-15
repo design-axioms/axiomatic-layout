@@ -43,6 +43,13 @@
       .surface-card {
         box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.5);
       }
+      /* 4-line CSS Lead recipe (demoted from core primitive) */
+      .lead-recipe {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: baseline;
+        column-gap: 0.375em;
+      }
     </style>
   </head>
   <body>
@@ -260,7 +267,7 @@
         </axiomatic-layout>
       </div>
 
-      <!-- Specimen 6: Enclosed card Grid (isotropic 16px/16px gutters + double-border coordination) + Lead + Cluster -->
+      <!-- Specimen 6: Enclosed card Grid (isotropic 16px/16px gutters + double-border coordination) + Cluster -->
       <div class="host" id="sa-enclosed-grid-host" style="inline-size: 720px">
         <axiomatic-layout>
           <div
@@ -283,9 +290,9 @@
                     data-axm-attachment="tight"
                     data-axm-framing="unframed"
                   >
-                    <span id="sa-lead" data-axm="Lead">
-                      <span data-axm-atom>●</span>
-                      <span data-axm-atom="wrap"
+                    <span id="sa-lead" class="lead-recipe" data-axm-atom="wrap">
+                      <span>●</span>
+                      <span
                         >A delegate heading that wraps cleanly with a hanging
                         indent</span
                       >
@@ -311,55 +318,6 @@
             >
               Second enclosed card
             </article>
-          </div>
-        </axiomatic-layout>
-      </div>
-
-      <!-- Specimen 7: RowList dense interactive tree (guide="rail") & flat feed (divider="rows") -->
-      <div class="host" id="sa-rowlist-host" style="inline-size: 320px">
-        <axiomatic-layout>
-          <div
-            id="sa-rowlist-tree"
-            data-axm="RowList"
-            data-axm-attachment="related"
-          >
-            <div data-axm-row-group>
-              <div id="sa-row-parent" data-axm-row>
-                <button type="button" class="framed-btn">daily</button>
-                <span data-axm-row-actions><span>Pin</span></span>
-              </div>
-              <div
-                id="sa-rowlist-branch"
-                data-axm="RowList"
-                data-axm-guide="rail"
-              >
-                <div id="sa-row-leaf-1" data-axm-row>
-                  <button type="button" class="framed-btn">web</button>
-                  <span data-axm-row-actions><span>Open</span></span>
-                </div>
-                <div id="sa-row-leaf-2" data-axm-row>
-                  <button type="button" class="framed-btn">worker</button>
-                </div>
-              </div>
-            </div>
-            <div data-axm-row-group>
-              <div data-axm-row>
-                <button type="button" class="framed-btn">exo3</button>
-              </div>
-            </div>
-          </div>
-        </axiomatic-layout>
-
-        <axiomatic-layout>
-          <div id="sa-rowlist-feed" data-axm="RowList" data-axm-divider="rows">
-            <div data-axm-row>
-              <a class="unframed-link" href="#t1">First thread</a>
-              <span data-axm-row-actions><span>3m</span></span>
-            </div>
-            <div id="sa-rowlist-feed-second" data-axm-row>
-              <a class="unframed-link" href="#t2">Second thread</a>
-              <span data-axm-row-actions><span>9m</span></span>
-            </div>
           </div>
         </axiomatic-layout>
       </div>
