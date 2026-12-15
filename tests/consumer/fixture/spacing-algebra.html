@@ -39,6 +39,10 @@
         border-radius: 4px;
         font: inherit;
       }
+      /* Simulates @design-axioms/color .surface-card inset hairline */
+      .surface-card {
+        box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.5);
+      }
     </style>
   </head>
   <body>
@@ -252,6 +256,61 @@
             <span data-axm-atom="wrap">Short label</span>
             <span data-axm-atom="wrap">A noticeably longer wrapping label</span>
             <span data-axm-atom="wrap">Third peer label</span>
+          </div>
+        </axiomatic-layout>
+      </div>
+
+      <!-- Specimen 6: Enclosed card Grid (isotropic 16px/16px gutters + double-border coordination) + Lead + Cluster -->
+      <div class="host" id="sa-enclosed-grid-host" style="inline-size: 720px">
+        <axiomatic-layout>
+          <div
+            id="sa-enclosed-grid"
+            data-axm="Grid"
+            data-axm-attachment="related"
+            style="--axm-start-measure: 240px"
+          >
+            <article
+              id="sa-enclosed-card-1"
+              class="surface-card"
+              data-axm-atom="container"
+              data-axm-enclosure="card"
+            >
+              <axiomatic-layout>
+                <div data-axm="Stack" data-axm-attachment="tight">
+                  <div
+                    id="sa-lead-switcher"
+                    data-axm="Switcher"
+                    data-axm-attachment="tight"
+                    data-axm-framing="unframed"
+                  >
+                    <span id="sa-lead" data-axm="Lead">
+                      <span data-axm-atom>●</span>
+                      <span data-axm-atom="wrap"
+                        >A delegate heading that wraps cleanly with a hanging
+                        indent</span
+                      >
+                    </span>
+                    <span data-axm-atom>2m ago</span>
+                  </div>
+                  <div
+                    id="sa-cluster"
+                    data-axm="Cluster"
+                    data-axm-attachment="tight"
+                  >
+                    <span data-axm-atom>layout#56</span>
+                    <span data-axm-atom>site#29</span>
+                    <span data-axm-atom>daily#25</span>
+                  </div>
+                </div>
+              </axiomatic-layout>
+            </article>
+            <article
+              class="surface-card"
+              data-axm-atom="container"
+              data-axm-enclosure="card"
+            >
+              Second enclosed card
+            </article>
           </div>
         </axiomatic-layout>
       </div>

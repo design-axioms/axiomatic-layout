@@ -110,6 +110,14 @@ axiomatic-layout[hidden] {
   border-radius: var(--axm-enclosure-radius, 8px);
   min-inline-size: 0;
 }
+/* Coordinate with `@design-axioms/color` `.surface-*` classes, which paint an
+   inset `1px` `box-shadow` hairline. An enclosure already carries a real `1px`
+   CSS `border` (required to survive Forced Colors), so clear the redundant
+   inset shadow when both are on the same element (specificity `0,2,0` beats
+   unlayered `.surface-card` regardless of stylesheet import order). */
+[data-axm-enclosure="card"][class*="surface-"] {
+  box-shadow: none;
+}
 /* Under a fitting Shelf or Switcher row, row-context custom properties inherit
    through intervening Stacks so equal Switchers, growing groups, and container
    starting widths hold at any Stack depth until a container atom resets them. */
@@ -204,12 +212,20 @@ axiomatic-layout[hidden] {
    inline size, so a wrapping atom's border box stays `min(natural, slot)` in
    both row and column arrangements instead of expanding on a mode flip.
    Children of a Shelf stay unbounded so the Shelf scrolls horizontally. */
-:is([data-axm="Stack" i], [data-axm="Switcher" i], [data-axm="Grid" i])
+:is(
+    [data-axm="Stack" i],
+    [data-axm="Switcher" i],
+    [data-axm="Grid" i],
+    [data-axm="Lead" i],
+    [data-axm="Cluster" i]
+  )
   > :is(
     [data-axm="Stack" i],
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
+    [data-axm="Lead" i],
+    [data-axm="Cluster" i],
     [data-axm="PairList" i]
   ) {
   max-inline-size: 100%;
@@ -225,7 +241,9 @@ axiomatic-layout[hidden] {
   [data-axm="Stack" i],
   [data-axm="Shelf" i],
   [data-axm="Switcher" i],
-  [data-axm="Grid" i]
+  [data-axm="Grid" i],
+  [data-axm="Lead" i],
+  [data-axm="Cluster" i]
 )[hidden] {
   display: none;
 }
@@ -234,7 +252,9 @@ axiomatic-layout[hidden] {
     [data-axm="Stack" i],
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
-    [data-axm="Grid" i]
+    [data-axm="Grid" i],
+    [data-axm="Lead" i],
+    [data-axm="Cluster" i]
   )
   > :is(
     [data-axm-atom],
@@ -242,6 +262,8 @@ axiomatic-layout[hidden] {
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
+    [data-axm="Lead" i],
+    [data-axm="Cluster" i],
     [data-axm="PairList" i]
   ) {
   margin: 0;

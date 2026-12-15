@@ -183,3 +183,55 @@ test("Switcher[allocation=equal] with wrap atoms does not latch in row mode when
   await offer(host, sw, 1200);
   await expect(sw).toHaveAttribute("data-axm-arrangement", "row");
 });
+
+test("Enclosed card Grid gets isotropic 16px/16px gutters across 2 -> 1 columns, clears .surface-card shadow, and Lead/Cluster compose inside Switcher", async ({
+  page,
+}) => {
+  await page.goto("/qualification/spacing-algebra.html");
+  const host = page.locator("#sa-enclosed-grid-host");
+  const grid = page.locator("#sa-enclosed-grid");
+  await painted(grid);
+
+  const readState = () =>
+    page.evaluate(() => {
+      const g = document.querySelector("#sa-enclosed-grid")!;
+      const card = document.querySelector("#sa-enclosed-card-1")!;
+      const lead = document.querySelector("#sa-lead")!;
+      const cluster = document.querySelector("#sa-cluster")!;
+      const gs = getComputedStyle(g);
+      const cs = getComputedStyle(card);
+      const ls = getComputedStyle(lead);
+      const cls = getComputedStyle(cluster);
+      return {
+        columns: g.getAttribute("data-axm-columns"),
+        rowGap: parseFloat(gs.rowGap),
+        columnGap: parseFloat(gs.columnGap),
+        cardBoxShadow: cs.boxShadow,
+        cardBorderTopWidth: parseFloat(cs.borderTopWidth),
+        leadDisplay: ls.display,
+        leadOverflowX: lead.scrollWidth > lead.clientWidth + 1,
+        clusterFlexWrap: cls.flexWrap,
+      };
+    });
+
+  // 720px fits 2 cards (2 * 240 + 16 = 496px) with isotropic 16px/16px gutters
+  await expect.poll(async () => (await readState()).columns).toBe("2");
+  const wide = await readState();
+  expect(wide.rowGap).toBeCloseTo(16, 1);
+  expect(wide.columnGap).toBeCloseTo(16, 1);
+  // Color x Layout double-border coordination: real 1px border wins, inset shadow cleared
+  expect(wide.cardBoxShadow).toBe("none");
+  expect(wide.cardBorderTopWidth).toBe(1);
+  // Lead & Cluster registered cleanly without horizontal overflow
+  expect(wide.leadDisplay).toBe("grid");
+  expect(wide.leadOverflowX).toBe(false);
+  expect(wide.clusterFlexWrap).toBe("wrap");
+
+  // Narrowed to 300px -> 1 column, still keeps 16px isotropic card row-gap (never drops to 8px)
+  await offer(host, grid, 300);
+  await expect.poll(async () => (await readState()).columns).toBe("1");
+  const narrow = await readState();
+  expect(narrow.rowGap).toBeCloseTo(16, 1);
+  expect(narrow.columnGap).toBeCloseTo(16, 1);
+  expect(narrow.leadOverflowX).toBe(false);
+});

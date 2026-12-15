@@ -43,6 +43,8 @@
   [data-axm="Shelf" i],
   [data-axm="Switcher" i],
   [data-axm="Grid" i],
+  [data-axm="Lead" i],
+  [data-axm="Cluster" i],
   [data-axm="PairList" i]
 ) {
   --axm-gap: initial;
@@ -348,4 +350,97 @@
       )
     )
   );
+}
+
+/* Enclosed card collections: when a Grid arranges enclosed cards, or a Stack
+   arranges 2+ sibling enclosed cards (excluding a single nested callout card
+   inside a form Stack), promote gutters to isotropic geometric card spacing
+   (tight=1x, related=2x, distinct=4x of `--axm-space * --axm-density`) across
+   ALL column counts including `k = 1`. Purely structural (independent of
+   `data-axm-columns`), so `column-gap` stays fit-invariant. */
+:where(
+  [data-axm="Grid" i]:has(> [data-axm-enclosure]),
+  [data-axm="Stack" i]:has(> [data-axm-enclosure] ~ [data-axm-enclosure])
+) {
+  --axm-gap-block: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(
+    2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where(
+  [data-axm="Grid" i][data-axm-attachment="tight"]:has(> [data-axm-enclosure]),
+  [data-axm="Stack" i][data-axm-attachment="tight"]:has(
+      > [data-axm-enclosure] ~ [data-axm-enclosure]
+    )
+) {
+  --axm-gap-block: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where(
+  [data-axm="Grid" i][data-axm-attachment="related"]:has(
+      > [data-axm-enclosure]
+    ),
+  [data-axm="Stack" i][data-axm-attachment="related"]:has(
+      > [data-axm-enclosure] ~ [data-axm-enclosure]
+    )
+) {
+  --axm-gap-block: calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(
+    2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+:where(
+  [data-axm="Grid" i][data-axm-attachment="distinct"]:has(
+      > [data-axm-enclosure]
+    ),
+  [data-axm="Stack" i][data-axm-attachment="distinct"]:has(
+      > [data-axm-enclosure] ~ [data-axm-enclosure]
+    )
+) {
+  --axm-gap-block: calc(4 * var(--axm-space, 0.5rem) * var(--axm-density, 1));
+  --axm-gap-inline-tier: calc(
+    4 * var(--axm-space, 0.5rem) * var(--axm-density, 1)
+  );
+  --axm-gap-inline: var(--axm-gap-inline-tier);
+}
+
+/* Lead: non-scrolling fixed leading marker + shrinkable wrapping label with
+   a hanging indent (status dots, icons, checkboxes). Defaults to `fused`
+   separation; `align-items: baseline` keeps the marker anchored to the first
+   line when the label wraps. */
+[data-axm="Lead" i] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  min-inline-size: 0;
+  column-gap: var(--axm-gap-inline, calc(0.375em * var(--axm-density, 1)));
+}
+
+/* Cluster: wrapping inline collection for chips, tags, and metadata tokens
+   with coordinated two-axis gaps from attachment tiers. */
+[data-axm="Cluster" i] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-inline-size: 0;
+  gap: max(
+      0px,
+      calc(
+        var(
+            --axm-gap-block,
+            var(
+              --axm-gap,
+              calc(0.5 * var(--axm-space, 0.5rem) * var(--axm-density, 1))
+            )
+          ) -
+          var(--axm-hit-comp, 0px)
+      )
+    )
+    var(
+      --axm-gap-inline,
+      var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+    );
 }
