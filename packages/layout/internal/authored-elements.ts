@@ -153,7 +153,14 @@ function setResolvedMeasure(element: Element, value: number | undefined) {
 }
 
 type Kind =
-  "Stack" | "Shelf" | "Switcher" | "PairList" | "Grid" | "Lead" | "Cluster";
+  | "Stack"
+  | "Shelf"
+  | "Switcher"
+  | "PairList"
+  | "Grid"
+  | "Lead"
+  | "Cluster"
+  | "RowList";
 type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
@@ -166,6 +173,7 @@ export function kindOf(element: Element): Kind | undefined {
   if (value === "grid") return "Grid";
   if (value === "lead") return "Lead";
   if (value === "cluster") return "Cluster";
+  if (value === "rowlist") return "RowList";
   return undefined;
 }
 
@@ -391,7 +399,7 @@ function readGroupOutline(
   const kind = kindOf(element);
   if (!kind)
     throw new Error(
-      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster" or "PairList"`,
+      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "RowList" or "PairList"`,
     );
   const allocationAttr = element.getAttribute(allocationAttribute);
   let allocation: Allocation;
@@ -438,6 +446,9 @@ function readGroupOutline(
       rows.push(child);
     }
     return { kind, allocation, maxColumns, element, members: [], rows };
+  }
+  if (kind === "RowList") {
+    return { kind, allocation, maxColumns, element, members: [], rows: [] };
   }
   const members: Outline[] = [];
   for (const node of Array.from(element.childNodes)) {

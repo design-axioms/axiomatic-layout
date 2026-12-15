@@ -235,3 +235,39 @@ test("Enclosed card Grid gets isotropic 16px/16px gutters across 2 -> 1 columns,
   expect(narrow.columnGap).toBeCloseTo(16, 1);
   expect(narrow.leadOverflowX).toBe(false);
 });
+
+test("RowList packs leaf rows at 0px gap with >= 24px targets, separates outer groups, and draws rail & row dividers", async ({
+  page,
+}) => {
+  await page.goto("/qualification/spacing-algebra.html");
+  await painted(page.locator("#sa-rowlist-tree"));
+
+  const m = await page.evaluate(() => {
+    const tree = document.querySelector("#sa-rowlist-tree")!;
+    const branch = document.querySelector("#sa-rowlist-branch")!;
+    const leaf1 = document.querySelector("#sa-row-leaf-1")!;
+    const feedSecond = document.querySelector("#sa-rowlist-feed-second")!;
+    const ts = getComputedStyle(tree);
+    const bs = getComputedStyle(branch);
+    const fs = getComputedStyle(feedSecond);
+    return {
+      treeRowGap: parseFloat(ts.rowGap) || 0,
+      branchRowGap: parseFloat(bs.rowGap) || 0,
+      branchIndent: parseFloat(bs.marginInlineStart) || 0,
+      branchRailWidth: parseFloat(bs.borderInlineStartWidth) || 0,
+      leafHeight: leaf1.getBoundingClientRect().height,
+      feedDividerWidth: parseFloat(fs.borderBlockStartWidth) || 0,
+    };
+  });
+
+  // Outer group RowList separates project groups (>= 10px at 24px pitch)
+  expect(m.treeRowGap).toBeGreaterThanOrEqual(10);
+  // Leaf branch packs rows at 0px gap, indented with 1px Forced-Colors-safe rail
+  expect(m.branchRowGap).toBe(0);
+  expect(m.branchIndent).toBeGreaterThanOrEqual(10);
+  expect(m.branchRailWidth).toBe(1);
+  // WCAG 2.5.8 target floor (>= 24px)
+  expect(m.leafHeight).toBeGreaterThanOrEqual(24);
+  // Flat feed divider="rows" draws 1px hairline between sibling rows
+  expect(m.feedDividerWidth).toBe(1);
+});

@@ -113,6 +113,10 @@ To satisfy `CSS-FIRST-AXIOMS.md` Axiom 5 with zero extra layout passes and zero 
 - **Axis-decoupled, tapered enclosure padding (C6):**
   - **`padding-block`** tracks $b_{\text{eff,block}}(G)$ (`>= internal row-gap`, 100% fit-invariant because `enclosureProbe` only reads inline geometry).
   - **`padding-inline`** depends **only** on static declared `data-axm-attachment`, `--axm-space`, and `--axm-density` (never dynamic `data-axm-eff-block`, preventing `enclosureProbe` feedback loops), clamped and tapered for nested enclosures (`[data-axm-enclosure] [data-axm-enclosure]`) so 3-deep cards never starve a `320px` viewport or 200% text zoom.
+- **Ink-Contrast & Air-Floor Law (dense interactive rows — `RowList`):**
+  - For unframed single-line interactive rows of border-box height $H_i = \max(1\text{lh}_i, \text{target-min}_i)$ and cap-height $h_{\text{cap},i}$, total internal block air per edge is $\alpha_i = (H_i - h_{\text{cap},i})/2$ (combining hit-target air $\eta_i$ and font half-leading $\lambda_i$). Adjacent rows at `gap: 0px` already have an irreducible ink-air floor $A_{\text{floor}} = \alpha_i + \alpha_j$ (`~14.6px` for `13px` text in `24px` fine targets; `~34.6px` in `44px` coarse targets).
+  - Gestalt contrast $C_{\min} = 1.5$ holds on **perceived ink distance** $d_{\text{ink}} = \text{gap} + A_{\text{floor}}$, requiring $\text{gap}_{\text{outer}} \ge C_{\min}\,\text{gap}_{\text{inner}} + (C_{\min} - 1)\,A_{\text{floor}}$. `RowList` therefore packs direct `[data-axm-row]` leaves at `row-gap: 0px`, calibrates outer `[data-axm-row-group]`/`[data-axm-row-section]` separation against `--axm-row-min-block`, and provides Forced-Colors-safe non-proximity cues (`data-axm-guide="rail"` and `data-axm-divider="rows"`).
+  - `--axm-density` scales explicit gaps and comfort padding above `--axm-row-min-block`, never shrinking targets below `24px` (fine) or `44px` (coarse).
 
 ---
 

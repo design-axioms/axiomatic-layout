@@ -314,6 +314,55 @@
           </div>
         </axiomatic-layout>
       </div>
+
+      <!-- Specimen 7: RowList dense interactive tree (guide="rail") & flat feed (divider="rows") -->
+      <div class="host" id="sa-rowlist-host" style="inline-size: 320px">
+        <axiomatic-layout>
+          <div
+            id="sa-rowlist-tree"
+            data-axm="RowList"
+            data-axm-attachment="related"
+          >
+            <div data-axm-row-group>
+              <div id="sa-row-parent" data-axm-row>
+                <button type="button" class="framed-btn">daily</button>
+                <span data-axm-row-actions><span>Pin</span></span>
+              </div>
+              <div
+                id="sa-rowlist-branch"
+                data-axm="RowList"
+                data-axm-guide="rail"
+              >
+                <div id="sa-row-leaf-1" data-axm-row>
+                  <button type="button" class="framed-btn">web</button>
+                  <span data-axm-row-actions><span>Open</span></span>
+                </div>
+                <div id="sa-row-leaf-2" data-axm-row>
+                  <button type="button" class="framed-btn">worker</button>
+                </div>
+              </div>
+            </div>
+            <div data-axm-row-group>
+              <div data-axm-row>
+                <button type="button" class="framed-btn">exo3</button>
+              </div>
+            </div>
+          </div>
+        </axiomatic-layout>
+
+        <axiomatic-layout>
+          <div id="sa-rowlist-feed" data-axm="RowList" data-axm-divider="rows">
+            <div data-axm-row>
+              <a class="unframed-link" href="#t1">First thread</a>
+              <span data-axm-row-actions><span>3m</span></span>
+            </div>
+            <div id="sa-rowlist-feed-second" data-axm-row>
+              <a class="unframed-link" href="#t2">Second thread</a>
+              <span data-axm-row-actions><span>9m</span></span>
+            </div>
+          </div>
+        </axiomatic-layout>
+      </div>
     </main>
     <script type="module" src="./dist/boundary.js"></script>
   </body>
