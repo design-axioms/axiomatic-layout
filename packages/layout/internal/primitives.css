@@ -461,8 +461,7 @@
     calc(0.75 * var(--axm-row-min-block, 24px) * var(--axm-density, 1))
   );
 }
-[data-axm-row-group],
-[data-axm-row-section] {
+:is([data-axm-row-group], [data-axm-row-section]):not([hidden]) {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -500,7 +499,7 @@
    optional `[data-axm-row-actions]` sits cleanly in `auto`. Uses a transparent
    1px border + inset focus ring so touching rows (`gap: 0px`) never bleed
    focus outlines or merge hover plates, and survive Forced Colors + 200% zoom. */
-[data-axm-row] {
+[data-axm-row]:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

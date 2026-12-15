@@ -379,6 +379,7 @@ function readGroupOutline(
   ignoreOwner?: Claimant,
   wanted = outermost,
   insideGrid = false,
+  insideAdaptive = false,
 ): GroupOutline {
   function refuse(
     target: Element,
@@ -448,6 +449,10 @@ function readGroupOutline(
     return { kind, allocation, maxColumns, element, members: [], rows };
   }
   if (kind === "RowList") {
+    if (insideAdaptive)
+      throw new Error(
+        `A RowList cannot be nested directly inside a Switcher or Grid because its rows are not measured for ancestor fit; isolate it in ${atomAttribute}="container" with --axm-start-measure`,
+      );
     return { kind, allocation, maxColumns, element, members: [], rows: [] };
   }
   const members: Outline[] = [];
@@ -469,6 +474,7 @@ function readGroupOutline(
           ignoreOwner,
           nested,
           insideGrid || kind === "Grid",
+          insideAdaptive || kind === "Switcher" || kind === "Grid",
         ),
       );
       continue;
