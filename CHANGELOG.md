@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-15)
+
+* @design-axioms/layout 0.1.0-alpha.14 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#58](https://github.com/design-axioms/axiomatic-layout/pull/58) Add Lead and Cluster primitives, isotropic enclosed gutters, and surface-card border coordination ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-14)
 
 * @design-axioms/layout 0.1.0-alpha.13 (minor)
