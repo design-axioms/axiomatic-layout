@@ -216,7 +216,6 @@ axiomatic-layout[hidden] {
     [data-axm="Stack" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
-    [data-axm="Lead" i],
     [data-axm="Cluster" i]
   )
   > :is(
@@ -224,7 +223,6 @@ axiomatic-layout[hidden] {
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
-    [data-axm="Lead" i],
     [data-axm="Cluster" i],
     [data-axm="PairList" i]
   ) {
@@ -242,9 +240,7 @@ axiomatic-layout[hidden] {
   [data-axm="Shelf" i],
   [data-axm="Switcher" i],
   [data-axm="Grid" i],
-  [data-axm="Lead" i],
-  [data-axm="Cluster" i],
-  [data-axm="RowList" i]
+  [data-axm="Cluster" i]
 )[hidden] {
   display: none;
 }
@@ -254,7 +250,6 @@ axiomatic-layout[hidden] {
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
-    [data-axm="Lead" i],
     [data-axm="Cluster" i]
   )
   > :is(
@@ -263,7 +258,6 @@ axiomatic-layout[hidden] {
     [data-axm="Shelf" i],
     [data-axm="Switcher" i],
     [data-axm="Grid" i],
-    [data-axm="Lead" i],
     [data-axm="Cluster" i],
     [data-axm="PairList" i]
   ) {

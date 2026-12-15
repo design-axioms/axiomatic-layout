@@ -152,15 +152,7 @@ function setResolvedMeasure(element: Element, value: number | undefined) {
   );
 }
 
-type Kind =
-  | "Stack"
-  | "Shelf"
-  | "Switcher"
-  | "PairList"
-  | "Grid"
-  | "Lead"
-  | "Cluster"
-  | "RowList";
+type Kind = "Stack" | "Shelf" | "Switcher" | "PairList" | "Grid" | "Cluster";
 type Allocation = "equal" | "grow" | undefined;
 type AtomKind = "fixed" | "wrap" | "container";
 
@@ -171,9 +163,7 @@ export function kindOf(element: Element): Kind | undefined {
   if (value === "switcher") return "Switcher";
   if (value === "pairlist") return "PairList";
   if (value === "grid") return "Grid";
-  if (value === "lead") return "Lead";
   if (value === "cluster") return "Cluster";
-  if (value === "rowlist") return "RowList";
   return undefined;
 }
 
@@ -400,7 +390,7 @@ function readGroupOutline(
   const kind = kindOf(element);
   if (!kind)
     throw new Error(
-      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Lead", "Cluster", "RowList" or "PairList"`,
+      `An authored composition starts at a group: ${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Cluster" or "PairList"`,
     );
   const allocationAttr = element.getAttribute(allocationAttribute);
   let allocation: Allocation;
@@ -448,12 +438,10 @@ function readGroupOutline(
     }
     return { kind, allocation, maxColumns, element, members: [], rows };
   }
-  if (kind === "RowList") {
-    if (insideAdaptive)
-      throw new Error(
-        `A RowList cannot be nested directly inside a Switcher or Grid because its rows are not measured for ancestor fit; isolate it in ${atomAttribute}="container" with --axm-start-measure`,
-      );
-    return { kind, allocation, maxColumns, element, members: [], rows: [] };
+  if (kind === "Cluster" && insideAdaptive) {
+    throw new Error(
+      `A Cluster cannot be nested directly inside a Switcher or Grid because its wrapping width depends on its slot; isolate it in ${atomAttribute}="container" with --axm-start-measure`,
+    );
   }
   const members: Outline[] = [];
   for (const node of Array.from(element.childNodes)) {
