@@ -139,6 +139,7 @@ export function createPairList({
   let valueMinPx: number | undefined;
   let ceilingRatio: number | undefined;
   let keyObservationPaused = false;
+  let resumeKeyObservationRaf: number | undefined;
   const observedKeys = new Map<Element, ObservedKey>();
 
   let slot:
@@ -199,18 +200,40 @@ export function createPairList({
     );
   }
 
+  function cancelPendingResume(): void {
+    if (resumeKeyObservationRaf === undefined) return;
+    if (typeof view?.cancelAnimationFrame === "function") {
+      view.cancelAnimationFrame(resumeKeyObservationRaf);
+    }
+    resumeKeyObservationRaf = undefined;
+  }
+
   function setKeyObservationPaused(paused: boolean): void {
     if (keyObservationPaused === paused) return;
     keyObservationPaused = paused;
+    cancelPendingResume();
     if (paused) {
       for (const obs of observedKeys.values()) {
         obs.stop?.();
         obs.stop = undefined;
       }
-    } else {
+      return;
+    }
+    const resume = () => {
+      resumeKeyObservationRaf = undefined;
+      if (disposed || keyObservationPaused) return;
       for (const [keyEl, obs] of observedKeys) {
         startObservingKey(keyEl, obs);
       }
+    };
+    // Deferring re-observation to the next animation frame guarantees we never
+    // call `ResizeObserver.observe(dt)` (depth `own + 2`) synchronously inside a
+    // `slot` ResizeObserver delivery (depth `own + 3`), which WebKit reports as
+    // `ResizeObserver loop completed with undelivered notifications`.
+    if (typeof view?.requestAnimationFrame === "function") {
+      resumeKeyObservationRaf = view.requestAnimationFrame(resume);
+    } else {
+      resume();
     }
   }
 
@@ -404,9 +427,15 @@ export function createPairList({
     // the unwrapped `obs.inline` widths and lets CSS Grid `fit-content(ceiling)`
     // wrap and unwrap keys smoothly with zero feedback loops; leaving that mode
     // (or calling `refresh()` after adding new keys) resumes live observation.
-    const nextTrack = fitsAligned
-      ? `${Math.ceil(effectiveKeyWidth)}px`
-      : undefined;
+    // Under `data-axm-key-wrap="allow"`, publish the ceiling cap as a `<length>`
+    // so CSS Grid `fit-content(var(--axm-pair-key-track))` caps long keys at
+    // `ceiling` while letting keys unwrap smoothly to their true natural width
+    // as the slot widens (even if initially observed while clamped in stacked mode).
+    const nextTrack = !fitsAligned
+      ? undefined
+      : allowKeyWrap
+        ? `${Math.ceil(ceiling)}px`
+        : `${Math.ceil(effectiveKeyWidth)}px`;
 
     setKeyObservationPaused(fitsAligned && allowKeyWrap);
 
@@ -550,6 +579,7 @@ export function createPairList({
     dispose() {
       if (disposed) return;
       disposed = true;
+      cancelPendingResume();
       startMeasureDecision.stop();
       decision.stop();
       mo?.disconnect();
