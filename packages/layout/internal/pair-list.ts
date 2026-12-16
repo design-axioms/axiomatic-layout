@@ -54,7 +54,7 @@ interface ObservedKey {
   inline: number | undefined;
   /** Whether this live key has reported a border-box size since registration. */
   reported: boolean;
-  stop(): void;
+  stop: (() => void) | undefined;
 }
 
 function setStyleProperty(
@@ -138,6 +138,7 @@ export function createPairList({
   let gapPx: number | undefined;
   let valueMinPx: number | undefined;
   let ceilingRatio: number | undefined;
+  let keyObservationPaused = false;
   const observedKeys = new Map<Element, ObservedKey>();
 
   let slot:
@@ -170,12 +171,55 @@ export function createPairList({
     return next;
   }
 
+  function startObservingKey(keyEl: Element, obs: ObservedKey): void {
+    if (obs.stop) return;
+    obs.stop = coordinator.measure(
+      keyEl,
+      (entry) => {
+        const size = entry.borderBoxSize[0] ?? entry.contentBoxSize[0];
+        if (!size) return;
+        const rendered = size.inlineSize > 0 || size.blockSize > 0;
+        const next = rendered ? size.inlineSize : undefined;
+        // If this key was only observed briefly to collect an initial report
+        // while `aligned` + `key-wrap="allow"` is active, unobserve it again
+        // immediately so subsequent slot resizes cannot create a shallower-target
+        // ResizeObserver loop.
+        if (keyObservationPaused) {
+          obs.stop?.();
+          obs.stop = undefined;
+        }
+        if (obs.reported && next === obs.inline) return;
+        obs.reported = true;
+        obs.inline = next;
+        onRequirementChange?.();
+        startMeasureDecision.invalidate();
+        decision.invalidate();
+      },
+      { box: "border-box" },
+    );
+  }
+
+  function setKeyObservationPaused(paused: boolean): void {
+    if (keyObservationPaused === paused) return;
+    keyObservationPaused = paused;
+    if (paused) {
+      for (const obs of observedKeys.values()) {
+        obs.stop?.();
+        obs.stop = undefined;
+      }
+    } else {
+      for (const [keyEl, obs] of observedKeys) {
+        startObservingKey(keyEl, obs);
+      }
+    }
+  }
+
   function syncObservedKeys(): boolean {
     const active = currentActiveKeyElements();
     let changed = false;
     for (const [keyEl, obs] of observedKeys) {
       if (!active.has(keyEl)) {
-        obs.stop();
+        obs.stop?.();
         observedKeys.delete(keyEl);
         changed = true;
       }
@@ -185,26 +229,19 @@ export function createPairList({
       const obs: ObservedKey = {
         inline: undefined,
         reported: false,
-        stop: () => {},
+        stop: undefined,
       };
-      obs.stop = coordinator.measure(
-        keyEl,
-        (entry) => {
-          const size = entry.borderBoxSize[0] ?? entry.contentBoxSize[0];
-          if (!size) return;
-          const rendered = size.inlineSize > 0 || size.blockSize > 0;
-          const next = rendered ? size.inlineSize : undefined;
-          if (obs.reported && next === obs.inline) return;
-          obs.reported = true;
-          obs.inline = next;
-          onRequirementChange?.();
-          startMeasureDecision.invalidate();
-          decision.invalidate();
-        },
-        { box: "border-box" },
-      );
+      if (!keyObservationPaused) startObservingKey(keyEl, obs);
       observedKeys.set(keyEl, obs);
       changed = true;
+    }
+    // If new keys were added while observation was paused (under `aligned` +
+    // `key-wrap="allow"`), resume observation briefly so the newly added keys
+    // report their sizes instead of stalling `resolvedMaxKey()`.
+    if (keyObservationPaused && changed) {
+      for (const [keyEl, obs] of observedKeys) {
+        if (!obs.reported) startObservingKey(keyEl, obs);
+      }
     }
     return changed;
   }
@@ -356,14 +393,22 @@ export function createPairList({
       fitsWithoutCrush && requiredForAligned <= slotWidth + fitTolerance;
 
     const nextLayout: PairsLayout = fitsAligned ? "aligned" : "stacked";
-    // Under `data-axm-key-wrap="allow"`, publish the ceiling length so CSS Grid
-    // `fit-content(var(--axm-pair-key-track))` caps long keys at `ceiling` and
-    // sizes short keys to their natural width without narrow-to-wide latching.
-    const nextTrack = !fitsAligned
-      ? undefined
-      : allowKeyWrap
-        ? `${Math.ceil(ceiling)}px`
-        : `${Math.ceil(effectiveKeyWidth)}px`;
+    // Under `data-axm-key-wrap="allow"` in `aligned` mode, CSS Grid sizes the
+    // key column with `fit-content(ceiling)`, so every slot width change can
+    // directly resize a wrapped live `<dt>`. Because `<dt>` sits shallower than
+    // the slot probe (`own + 2` vs `own + 3`), keeping `<dt>` observed while
+    // `aligned` + `key-wrap="allow"` triggers a `ResizeObserver loop completed
+    // with undelivered notifications` warning in WebKit/Blink on every 1px
+    // resize—and would overwrite `obs.inline` with a clamped wrapped width.
+    // Pausing live-key observation while `aligned` + `key-wrap="allow"` preserves
+    // the unwrapped `obs.inline` widths and lets CSS Grid `fit-content(ceiling)`
+    // wrap and unwrap keys smoothly with zero feedback loops; leaving that mode
+    // (or calling `refresh()` after adding new keys) resumes live observation.
+    const nextTrack = fitsAligned
+      ? `${Math.ceil(effectiveKeyWidth)}px`
+      : undefined;
+
+    setKeyObservationPaused(fitsAligned && allowKeyWrap);
 
     coordinator.publish(() => {
       if (element.getAttribute(pairsLayoutAttribute) !== nextLayout) {
@@ -511,7 +556,7 @@ export function createPairList({
       stopGap();
       stopValueMin();
       stopCeiling();
-      for (const obs of observedKeys.values()) obs.stop();
+      for (const obs of observedKeys.values()) obs.stop?.();
       observedKeys.clear();
       removeSlot();
       rulerHolder.remove();

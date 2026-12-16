@@ -370,9 +370,12 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   // 2c. Wide-to-narrow and narrow-to-wide under `data-axm-key-wrap="allow"` unwraps
   //     a previously wrapped multi-word key back to its natural width (zero latching).
   const unwrapResult = await page.evaluate(async () => {
+    // Make sure the narrow host genuinely wraps the key (so ceiling < natural width),
+    // then widen well past natural width / 0.4 so the key unwraps onto one line
+    // regardless of OS/font metrics (Ubuntu Liberation/DejaVu vs macOS SF Pro).
     const host = document.createElement("div");
     host.className = "host";
-    host.style.inlineSize = "560px";
+    host.style.inlineSize = "520px";
     host.innerHTML = `
       <axiomatic-layout>
         <dl id="pl-unwrap" data-axm="PairList" data-axm-key-wrap="allow">
@@ -392,7 +395,7 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
     const dt = dl.querySelector<HTMLElement>("dt")!;
     const narrowRect = dt.getBoundingClientRect();
     const narrowLayout = dl.getAttribute("data-axm-pairs-layout");
-    host.style.inlineSize = "900px";
+    host.style.inlineSize = "1400px";
     await raf();
     const wideRect = dt.getBoundingClientRect();
     const wideLayout = dl.getAttribute("data-axm-pairs-layout");
