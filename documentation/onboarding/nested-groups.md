@@ -132,7 +132,7 @@ Use `data-axm="PairList"` for API symbol indexes, property tables, and metadata 
 </axiomatic-layout>
 ```
 
-- **CSS-first default:** Renders as a 1-column stack before JavaScript runs; registration observes inert single-line key mirrors through the shared `ResizeObserver` (without mutating live keys or forcing synchronous layout) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
+- **CSS-first default:** Renders as a 1-column stack before JavaScript runs; registration observes each live key's border box directly through the shared `ResizeObserver` (without cloning DOM, mutating live keys, or forcing synchronous layout) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
 - **Long-key ceiling:** By default, if the widest natural key exceeds `--axm-key-ceiling` (`0.4` of slot width) or leaves less than `--axm-value-min-measure` (`26ch`) for values, the whole list switches cleanly to `stacked`. Add `data-axm-key-wrap="allow"` on the `PairList` to cap the key track at the ceiling and wrap long keys instead.
 
 Try short vs. long identifiers and `data-axm-key-wrap="allow"` live in [Aligned Multi-Row Pairs](/studies/showcase/#specimen-5).

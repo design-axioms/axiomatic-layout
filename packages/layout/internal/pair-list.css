@@ -1,8 +1,10 @@
 /* PairList: content-driven aligned key-value pairs vs. atomic 1-column stack.
    CSS-first SSR defaults lay out a safe 1-column stack before JavaScript
-   runs. When registered, the coordinator publishes `data-axm-pairs-layout`
-   ("aligned" | "stacked") and `--axm-pair-key-track` from fit-invariant
-   probes. */
+   runs. When registered, the coordinator observes the live key elements'
+   border boxes directly through the document's shared `ResizeObserver` (zero
+   DOM cloning, zero inline-style mutation on keys, zero `getBoundingClientRect`
+   forced reflows) and publishes `data-axm-pairs-layout` ("aligned" | "stacked")
+   and `--axm-pair-key-track`. */
 
 :where([data-axm="PairList" i]) {
   --axm-pair-key-track: initial;
@@ -29,6 +31,16 @@
 
 [data-axm="PairList" i][data-axm-pairs-layout="aligned"] {
   grid-template-columns: var(--axm-pair-key-track, max-content) minmax(0, 1fr);
+}
+
+/* Under `data-axm-key-wrap="allow"`, `fit-content()` caps the key track at
+   `--axm-pair-key-track` (the numeric px ceiling) while still letting CSS Grid
+   unwrap keys smoothly as the slot widens—keeping `--axm-pair-key-track` a
+   plain `<length>` token while preventing narrow-to-wide latching. */
+[data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"] {
+  grid-template-columns:
+    fit-content(var(--axm-pair-key-track, max-content))
+    minmax(0, 1fr);
 }
 
 [data-axm="PairList" i][hidden] {
@@ -61,19 +73,40 @@
   overflow-wrap: anywhere;
 }
 
-/* PairList key-width measurement relies on ResizeObserver over inert single-line
-   mirrors inside `[data-axm-ruler="key-probes"]` (never mutating live keys or
-   calling `getBoundingClientRect()`). In `aligned` mode without key-wrap, every
-   key is guaranteed to fit below the ceiling (`maxKeyNatural <= ceiling`), so
-   the live key can render unwrapped cleanly; when stacked or when
-   `data-axm-key-wrap="allow"` is active, live keys wrap freely inside their
-   track without perturbing the observed key mirrors. */
+/* Live-key natural-width contract (mode-independent ResizeObserver measurement):
+   - Every key sizes to its natural one-line width (`inline-size: max-content;
+     justify-self: start`) while staying bounded by its slot (`max-inline-size:
+     100%`) when stacked or when `data-axm-key-wrap="allow"` is active.
+   - Under `data-axm-key-wrap="allow"`, setting `inline-size: auto` on the key
+     lets CSS Grid's `fit-content(var(--axm-pair-key-track))` track clamp long
+     keys to the ceiling (instead of `inline-size: max-content` expanding the
+     track's `min-content` contribution past `fit-content()`) while still letting
+     keys unwrap smoothly as the slot widens.
+   - In `aligned` mode without key-wrap, every key is guaranteed to fit below
+     the ceiling (`maxKey <= ceiling * slot`), so `max-inline-size: none` and
+     `white-space: nowrap` keep its border box invariant without overflowing. */
+[data-axm="PairList" i] > [data-axm-pair-row] > :first-child {
+  box-sizing: border-box;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  justify-self: start;
+}
+
 [data-axm="PairList" i][data-axm-pairs-layout="aligned"]:not(
     [data-axm-key-wrap="allow"]
   )
   > [data-axm-pair-row]
   > :first-child {
   white-space: nowrap;
+  max-inline-size: none;
+}
+
+[data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"]
+  > [data-axm-pair-row]
+  > :first-child {
+  inline-size: auto;
+  white-space: normal;
+  max-inline-size: 100%;
 }
 
 [data-axm="PairList" i] > [data-axm-pair-row] > :not(:first-child):empty {
@@ -91,31 +124,4 @@
   display: block;
   inline-size: calc(var(--axm-key-ceiling, 0.4) * 1000px);
   block-size: 1px;
-}
-
-[data-axm-mechanical="ruler"] > [data-axm-ruler="key-probes"] {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  inline-size: max-content;
-  max-inline-size: none;
-  block-size: auto;
-  min-block-size: 1px;
-}
-
-[data-axm-mechanical="ruler"] > [data-axm-ruler="key-probes"] > * {
-  display: block;
-  margin: 0;
-  inline-size: max-content;
-  max-inline-size: none;
-  white-space: nowrap;
-}
-
-[data-axm-mechanical="ruler"] > [data-axm-ruler="key-probes"] > * > * {
-  display: block;
-  margin: 0;
-  inline-size: max-content;
-  max-inline-size: none;
-  white-space: nowrap;
-  flex: none;
 }

@@ -91,7 +91,7 @@ Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm
 
 `PairList` aligns multi-row key-value lists (such as API indexes or metadata tables) using CSS Grid `subgrid` without fixed `@container (min-width: 46rem)` breakpoints:
 
-- **CSS-first SSR defaults:** Renders safely as a 1-column stack before JavaScript runs. When registered, the coordinator observes inert single-line key mirrors inside `[data-axm-ruler="key-probes"]` through the shared `ResizeObserver` (zero synchronous `getBoundingClientRect()` forced reflows and zero inline-style mutation on live keys) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
+- **CSS-first SSR defaults:** Renders safely as a 1-column stack before JavaScript runs. When registered, the coordinator observes each live key element's border box directly through the shared `ResizeObserver` (zero DOM cloning, zero synchronous `getBoundingClientRect()` forced reflows, and zero inline-style mutation on live keys) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`. Under `data-axm-key-wrap="allow"`, CSS Grid `fit-content(var(--axm-pair-key-track))` caps long keys at `--axm-key-ceiling` while letting keys unwrap smoothly as space grows.
 - **D4 Long-Key Policy:** Switches atomically to `stacked` whenever `maxKeyNatural > keyCeiling * slotWidth` or `maxKeyNatural + gap + valueMin > slotWidth` (`--axm-value-min-measure` defaults to `26ch`; `--axm-key-ceiling` defaults to `0.4`). Add `data-axm-key-wrap="allow"` to cap `--axm-pair-key-track` at `keyCeiling * slotWidth` and allow wrapped keys.
 - **Spacing:** Uses `--axm-gap-inline` and `--axm-gap-block`, integrating with `data-axm-attachment` and `--axm-space`.
 
