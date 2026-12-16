@@ -285,7 +285,9 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   await expect(outer).toHaveAttribute("data-axm-arrangement", "column");
   await expect(nested).toHaveAttribute("data-axm-pairs-layout", "stacked");
 
-  // 3. Live DOM mutation & key typography changes (via MutationObserver) update key width and preserve inline longhands.
+  // 3. Live DOM mutation & key typography changes (via MutationObserver) update key width
+  // through ResizeObserver probes without ever calling getBoundingClientRect() on live keys
+  // or mutating live inline longhands.
   const swapList = page.locator("#pl-swap");
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
   expect(
@@ -293,6 +295,25 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
       el.querySelector("dt")!.getAttribute("style"),
     ),
   ).toBe("white-space-collapse: preserve");
+
+  // Instrument live key getBoundingClientRect() to assert zero forced-reflow reads during
+  // live text/class/style mutations and value (<dd>) edits.
+  await swapList.evaluate((el) => {
+    const dt = el.querySelector("dt")!;
+    (window as unknown as { __dtRectReads: number }).__dtRectReads = 0;
+    const orig = dt.getBoundingClientRect.bind(dt);
+    dt.getBoundingClientRect = () => {
+      (window as unknown as { __dtRectReads: number }).__dtRectReads++;
+      return orig();
+    };
+  });
+
+  // Value-only (<dd>) mutations do not rebuild inert key mirrors or trigger forced reflow.
+  await swapList.evaluate((el) => {
+    const dd = el.querySelector("dd")!;
+    dd.textContent = "Updated value text only";
+  });
+  await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
 
   // Changing key typography via class invalidates cached key width without refresh().
   await swapList.evaluate((el) => {
@@ -313,6 +334,11 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
     dt.style.fontSize = "44px";
   });
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __dtRectReads: number }).__dtRectReads,
+    ),
+  ).toBe(0);
 
   // PairList inside data-axm="Switcher" data-axm-allocation="grow" shares extra row space.
   const growSwitcher = page.locator("#pl-grow-switcher");

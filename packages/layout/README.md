@@ -59,7 +59,9 @@ Your host container supplies the actual available inline space—no authored col
 | --- | --- | --- |
 | `data-axm="Stack"` | a group | Its members stay in a column. |
 | `data-axm="Shelf"` | a group | Its members stay in a row, which scrolls when it is too narrow. |
+| `data-axm="Cluster"` | a group | Pure-CSS greedy inline wrapping (`flex-wrap: wrap`) for tags, pills, metadata chips, and action clusters. Must be isolated in `data-axm-atom="container"` if placed inside a `Switcher` or `Grid`. |
 | `data-axm="Switcher"` | a group | Its members share one row when they all fit, and otherwise one column. |
+| `data-axm="Grid"` | a group | Adaptive balanced, orphan-free 2D equal-track grid (`data-axm-columns="1".."12"`) capped by optional `data-axm-max-columns`, stepping down without single-item orphan rows. |
 | `data-axm="PairList"` | a group | Content-driven CSS Grid `subgrid` key-value pairs (`aligned`) that switch atomically to a 1-column stack (`stacked`) when keys or `--axm-value-min-measure` no longer fit. |
 | `data-axm-pair-row` | direct row inside `PairList` | A row container holding a key (`dt` or first child) and optional value (`dd` or second child). |
 | `data-axm-key-wrap="allow"` | a `PairList` | Opts into wrapping keys capped at `--axm-key-ceiling` (default `0.4`) instead of triggering the default all-or-nothing atomic stack when a key exceeds the ceiling. |
@@ -89,7 +91,7 @@ Every other attribute beginning `data-axm-` (such as `data-axm-level`, `data-axm
 
 `PairList` aligns multi-row key-value lists (such as API indexes or metadata tables) using CSS Grid `subgrid` without fixed `@container (min-width: 46rem)` breakpoints:
 
-- **CSS-first SSR defaults:** Renders safely as a 1-column stack before JavaScript runs. When registered, the coordinator publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track` from fit-invariant probes.
+- **CSS-first SSR defaults:** Renders safely as a 1-column stack before JavaScript runs. When registered, the coordinator observes inert single-line key mirrors inside `[data-axm-ruler="key-probes"]` through the shared `ResizeObserver` (zero synchronous `getBoundingClientRect()` forced reflows and zero inline-style mutation on live keys) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
 - **D4 Long-Key Policy:** Switches atomically to `stacked` whenever `maxKeyNatural > keyCeiling * slotWidth` or `maxKeyNatural + gap + valueMin > slotWidth` (`--axm-value-min-measure` defaults to `26ch`; `--axm-key-ceiling` defaults to `0.4`). Add `data-axm-key-wrap="allow"` to cap `--axm-pair-key-track` at `keyCeiling * slotWidth` and allow wrapped keys.
 - **Spacing:** Uses `--axm-gap-inline` and `--axm-gap-block`, integrating with `data-axm-attachment` and `--axm-space`.
 
@@ -119,7 +121,7 @@ Spacing follows nesting provisionally by default: a group's gap is one step larg
 
 Direct-child contract for `<axiomatic-layout>`:
 
-- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher" | "PairList" | "Shell" | "InlineSwitcher"`).
+- **One root group (or empty):** accepts either zero element children (idle until populated and `refresh()` is called) or a single root group (`data-axm="Stack" | "Shelf" | "Cluster" | "Switcher" | "Grid" | "PairList" | "Shell" | "InlineSwitcher"`).
 - **Strict validation:** multiple element children, non-whitespace bare text, a non-group single child, or `data-axm` placed on `<axiomatic-layout>` itself throw before mutating the DOM. Wrap sibling groups in an outer `data-axm="Stack"` or separate `<axiomatic-layout>` boundaries.
 - **Updates:** call `layout.refresh()` after populating an empty `<axiomatic-layout>`, swapping its root child, or editing group membership inside the existing root group.
 

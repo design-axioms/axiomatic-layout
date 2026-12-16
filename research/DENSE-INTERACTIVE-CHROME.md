@@ -114,7 +114,7 @@ Both seats unanimously converged on a **6-primitive minimal orthogonal basis** a
 | **`Cluster`** | Pure-CSS 1D | **Keep in core (fix coordinator bug)** | Irreducible greedy inline wrapping (`flex-wrap: wrap`). Remove from `authored-elements.ts` unwrapped row-summing; isolate via `data-axm-atom="container"` if placed inside a `Switcher`. |
 | **`Switcher`** | Adaptive 1D | **Keep in core** | Irreducible atomic row ↔ column fit decision on shared `ResizeObserver`. |
 | **`Grid`** | Adaptive 2D | **Keep in core** | Irreducible balanced, orphan-free equal-track 2D arrangement. |
-| **`PairList`** | Adaptive 2D (specialized) | **Keep in core (audit follow-up)** | Irreducible cross-row aligned key-track ↔ atomic stack fallback. Flag `pair-list.ts`'s `measureElementNaturalWidth` forced-reflow probe for replacement. |
+| **`PairList`** | Adaptive 2D (specialized) | **Keep in core (audited)** | Irreducible cross-row aligned key-track ↔ atomic stack fallback. Replaced `measureElementNaturalWidth` forced-reflow probe with inert `ResizeObserver` key-mirror probes inside `[data-axm-ruler="key-probes"]`. |
 | **`Lead`** | CSS recipe | **Demote from `Kind` → documented CSS recipe** | 4-line fixed-arity (`auto minmax(0, 1fr)`) hanging-indent pattern; doesn't need `Kind` registration or coordinator sums. |
 | **`RowList`** | Widget / recipe | **Retire from core `Kind`s** | Bundled tree indent, outer gaps, rails, dividers, row padding, and `:focus-visible` outlines (104 lines, 19% of `primitives.css`). Replace with documented dense-list recipes composing `Stack` + Color + Interaction. |
 

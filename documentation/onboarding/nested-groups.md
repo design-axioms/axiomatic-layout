@@ -2,13 +2,16 @@
 
 Once a single Switcher works in your app, you can compose multi-level hierarchies, choose how rows share spare space, isolate complex subtrees, and align key-value lists using the same `@design-axioms/layout` stylesheet and shared observer.
 
-## 1. Nesting `Stack`, `Shelf`, and `Switcher`
+## 1. The six core primitives (`Stack`, `Shelf`, `Cluster`, `Switcher`, `Grid`, `PairList`)
 
 Every group declares one `data-axm` arrangement:
 
-- **`Stack`** keeps its members in one vertical column.
-- **`Shelf`** keeps its members in one horizontal row, scrolling horizontally when narrower than its members.
-- **`Switcher`** puts all of its members in one row when they fit and all of them in one column otherwise.
+- **`Stack`** (pure CSS) keeps its members in one vertical column.
+- **`Shelf`** (pure CSS) keeps its members in one horizontal row, scrolling horizontally when narrower than its members.
+- **`Cluster`** (pure CSS) greedily wraps inline tags, chips, and compact actions (`flex-wrap: wrap`). Isolate a `Cluster` inside `data-axm-atom="container"` with `--axm-start-measure` if you place it inside a `Switcher` or `Grid`.
+- **`Switcher`** (adaptive 1D) puts all of its members in one row when they fit and all of them in one column otherwise.
+- **`Grid`** (adaptive 2D) lays out equal-track cards or stat tiles into balanced, orphan-free column counts (for example `6 → 3 → 2 → 1` instead of `5+1` or `4+2`), bounded by optional `data-axm-max-columns`.
+- **`PairList`** (adaptive 2D) aligns key-value rows across a shared CSS Grid `subgrid` key column whenever keys and values fit, and switches atomically to a 1-column stack otherwise.
 
 Nest a group directly inside another group whenever a subset of controls belongs together. Here, the primary action sits beside a secondary Switcher so the outer row can stack first while the secondary controls stay in one row until they also run out of space:
 
@@ -129,9 +132,35 @@ Use `data-axm="PairList"` for API symbol indexes, property tables, and metadata 
 </axiomatic-layout>
 ```
 
-- **CSS-first default:** Renders as a 1-column stack before JavaScript runs; registration publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
+- **CSS-first default:** Renders as a 1-column stack before JavaScript runs; registration observes inert single-line key mirrors through the shared `ResizeObserver` (without mutating live keys or forcing synchronous layout) and publishes `data-axm-pairs-layout="aligned" | "stacked"` and `--axm-pair-key-track`.
 - **Long-key ceiling:** By default, if the widest natural key exceeds `--axm-key-ceiling` (`0.4` of slot width) or leaves less than `--axm-value-min-measure` (`26ch`) for values, the whole list switches cleanly to `stacked`. Add `data-axm-key-wrap="allow"` on the `PairList` to cap the key track at the ceiling and wrap long keys instead.
 
 Try short vs. long identifiers and `data-axm-key-wrap="allow"` live in [Aligned Multi-Row Pairs](/studies/showcase/#specimen-5).
+
+## 5. Recipes outside the core primitives (dense trees & hanging leads)
+
+Two common interface patterns do **not** need custom `data-axm` primitives—writing them directly in CSS keeps the core primitive set small and avoids bundling product-specific chrome into layout:
+
+### Hanging-indent lead row (`Lead`)
+
+For a status dot, icon, or short label aligned beside wrapping text, use a 4-line CSS Grid:
+
+```css
+.lead-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--axm-gap-inline, 0.5rem);
+}
+```
+
+### Dense interactive trees and sidebars (2-edge full-bleed recipe)
+
+When single-line interactive rows sit at WCAG `24px` fine-pointer (or `44px` coarse-pointer) target floors with `12–13px` labels, the invisible hit-target and leading air already exceeds $1.2\times$ the glyph cap-height ($\rho_{\text{air}} > 1.2$). At that density, buying grouping with vertical whitespace makes lists feel sparse and detached. Instead:
+
+1. **Pack rows at `row-gap: 0px`** inside a flex column (or `Stack`), keeping `--row-min-block: 24px` (fine) and `44px` under `@media (pointer: coarse)`.
+2. **Keep rows full-bleed and indent via `padding-inline-start`** (`calc(8px + var(--depth, 0) * 16px)`) so focus rings, gutter marks, and trailing action columns stay on two clean outer edges.
+3. **Gate guide rails on multi-item branches (`k >= 2`)** using `:has(> .child:nth-child(2))::before` painted inside the reserved indent slot, so singleton rows never carry floating vertical lines that compete with active-selection bars.
+4. **Add an exit break only around expanded subtrees** (`.unit:has(> .children) { margin-block: 4px; }`) so flat leaf peers pack contiguously while expanded branches stay distinct from the next peer.
 
 [Next: Shells, overflow, and inline breaking](shells-and-overflow.md).
