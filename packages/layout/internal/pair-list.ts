@@ -426,7 +426,8 @@ export function createPairList({
     // Pausing live-key observation while `aligned` + `key-wrap="allow"` preserves
     // the unwrapped `obs.inline` widths and lets CSS Grid `fit-content(ceiling)`
     // wrap and unwrap keys smoothly with zero feedback loops; leaving that mode
-    // (or calling `refresh()` after adding new keys) resumes live observation.
+    // schedules live re-observation on the next animation frame (and newly added
+    // keys still report once).
     // Under `data-axm-key-wrap="allow"`, publish the ceiling cap as a `<length>`
     // so CSS Grid `fit-content(var(--axm-pair-key-track))` caps long keys at
     // `ceiling` while letting keys unwrap smoothly to their true natural width

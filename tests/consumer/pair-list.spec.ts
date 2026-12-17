@@ -414,9 +414,9 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   expect(unwrapResult.wideWidth).toBeGreaterThan(unwrapResult.narrowWidth);
   expect(unwrapResult.wideHeight).toBeLessThan(unwrapResult.narrowHeight);
 
-  // 3. Live DOM mutation & key typography changes (via MutationObserver) update key width
-  // through ResizeObserver probes without ever calling getBoundingClientRect() on live keys
-  // or mutating live inline longhands.
+  // 3. Live DOM and key typography changes report natively through direct live-key
+  // ResizeObserver observation without calling getBoundingClientRect() or mutating
+  // live inline longhands.
   const swapList = page.locator("#pl-swap");
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
   expect(
@@ -437,7 +437,7 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
     };
   });
 
-  // Value-only (<dd>) mutations do not rebuild inert key mirrors or trigger forced reflow.
+  // Value-only (<dd>) mutations do not trigger forced reflow or perturb layout.
   await swapList.evaluate((el) => {
     const dd = el.querySelector("dd")!;
     dd.textContent = "Updated value text only";

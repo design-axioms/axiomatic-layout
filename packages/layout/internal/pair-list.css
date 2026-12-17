@@ -39,7 +39,7 @@
    plain `<length>` token while preventing narrow-to-wide latching. */
 [data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"] {
   grid-template-columns:
-    fit-content(var(--axm-pair-key-track, max-content))
+    fit-content(var(--axm-pair-key-track, 40%))
     minmax(0, 1fr);
 }
 
