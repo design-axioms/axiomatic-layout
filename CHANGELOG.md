@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-17)
+
+* @design-axioms/layout 0.1.0-alpha.17 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#64](https://github.com/design-axioms/axiomatic-layout/pull/64) Observe PairList keys directly with ResizeObserver and document the six core primitives ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-15)
 
 * @design-axioms/layout 0.1.0-alpha.16 (minor)
