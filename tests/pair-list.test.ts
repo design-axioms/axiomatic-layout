@@ -114,10 +114,6 @@ class PairFakeWindow extends FakeWindow {
   getComputedStyle(el: unknown) {
     const map = this.computedProps.get(el);
     return {
-      fontSize: map?.get("fontSize") ?? "16px",
-      fontFamily: map?.get("fontFamily") ?? "sans-serif",
-      fontWeight: map?.get("fontWeight") ?? "400",
-      letterSpacing: map?.get("letterSpacing") ?? "0px",
       getPropertyValue(name: string) {
         return map?.get(name) ?? "";
       },
@@ -154,6 +150,19 @@ function makePairList(doc: PairFakeDocument, keys: readonly number[]) {
   return { dl, dts, rows };
 }
 
+function liveKeyElements(dl: PairFakeElement): PairFakeElement[] {
+  const keys: PairFakeElement[] = [];
+  for (const child of dl.children) {
+    if (!child.hasAttribute("data-axm-pair-row")) continue;
+    if (child.hasAttribute("hidden")) continue;
+    const dt = child.children.find((c) => c.localName === "dt") as
+      PairFakeElement | undefined;
+    if (!dt || dt.hasAttribute("hidden")) continue;
+    keys.push(dt);
+  }
+  return keys;
+}
+
 function deliverPairList(
   observer: Deliveries,
   dl: PairFakeElement,
@@ -162,13 +171,13 @@ function deliverPairList(
     gap = 20,
     valueMin = 208,
     ceiling = 400,
-    font = 800,
+    keys,
   }: {
     slot?: number;
     gap?: number;
     valueMin?: number;
     ceiling?: number;
-    font?: number;
+    keys?: readonly number[];
   } = {},
 ) {
   const slotHolder = dl.children.find(
@@ -186,24 +195,40 @@ function deliverPairList(
   const ceilingProbe = ruler.children.find(
     (c) => c.getAttribute("data-axm-ruler") === "ceiling",
   )!;
-  const fontProbe = ruler.children.find(
-    (c) => c.getAttribute("data-axm-ruler") === "font",
-  )!;
+  const liveKeys = liveKeyElements(dl);
+  const keyReports: Array<[FakeElement, number, number]> = liveKeys.map(
+    (dt, i) => {
+      const w = keys?.[i] ?? dt.naturalWidth;
+      return [dt, w, w > 0 ? 20 : 0];
+    },
+  );
 
   observer.deliver(
     [deepest(slotHolder), slot, 0],
     [gapRow, gap, gap > 0 ? 1 : 0],
     [valueMinProbe, valueMin, valueMin > 0 ? 1 : 0],
     [ceilingProbe, ceiling, ceiling > 0 ? 1 : 0],
-    [fontProbe, font, font > 0 ? 1 : 0],
+    ...keyReports,
   );
 }
 
-test("PairList aligns short keys below 46rem and stacks atomically on D4 long keys", () => {
+test("PairList aligns short keys below 46rem and stacks atomically on D4 long keys via direct ResizeObserver on live keys", () => {
   const doc = new PairFakeDocument();
   const { dl, dts } = makePairList(doc, [40, 120, 140]);
   const reg = registerAuthoredComposition(dl as unknown as HTMLElement);
   const observer = Deliveries.created.at(-1)!;
+
+  // Live keys are observed directly without cloning any mirror nodes.
+  for (const dt of dts) assert.equal(observer.targets.has(dt), true);
+  const ruler = dl.children.find(
+    (c) => c.getAttribute("data-axm-mechanical") === "ruler",
+  )!;
+  assert.equal(
+    ruler.children.some(
+      (c) => c.getAttribute("data-axm-ruler") === "key-probes",
+    ),
+    false,
+  );
 
   // Below 46rem (736px): at 720px, maxKey=140 <= 0.4*720=288 and 140+20+208=368 <= 720 -> aligned.
   deliverPairList(observer, dl, {
@@ -234,10 +259,10 @@ test("PairList aligns short keys below 46rem and stacks atomically on D4 long ke
   assert.equal(dl.getAttribute(pairsLayoutAttribute), "stacked");
   assert.equal(dl.style.getPropertyValue("--axm-pair-key-track"), "");
 
-  // Key measurements were cached across all resize deliveries (only measured once).
-  assert.equal(dts[0]!.measureCount, 1);
-  assert.equal(dts[1]!.measureCount, 1);
-  assert.equal(dts[2]!.measureCount, 1);
+  // Zero synchronous getBoundingClientRect() forced-reflow reads on any key element.
+  assert.equal(dts[0]!.measureCount, 0);
+  assert.equal(dts[1]!.measureCount, 0);
+  assert.equal(dts[2]!.measureCount, 0);
 
   reg.dispose();
   assert.equal(dl.hasAttribute(pairsLayoutAttribute), false);
@@ -288,17 +313,11 @@ test("PairList enforces D4 long-key atomic stack and data-axm-key-wrap='allow' c
   reg.dispose();
 });
 
-test("PairList invalidates cached key widths on font change and refresh(), and supports percentage ceiling fallback", () => {
+test("PairList updates directly from live-key ResizeObserver reports, handles empty/repopulate cleanly, and supports percentage ceiling fallback", () => {
   const doc = new PairFakeDocument();
-  const { dl, dts } = makePairList(doc, [100]);
+  const { dl, dts, rows } = makePairList(doc, [100]);
   // Simulate invalid CSS calc() for ceiling probe (45%) falling back to computed property.
-  doc.computedProps.set(
-    dl,
-    new Map([
-      ["--axm-key-ceiling", "45%"],
-      ["fontSize", "16px"],
-    ]),
-  );
+  doc.computedProps.set(dl, new Map([["--axm-key-ceiling", "45%"]]));
   const reg = registerAuthoredComposition(dl as unknown as HTMLElement);
   const observer = Deliveries.created.at(-1)!;
 
@@ -307,30 +326,52 @@ test("PairList invalidates cached key widths on font change and refresh(), and s
     gap: 20,
     valueMin: 200,
     ceiling: 0,
+    keys: [100],
   });
   // 0.45 * 500 = 225 >= 100 and 100 + 20 + 200 = 320 <= 500 -> aligned.
   assert.equal(dl.getAttribute(pairsLayoutAttribute), "aligned");
-  assert.equal(dts[0]!.measureCount, 1);
+  assert.equal(dts[0]!.measureCount, 0);
 
-  // Font probe change invalidates key width cache.
-  dts[0]!.naturalWidth = 240;
+  // Font load or typography change updates the live key's ResizeObserver report directly.
   deliverPairList(observer, dl, {
     slot: 500,
     gap: 20,
     valueMin: 200,
     ceiling: 0,
-    font: 1000,
+    keys: [240],
   });
-  assert.equal(dts[0]!.measureCount, 2);
+  assert.equal(dts[0]!.measureCount, 0);
   // 240 > 0.45 * 500 (225) -> stacked.
   assert.equal(dl.getAttribute(pairsLayoutAttribute), "stacked");
 
-  // Explicit refresh() invalidates key width cache.
-  dts[0]!.naturalWidth = 220;
-  reg.refresh();
-  assert.equal(dts[0]!.measureCount, 3);
+  // Shrinking key width restores alignment.
+  deliverPairList(observer, dl, {
+    slot: 500,
+    gap: 20,
+    valueMin: 200,
+    ceiling: 0,
+    keys: [220],
+  });
   assert.equal(dl.getAttribute(pairsLayoutAttribute), "aligned");
   assert.equal(dl.style.getPropertyValue("--axm-pair-key-track"), "220px");
+
+  // Emptying and repopulating identical rows in the same task re-observes the
+  // key (causing ResizeObserver to deliver a fresh initial observation).
+  rows[0]!.remove();
+  reg.refresh();
+  assert.equal(observer.targets.has(dts[0]!), false);
+  dl.append(rows[0]!);
+  reg.refresh();
+  assert.equal(observer.targets.has(dts[0]!), true);
+  // Simulate ResizeObserver's guaranteed initial observation for the newly observed target.
+  deliverPairList(observer, dl, {
+    slot: 300,
+    gap: 20,
+    valueMin: 200,
+    ceiling: 0,
+    keys: [220],
+  });
+  assert.equal(dl.getAttribute(pairsLayoutAttribute), "stacked");
 
   reg.dispose();
 });
@@ -461,7 +502,7 @@ test("PairList works with Stack/Shelf/Switcher without creating MutationObserver
   ctrl.dispose();
 });
 
-test("PairList nested directly inside a Switcher invalidates its own requirement and preserves authored inline styles", () => {
+test("PairList nested directly inside a Switcher invalidates its own requirement and never mutates live key styles", () => {
   const doc = new PairFakeDocument();
   const switcher = doc.createElement("div");
   switcher.setAttribute("data-axm", "Switcher");
@@ -503,9 +544,6 @@ test("PairList nested directly inside a Switcher invalidates its own requirement
   const dlCeiling = dlRuler.children.find(
     (c) => c.getAttribute("data-axm-ruler") === "ceiling",
   )!;
-  const dlFont = dlRuler.children.find(
-    (c) => c.getAttribute("data-axm-ruler") === "font",
-  )!;
 
   // 500px Switcher containing 100px atom + 16px gap + PairList with 400px key -> 516px > 500px -> column.
   observer.deliver(
@@ -515,12 +553,13 @@ test("PairList nested directly inside a Switcher invalidates its own requirement
     [dlGap, 20, 1],
     [dlValueMin, 200, 1],
     [dlCeiling, 400, 1],
-    [dlFont, 800, 1],
+    [dts[0]!, 400, 20],
     [switcherSlot, 500, 0],
     [dlSlot, 500, 0],
   );
   assert.equal(switcher.getAttribute("data-axm-arrangement"), "column");
-  // Authored white-space-collapse longhand style is preserved verbatim after measurement.
+  assert.equal(dts[0]!.measureCount, 0);
+  // Authored white-space-collapse longhand style is never mutated.
   assert.equal(
     dts[0]!.getAttribute("style"),
     "white-space-collapse: preserve; color: red",
@@ -530,7 +569,8 @@ test("PairList nested directly inside a Switcher invalidates its own requirement
   observer.deliver([switcherSlot, 516, 0]);
   assert.equal(switcher.getAttribute("data-axm-arrangement"), "row");
 
-  // Even standalone PairList keeps its slot target strictly deeper than its own ruler probes.
+  // Even standalone PairList keeps its slot target strictly deeper than both its
+  // ruler probes and its observed live keys (`dt` sits at `own + 2`).
   const standalone = makePairList(doc, [80]);
   const standaloneReg = registerAuthoredComposition(
     standalone.dl as unknown as HTMLElement,
@@ -545,10 +585,8 @@ test("PairList nested directly inside a Switcher invalidates its own requirement
       (c) => c.getAttribute("data-axm-mechanical") === "slot",
     )!,
   );
-  const standaloneValueMin = standalone.dl.children
-    .find((c) => c.getAttribute("data-axm-mechanical") === "ruler")!
-    .children.find((c) => c.getAttribute("data-axm-ruler") === "value-min")!;
-  assert.ok(domDepth(standaloneSlot) > domDepth(standaloneValueMin));
+  const standaloneKey = standalone.dts[0]!;
+  assert.ok(domDepth(standaloneSlot) > domDepth(standaloneKey));
   standaloneReg.dispose();
 
   reg.dispose();

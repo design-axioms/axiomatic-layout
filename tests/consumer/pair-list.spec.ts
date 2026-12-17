@@ -285,7 +285,138 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
   await expect(outer).toHaveAttribute("data-axm-arrangement", "column");
   await expect(nested).toHaveAttribute("data-axm-pairs-layout", "stacked");
 
-  // 3. Live DOM mutation & key typography changes (via MutationObserver) update key width and preserve inline longhands.
+  // 2b. Direct-child key typography selectors, custom elements inside keys (constructed
+  //     exactly once — never cloned!), and empty->repopulate refresh cycles all settle cleanly.
+  const liveContractResult = await page.evaluate(async () => {
+    let constructions = 0;
+    let connections = 0;
+    if (!customElements.get("test-key-badge")) {
+      customElements.define(
+        "test-key-badge",
+        class extends HTMLElement {
+          constructor() {
+            super();
+            constructions++;
+          }
+          connectedCallback() {
+            connections++;
+            if (!this.textContent) this.textContent = "badge";
+          }
+        },
+      );
+    }
+
+    const style = document.createElement("style");
+    style.textContent = `#pl-direct-child > [data-axm-pair-row] > dt { font-size: 32px; }`;
+    document.head.append(style);
+
+    const host = document.createElement("div");
+    host.className = "host";
+    host.style.inlineSize = "480px";
+    host.innerHTML = `
+      <axiomatic-layout id="pl-direct-boundary">
+        <dl id="pl-direct-child" data-axm="PairList">
+          <div data-axm-pair-row>
+            <dt><test-key-badge>longDirectChildKey</test-key-badge></dt>
+            <dd>Direct-child selector typography must trigger atomic stack.</dd>
+          </div>
+        </dl>
+      </axiomatic-layout>`;
+    document.body.append(host);
+
+    const raf = () =>
+      new Promise<void>((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => r())),
+      );
+    await raf();
+
+    const dl = host.querySelector<HTMLElement>("#pl-direct-child")!;
+    const boundary = host.querySelector<HTMLElement & { refresh(): void }>(
+      "#pl-direct-boundary",
+    )!;
+    const layoutWithDirectChild = dl.getAttribute("data-axm-pairs-layout");
+
+    // Empty and repopulate identical row in one synchronous task, then shrink host.
+    const row = dl.querySelector<HTMLElement>("[data-axm-pair-row]")!;
+    row.remove();
+    boundary.refresh();
+    dl.append(row);
+    boundary.refresh();
+    // Shrink font so it aligns at 480px, then narrow host to 220px so it must stack again.
+    style.textContent = `#pl-direct-child > [data-axm-pair-row] > dt { font-size: 14px; }`;
+    await raf();
+    const afterRepopulateWide = dl.getAttribute("data-axm-pairs-layout");
+    host.style.inlineSize = "220px";
+    await raf();
+    const afterRepopulateNarrow = dl.getAttribute("data-axm-pairs-layout");
+
+    host.remove();
+    style.remove();
+    return {
+      constructions,
+      connections,
+      layoutWithDirectChild,
+      afterRepopulateWide,
+      afterRepopulateNarrow,
+    };
+  });
+  expect(liveContractResult.constructions).toBe(1);
+  // Connected once on initial mount, once on re-append of the exact same live node (never cloned).
+  expect(liveContractResult.connections).toBe(2);
+  expect(liveContractResult.layoutWithDirectChild).toBe("stacked");
+  expect(liveContractResult.afterRepopulateWide).toBe("aligned");
+  expect(liveContractResult.afterRepopulateNarrow).toBe("stacked");
+
+  // 2c. Wide-to-narrow and narrow-to-wide under `data-axm-key-wrap="allow"` unwraps
+  //     a previously wrapped multi-word key back to its natural width (zero latching).
+  const unwrapResult = await page.evaluate(async () => {
+    // Make sure the narrow host genuinely wraps the key (so ceiling < natural width),
+    // then widen well past natural width / 0.4 so the key unwraps onto one line
+    // regardless of OS/font metrics (Ubuntu Liberation/DejaVu vs macOS SF Pro).
+    const host = document.createElement("div");
+    host.className = "host";
+    host.style.inlineSize = "520px";
+    host.innerHTML = `
+      <axiomatic-layout>
+        <dl id="pl-unwrap" data-axm="PairList" data-axm-key-wrap="allow">
+          <div data-axm-pair-row>
+            <dt>alpha beta gamma delta epsilon zeta eta theta</dt>
+            <dd>Value description alongside a multi-word wrappable key.</dd>
+          </div>
+        </dl>
+      </axiomatic-layout>`;
+    document.body.append(host);
+    const raf = () =>
+      new Promise<void>((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => r())),
+      );
+    await raf();
+    const dl = host.querySelector<HTMLElement>("#pl-unwrap")!;
+    const dt = dl.querySelector<HTMLElement>("dt")!;
+    const narrowRect = dt.getBoundingClientRect();
+    const narrowLayout = dl.getAttribute("data-axm-pairs-layout");
+    host.style.inlineSize = "1400px";
+    await raf();
+    const wideRect = dt.getBoundingClientRect();
+    const wideLayout = dl.getAttribute("data-axm-pairs-layout");
+    host.remove();
+    return {
+      narrowLayout,
+      wideLayout,
+      narrowWidth: narrowRect.width,
+      wideWidth: wideRect.width,
+      narrowHeight: narrowRect.height,
+      wideHeight: wideRect.height,
+    };
+  });
+  expect(unwrapResult.narrowLayout).toBe("aligned");
+  expect(unwrapResult.wideLayout).toBe("aligned");
+  expect(unwrapResult.wideWidth).toBeGreaterThan(unwrapResult.narrowWidth);
+  expect(unwrapResult.wideHeight).toBeLessThan(unwrapResult.narrowHeight);
+
+  // 3. Live DOM and key typography changes report natively through direct live-key
+  // ResizeObserver observation without calling getBoundingClientRect() or mutating
+  // live inline longhands.
   const swapList = page.locator("#pl-swap");
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
   expect(
@@ -293,6 +424,25 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
       el.querySelector("dt")!.getAttribute("style"),
     ),
   ).toBe("white-space-collapse: preserve");
+
+  // Instrument live key getBoundingClientRect() to assert zero forced-reflow reads during
+  // live text/class/style mutations and value (<dd>) edits.
+  await swapList.evaluate((el) => {
+    const dt = el.querySelector("dt")!;
+    (window as unknown as { __dtRectReads: number }).__dtRectReads = 0;
+    const orig = dt.getBoundingClientRect.bind(dt);
+    dt.getBoundingClientRect = () => {
+      (window as unknown as { __dtRectReads: number }).__dtRectReads++;
+      return orig();
+    };
+  });
+
+  // Value-only (<dd>) mutations do not trigger forced reflow or perturb layout.
+  await swapList.evaluate((el) => {
+    const dd = el.querySelector("dd")!;
+    dd.textContent = "Updated value text only";
+  });
+  await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "aligned");
 
   // Changing key typography via class invalidates cached key width without refresh().
   await swapList.evaluate((el) => {
@@ -313,6 +463,11 @@ test("PairList integrates with data-axm-attachment, container nesting, live muta
     dt.style.fontSize = "44px";
   });
   await expect(swapList).toHaveAttribute("data-axm-pairs-layout", "stacked");
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __dtRectReads: number }).__dtRectReads,
+    ),
+  ).toBe(0);
 
   // PairList inside data-axm="Switcher" data-axm-allocation="grow" shares extra row space.
   const growSwitcher = page.locator("#pl-grow-switcher");

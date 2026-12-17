@@ -592,38 +592,36 @@ pre,
 }
 
 .shell-topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
   padding: 10px 32px 10px 18px;
   border-bottom: 1px solid var(--axm-border-decorative);
 }
 
 .shell-topbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   inline-size: 100%;
   min-inline-size: 0;
 }
 
-.shell-topbar-left {
-  display: flex;
+.shell-topbar-row[data-axm-arrangement="row"] {
   align-items: center;
-  gap: 10px;
-  flex: none;
+  justify-content: space-between;
+}
+
+.shell-topbar-left {
+  align-items: center;
 }
 
 .shell-topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-inline-size: 0;
-  flex: 1 1 auto;
+  align-items: center;
+  --axm-start-measure: 10rem;
+}
+
+.shell-topbar-row[data-axm-arrangement="row"] > .shell-topbar-right {
   justify-content: flex-end;
+}
+
+.shell-topbar-right[data-axm-arrangement="column"] {
+  align-items: flex-start;
 }
 
 .shell-icon-btn {
@@ -671,30 +669,18 @@ pre,
 
 .shell-sections-wrap {
   min-inline-size: 0;
-  flex: 1 1 auto;
-  display: flex;
-  justify-content: flex-end;
 }
 
 .shell-sections-wrap[hidden] {
   display: none;
 }
 
-.shell-sections-wrap > axiomatic-layout {
-  inline-size: 100%;
-}
-
-.shell-sections[data-axm-arrangement="row"] {
-  justify-content: flex-end;
-}
-
 .shell-sections[data-axm-arrangement="column"] {
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .shell-sections-more {
   column-gap: 10px;
-  justify-content: flex-end;
 }
 
 .shell-sections-link {

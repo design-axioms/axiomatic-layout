@@ -263,6 +263,56 @@ test.describe("Living Architecture Showcase", () => {
       "true (0 clones)",
     );
 
+    // Topbar controls must never overlap at narrow or intermediate widths.
+    for (const width of [360, 480, 620, 820, 1120]) {
+      await page.evaluate((w) => {
+        const slider = document.querySelector<HTMLInputElement>(
+          "#specimen-4 [data-width-slider]",
+        )!;
+        slider.value = String(w);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }, width);
+      await page.evaluate(
+        () =>
+          new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          ),
+      );
+      const overlap = await page.evaluate(() => {
+        const topbar = document.querySelector<HTMLElement>(
+          "#specimen-4 .shell-topbar",
+        )!;
+        const controls = Array.from(
+          topbar.querySelectorAll<HTMLElement>("a, button"),
+        ).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && !el.closest("[hidden]");
+        });
+        const hits: string[] = [];
+        for (let i = 0; i < controls.length; i++) {
+          const a = controls[i]!.getBoundingClientRect();
+          for (let j = i + 1; j < controls.length; j++) {
+            const b = controls[j]!.getBoundingClientRect();
+            const dx = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const dy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (dx > 1 && dy > 1) {
+              hits.push(
+                `${controls[i]!.textContent?.trim()} overlaps ${controls[j]!.textContent?.trim()}`,
+              );
+            }
+          }
+        }
+        return {
+          hits,
+          overflow: topbar.scrollWidth > topbar.clientWidth + 1,
+        };
+      });
+      expect(overlap, `topbar collision at ${width}px`).toEqual({
+        hits: [],
+        overflow: false,
+      });
+    }
+
     // Focus continuity across docked <-> disclosed transitions:
     // Focusing a link inside the docked primary nav and shrinking to disclosed
     // (without blurring the link by clicking another button) keeps the popover

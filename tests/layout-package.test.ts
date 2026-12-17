@@ -568,13 +568,15 @@ test("the packed stylesheet styles everything the packed adapter adds, and dispo
     const pairReg = registerAuthoredComposition(pairList);
     observer.deliver(
       ...[...observer.targets].map((target) =>
-        target.getAttribute("data-axm-ruler") === "ceiling"
-          ? [target, 400, 1]
-          : target.getAttribute("data-axm-ruler") === "value-min"
-            ? [target, 200, 1]
-            : within(target, "ruler")
-              ? [target, 20, 1]
-              : [target, 600, 0],
+        target === dt
+          ? [target, 100, 20]
+          : target.getAttribute("data-axm-ruler") === "ceiling"
+            ? [target, 400, 1]
+            : target.getAttribute("data-axm-ruler") === "value-min"
+              ? [target, 200, 1]
+              : within(target, "ruler")
+                ? [target, 20, 1]
+                : [target, 600, 0],
       ),
     );
     assert.equal(pairList.getAttribute("data-axm-pairs-layout"), "aligned");

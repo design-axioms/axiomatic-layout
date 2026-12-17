@@ -4,9 +4,12 @@
  *
  * CSS-first SSR defaults lay out a safe 1-column stack before JavaScript runs.
  * Once registered, a zero-height `[data-axm-mechanical="slot"]` probe reports
- * available inline space and a `[data-axm-mechanical="ruler"]` probe reports
- * inline gap, `--axm-value-min-measure`, `--axm-key-ceiling`, and font metrics
- * through the document's shared `SwitcherCoordinator`.
+ * available inline space, a `[data-axm-mechanical="ruler"]` probe reports
+ * inline gap, `--axm-value-min-measure`, and `--axm-key-ceiling`, and each
+ * live key element's border box is observed directly through the document's
+ * shared `SwitcherCoordinator` `ResizeObserver`—with zero DOM cloning, zero
+ * live inline-style mutation, and zero synchronous `getBoundingClientRect()`
+ * forced reflows.
  *
  * @internal Owned by `authored-elements.ts`; not exported from the package
  * entry.
@@ -35,7 +38,7 @@ export interface PairListController {
   placeSlot(own: number, depth: number): boolean;
   /** Minimum inline requirement if nested directly inside an unisolated Switcher. */
   requirement(): number | undefined;
-  /** Invalidates cached key measurements and re-attaches probes if moved. */
+  /** Re-syncs observed live keys and re-attaches mechanical probes if moved. */
   refresh(): void;
   /** Stops observing and removes all mechanical probes and published attributes. */
   dispose(): void;
@@ -45,6 +48,13 @@ export interface PairListOptions {
   readonly element: HTMLElement;
   readonly coordinator: SwitcherCoordinator;
   readonly onRequirementChange?: () => void;
+}
+
+interface ObservedKey {
+  inline: number | undefined;
+  /** Whether this live key has reported a border-box size since registration. */
+  reported: boolean;
+  stop: (() => void) | undefined;
 }
 
 function setStyleProperty(
@@ -81,45 +91,36 @@ function keyElementOf(row: Element): Element | undefined {
   return fallback;
 }
 
-function measureElementNaturalWidth(
-  element: Element,
-  beforeStyleWrite?: () => void,
-  afterStyleWrite?: () => void,
-): number {
-  const rectFn = (element as Partial<HTMLElement>).getBoundingClientRect;
-  if (typeof rectFn !== "function") return 0;
-  const style = (element as Partial<HTMLElement>).style;
-  if (!style) return rectFn.call(element).width;
-
-  const prevStyleAttr = element.getAttribute("style");
-  beforeStyleWrite?.();
-  try {
-    style.setProperty("white-space", "nowrap", "important");
-    style.setProperty("inline-size", "max-content", "important");
-    style.setProperty("max-inline-size", "none", "important");
-    return rectFn.call(element).width;
-  } finally {
-    if (prevStyleAttr === null) element.removeAttribute("style");
-    else element.setAttribute("style", prevStyleAttr);
-    afterStyleWrite?.();
+function isMechanicalNode(node: Node | null): boolean {
+  for (let cur: Node | null = node; cur; cur = cur.parentNode) {
+    if (
+      cur.nodeType === 1 &&
+      (cur as Element).hasAttribute(mechanicalAttribute)
+    ) {
+      return true;
+    }
   }
+  return false;
 }
 
 function isMechanicalOnlyMutation(record: MutationRecord): boolean {
+  if (isMechanicalNode(record.target)) return true;
   if (record.type !== "childList") return false;
   for (const node of Array.from(record.addedNodes)) {
     if (
       node.nodeType !== 1 ||
       !(node as Element).hasAttribute(mechanicalAttribute)
-    )
+    ) {
       return false;
+    }
   }
   for (const node of Array.from(record.removedNodes)) {
     if (
       node.nodeType !== 1 ||
       !(node as Element).hasAttribute(mechanicalAttribute)
-    )
+    ) {
       return false;
+    }
   }
   return record.addedNodes.length > 0 || record.removedNodes.length > 0;
 }
@@ -137,10 +138,9 @@ export function createPairList({
   let gapPx: number | undefined;
   let valueMinPx: number | undefined;
   let ceilingRatio: number | undefined;
-  let fontProbePx: number | undefined;
-  let cachedMaxKeyNatural = 0;
-  let cachedFontSignature = "";
-  let keyCacheDirty = true;
+  let keyObservationPaused = false;
+  let resumeKeyObservationRaf: number | undefined;
+  const observedKeys = new Map<Element, ObservedKey>();
 
   let slot:
     | {
@@ -160,39 +160,200 @@ export function createPairList({
     return el;
   }
 
-  function currentFontSignature(): string {
-    if (typeof view?.getComputedStyle !== "function") return "";
-    const cs = view.getComputedStyle(element);
-    return `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}|${cs.letterSpacing}`;
+  function currentActiveKeyElements(): Set<Element> {
+    const next = new Set<Element>();
+    for (const child of Array.from(element.children)) {
+      if (!child.hasAttribute(pairRowAttribute)) continue;
+      if (child.hasAttribute("hidden")) continue;
+      const keyEl = keyElementOf(child);
+      if (!keyEl || keyEl.hasAttribute("hidden")) continue;
+      next.add(keyEl);
+    }
+    return next;
+  }
+
+  function startObservingKey(keyEl: Element, obs: ObservedKey): void {
+    if (obs.stop) return;
+    obs.stop = coordinator.measure(
+      keyEl,
+      (entry) => {
+        const size = entry.borderBoxSize[0] ?? entry.contentBoxSize[0];
+        if (!size) return;
+        const rendered = size.inlineSize > 0 || size.blockSize > 0;
+        const next = rendered ? size.inlineSize : undefined;
+        // If this key was only observed briefly to collect an initial report
+        // while `aligned` + `key-wrap="allow"` is active, unobserve it again
+        // immediately so subsequent slot resizes cannot create a shallower-target
+        // ResizeObserver loop.
+        if (keyObservationPaused) {
+          obs.stop?.();
+          obs.stop = undefined;
+        }
+        if (obs.reported && next === obs.inline) return;
+        obs.reported = true;
+        obs.inline = next;
+        onRequirementChange?.();
+        startMeasureDecision.invalidate();
+        decision.invalidate();
+      },
+      { box: "border-box" },
+    );
+  }
+
+  function cancelPendingResume(): void {
+    if (resumeKeyObservationRaf === undefined) return;
+    if (typeof view?.cancelAnimationFrame === "function") {
+      view.cancelAnimationFrame(resumeKeyObservationRaf);
+    }
+    resumeKeyObservationRaf = undefined;
+  }
+
+  function setKeyObservationPaused(paused: boolean): void {
+    if (keyObservationPaused === paused) return;
+    keyObservationPaused = paused;
+    cancelPendingResume();
+    if (paused) {
+      for (const obs of observedKeys.values()) {
+        obs.stop?.();
+        obs.stop = undefined;
+      }
+      return;
+    }
+    const resume = () => {
+      resumeKeyObservationRaf = undefined;
+      if (disposed || keyObservationPaused) return;
+      for (const [keyEl, obs] of observedKeys) {
+        startObservingKey(keyEl, obs);
+      }
+    };
+    // Deferring re-observation to the next animation frame guarantees we never
+    // call `ResizeObserver.observe(dt)` (depth `own + 2`) synchronously inside a
+    // `slot` ResizeObserver delivery (depth `own + 3`), which WebKit reports as
+    // `ResizeObserver loop completed with undelivered notifications`.
+    if (typeof view?.requestAnimationFrame === "function") {
+      resumeKeyObservationRaf = view.requestAnimationFrame(resume);
+    } else {
+      resume();
+    }
+  }
+
+  function syncObservedKeys(): boolean {
+    const active = currentActiveKeyElements();
+    let changed = false;
+    for (const [keyEl, obs] of observedKeys) {
+      if (!active.has(keyEl)) {
+        obs.stop?.();
+        observedKeys.delete(keyEl);
+        changed = true;
+      }
+    }
+    for (const keyEl of active) {
+      if (observedKeys.has(keyEl)) continue;
+      const obs: ObservedKey = {
+        inline: undefined,
+        reported: false,
+        stop: undefined,
+      };
+      if (!keyObservationPaused) startObservingKey(keyEl, obs);
+      observedKeys.set(keyEl, obs);
+      changed = true;
+    }
+    // If new keys were added while observation was paused (under `aligned` +
+    // `key-wrap="allow"`), resume observation briefly so the newly added keys
+    // report their sizes instead of stalling `resolvedMaxKey()`.
+    if (keyObservationPaused && changed) {
+      for (const [keyEl, obs] of observedKeys) {
+        if (!obs.reported) startObservingKey(keyEl, obs);
+      }
+    }
+    return changed;
+  }
+
+  function resolvedMaxKey(): number | undefined {
+    if (observedKeys.size === 0) return 0;
+    let max = 0;
+    for (const obs of observedKeys.values()) {
+      if (!obs.reported) return undefined;
+      if (obs.inline !== undefined && obs.inline > max) max = obs.inline;
+    }
+    return max;
+  }
+
+  function currentRequirement(): number | undefined {
+    if (gapPx === undefined || valueMinPx === undefined) return undefined;
+    const maxKey = resolvedMaxKey();
+    if (maxKey === undefined) return undefined;
+    return Math.ceil(Math.max(maxKey, valueMinPx));
+  }
+
+  function resolveKeyCeiling(): number {
+    if (ceilingRatio !== undefined && ceilingRatio > 0) {
+      return Math.min(1, ceilingRatio);
+    }
+    if (typeof view?.getComputedStyle === "function") {
+      return parseKeyCeiling(
+        view.getComputedStyle(element).getPropertyValue(keyCeilingProperty),
+      );
+    }
+    return defaultKeyCeiling;
   }
 
   function classifyMutations(records: readonly MutationRecord[]): {
     relevant: boolean;
-    keysAffected: boolean;
+    membershipChanged: boolean;
   } {
     let relevant = false;
-    let keysAffected = false;
+    let membershipChanged = false;
     for (const record of records) {
       if (isMechanicalOnlyMutation(record)) continue;
-      relevant = true;
-      if (
-        record.type === "attributes" &&
-        record.target === element &&
-        record.attributeName === keyWrapAttribute
-      ) {
+      if (record.target === element) {
+        if (record.type === "childList") {
+          relevant = true;
+          membershipChanged = true;
+        } else if (
+          record.type === "attributes" &&
+          (record.attributeName === keyWrapAttribute ||
+            record.attributeName === "style")
+        ) {
+          relevant = true;
+        }
         continue;
       }
-      keysAffected = true;
+      if (
+        record.target.nodeType === 1 &&
+        record.target.parentNode === element &&
+        (record.target as Element).hasAttribute(pairRowAttribute)
+      ) {
+        if (
+          record.type === "childList" ||
+          (record.type === "attributes" && record.attributeName === "hidden")
+        ) {
+          relevant = true;
+          membershipChanged = true;
+        }
+        continue;
+      }
+      if (
+        record.type === "attributes" &&
+        record.attributeName === "hidden" &&
+        record.target.nodeType === 1 &&
+        record.target.parentNode?.nodeType === 1 &&
+        record.target.parentNode.parentNode === element &&
+        (record.target.parentNode as Element).hasAttribute(pairRowAttribute)
+      ) {
+        relevant = true;
+        membershipChanged = true;
+      }
     }
-    return { relevant, keysAffected };
+    return { relevant, membershipChanged };
   }
 
   function flushPendingMutations(): void {
     if (!mo) return;
     const pending = mo.takeRecords();
     if (pending.length === 0) return;
-    const { keysAffected } = classifyMutations(pending);
-    if (keysAffected) keyCacheDirty = true;
+    const { membershipChanged } = classifyMutations(pending);
+    if (membershipChanged) syncObservedKeys();
   }
 
   function discardOwnStyleMutations(target: Element): void {
@@ -207,43 +368,15 @@ export function createPairList({
         ),
     );
     if (external.length === 0) return;
-    const { keysAffected } = classifyMutations(external);
-    if (keysAffected) keyCacheDirty = true;
-  }
-
-  function measureMaxKeyNatural(fontSignature: string): number {
-    if (!keyCacheDirty && cachedFontSignature === fontSignature) {
-      return cachedMaxKeyNatural;
-    }
-    let max = 0;
-    for (const child of Array.from(element.children)) {
-      if (!child.hasAttribute(pairRowAttribute)) continue;
-      if (child.hasAttribute("hidden")) continue;
-      const keyEl = keyElementOf(child);
-      if (!keyEl || keyEl.hasAttribute("hidden")) continue;
-      const width = measureElementNaturalWidth(
-        keyEl,
-        flushPendingMutations,
-        () => discardOwnStyleMutations(keyEl),
-      );
-      if (width > max) max = width;
-    }
-    cachedMaxKeyNatural = max;
-    cachedFontSignature = fontSignature;
-    keyCacheDirty = false;
-    return max;
-  }
-
-  function currentRequirement(): number | undefined {
-    if (gapPx === undefined || valueMinPx === undefined) return undefined;
-    const maxKey = measureMaxKeyNatural(currentFontSignature());
-    return Math.ceil(Math.max(maxKey, valueMinPx));
+    const { membershipChanged } = classifyMutations(external);
+    if (membershipChanged) syncObservedKeys();
   }
 
   function concludeStartMeasure(): void {
     if (disposed) return;
     if (gapPx === undefined || valueMinPx === undefined) return;
-    const maxKey = measureMaxKeyNatural(currentFontSignature());
+    const maxKey = resolvedMaxKey();
+    if (maxKey === undefined) return;
     const nextStartMeasure = `${Math.ceil(Math.max(maxKey, valueMinPx))}px`;
     coordinator.publish(() => {
       const style = (element as Partial<HTMLElement>).style;
@@ -267,41 +400,45 @@ export function createPairList({
     ) {
       return;
     }
+    const maxKeyObserved = resolvedMaxKey();
+    if (maxKeyObserved === undefined) return;
 
-    const cs =
-      typeof view?.getComputedStyle === "function"
-        ? view.getComputedStyle(element)
-        : undefined;
-
-    let keyCeiling =
-      ceilingRatio !== undefined && ceilingRatio > 0
-        ? Math.min(1, ceilingRatio)
-        : undefined;
-    if (keyCeiling === undefined && cs) {
-      keyCeiling = parseKeyCeiling(cs.getPropertyValue(keyCeilingProperty));
-    }
-    keyCeiling ??= defaultKeyCeiling;
-
-    const fontSignature = cs
-      ? `${cs.fontSize}|${cs.fontFamily}|${cs.fontWeight}|${cs.letterSpacing}`
-      : "";
-
-    const maxKeyNatural = measureMaxKeyNatural(fontSignature);
+    const keyCeiling = resolveKeyCeiling();
     const allowKeyWrap = element.getAttribute(keyWrapAttribute) === "allow";
     const ceiling = keyCeiling * slotWidth;
     const effectiveKeyWidth = allowKeyWrap
-      ? Math.min(maxKeyNatural, ceiling)
-      : maxKeyNatural;
+      ? Math.min(maxKeyObserved, ceiling)
+      : maxKeyObserved;
     const requiredForAligned = effectiveKeyWidth + gapPx + valueMinPx;
     const fitsWithoutCrush =
-      allowKeyWrap || maxKeyNatural <= ceiling + fitTolerance;
+      allowKeyWrap || maxKeyObserved <= ceiling + fitTolerance;
     const fitsAligned =
       fitsWithoutCrush && requiredForAligned <= slotWidth + fitTolerance;
 
     const nextLayout: PairsLayout = fitsAligned ? "aligned" : "stacked";
-    const nextTrack = fitsAligned
-      ? `${Math.ceil(effectiveKeyWidth)}px`
-      : undefined;
+    // Under `data-axm-key-wrap="allow"` in `aligned` mode, CSS Grid sizes the
+    // key column with `fit-content(ceiling)`, so every slot width change can
+    // directly resize a wrapped live `<dt>`. Because `<dt>` sits shallower than
+    // the slot probe (`own + 2` vs `own + 3`), keeping `<dt>` observed while
+    // `aligned` + `key-wrap="allow"` triggers a `ResizeObserver loop completed
+    // with undelivered notifications` warning in WebKit/Blink on every 1px
+    // resize—and would overwrite `obs.inline` with a clamped wrapped width.
+    // Pausing live-key observation while `aligned` + `key-wrap="allow"` preserves
+    // the unwrapped `obs.inline` widths and lets CSS Grid `fit-content(ceiling)`
+    // wrap and unwrap keys smoothly with zero feedback loops; leaving that mode
+    // schedules live re-observation on the next animation frame (and newly added
+    // keys still report once).
+    // Under `data-axm-key-wrap="allow"`, publish the ceiling cap as a `<length>`
+    // so CSS Grid `fit-content(var(--axm-pair-key-track))` caps long keys at
+    // `ceiling` while letting keys unwrap smoothly to their true natural width
+    // as the slot widens (even if initially observed while clamped in stacked mode).
+    const nextTrack = !fitsAligned
+      ? undefined
+      : allowKeyWrap
+        ? `${Math.ceil(ceiling)}px`
+        : `${Math.ceil(effectiveKeyWidth)}px`;
+
+    setKeyObservationPaused(fitsAligned && allowKeyWrap);
 
     coordinator.publish(() => {
       if (element.getAttribute(pairsLayoutAttribute) !== nextLayout) {
@@ -322,7 +459,7 @@ export function createPairList({
   const startMeasureDecision = coordinator.decide(concludeStartMeasure);
   const decision = coordinator.decide(conclude);
 
-  // Build ruler with gap, value-min, ceiling, and font probes.
+  // Build ruler with gap, value-min, and ceiling probes.
   const rulerHolder = mechanical("ruler");
   const gapRow = document.createElement("div");
   gapRow.append(document.createElement("div"), document.createElement("div"));
@@ -330,10 +467,10 @@ export function createPairList({
   valueMinProbe.setAttribute("data-axm-ruler", "value-min");
   const ceilingProbe = document.createElement("div");
   ceilingProbe.setAttribute("data-axm-ruler", "ceiling");
-  const fontProbe = document.createElement("div");
-  fontProbe.setAttribute("data-axm-ruler", "font");
-  rulerHolder.append(gapRow, valueMinProbe, ceilingProbe, fontProbe);
+  rulerHolder.append(gapRow, valueMinProbe, ceilingProbe);
   element.append(rulerHolder);
+
+  syncObservedKeys();
 
   const stopGap = coordinator.measure(gapRow, (entry) => {
     const size = entry.contentBoxSize[0];
@@ -369,19 +506,6 @@ export function createPairList({
     decision.invalidate();
   });
 
-  const stopFont = coordinator.measure(fontProbe, (entry) => {
-    const size = entry.contentBoxSize[0];
-    if (!size) return;
-    const rendered = size.inlineSize > 0 || size.blockSize > 0;
-    const next = rendered ? size.inlineSize : undefined;
-    if (next === fontProbePx) return;
-    fontProbePx = next;
-    keyCacheDirty = true;
-    onRequirementChange?.();
-    startMeasureDecision.invalidate();
-    decision.invalidate();
-  });
-
   const MutationObserverCtor =
     (view as (Window & typeof globalThis) | null)?.MutationObserver ??
     (typeof globalThis.MutationObserver === "function"
@@ -391,10 +515,10 @@ export function createPairList({
   if (typeof MutationObserverCtor === "function") {
     mo = new MutationObserverCtor((records) => {
       if (disposed) return;
-      const { relevant, keysAffected } = classifyMutations(records);
+      const { relevant, membershipChanged } = classifyMutations(records);
       if (!relevant) return;
-      if (keysAffected) {
-        keyCacheDirty = true;
+      if (membershipChanged) {
+        syncObservedKeys();
         onRequirementChange?.();
         startMeasureDecision.invalidate();
       }
@@ -402,28 +526,10 @@ export function createPairList({
     });
     mo.observe(element, {
       childList: true,
-      characterData: true,
       subtree: true,
       attributes: true,
-      attributeFilter: [keyWrapAttribute, "hidden", "class", "style"],
+      attributeFilter: [keyWrapAttribute, "hidden", "style"],
     });
-  }
-
-  let fontAbort: AbortController | undefined;
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-  if (fonts && typeof fonts.addEventListener === "function") {
-    fontAbort = new AbortController();
-    fonts.addEventListener(
-      "loadingdone",
-      () => {
-        if (disposed) return;
-        keyCacheDirty = true;
-        onRequirementChange?.();
-        startMeasureDecision.invalidate();
-        decision.invalidate();
-      },
-      { signal: fontAbort.signal },
-    );
   }
 
   function removeSlot(): void {
@@ -466,7 +572,7 @@ export function createPairList({
       if (slot && slot.holder.parentElement !== element) {
         element.append(slot.holder);
       }
-      keyCacheDirty = true;
+      syncObservedKeys();
       onRequirementChange?.();
       startMeasureDecision.invalidate();
       decision.invalidate();
@@ -474,14 +580,15 @@ export function createPairList({
     dispose() {
       if (disposed) return;
       disposed = true;
+      cancelPendingResume();
       startMeasureDecision.stop();
       decision.stop();
       mo?.disconnect();
-      fontAbort?.abort();
       stopGap();
       stopValueMin();
       stopCeiling();
-      stopFont();
+      for (const obs of observedKeys.values()) obs.stop?.();
+      observedKeys.clear();
       removeSlot();
       rulerHolder.remove();
       element.removeAttribute(pairsLayoutAttribute);
