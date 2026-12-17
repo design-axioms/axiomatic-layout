@@ -360,6 +360,9 @@ collapseToggleBtn?.addEventListener("click", () => {
 });
 
 // D6: Agnostic header navigation (Switcher via <axiomatic-layout> OR More via /more)
+const s4TopbarBoundary = document.getElementById(
+  "s4-topbar-boundary",
+) as HTMLElement & { refresh(): void };
 const s4HeaderSwitcherWrap = document.getElementById(
   "s4-header-switcher-wrap",
 )!;
@@ -378,6 +381,8 @@ function setHeaderMode(mode: "switcher" | "more"): void {
   const useMore = mode === "more";
   s4HeaderSwitcherWrap.hidden = useMore;
   s4HeaderMoreWrap.hidden = !useMore;
+  // Toggling `hidden` on a `data-axm-atom="container"` member notifies its Switcher.
+  s4TopbarBoundary.refresh();
   if (useMore && !s4HeaderMore) {
     s4HeaderMore = installMore(
       {

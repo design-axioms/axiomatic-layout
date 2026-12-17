@@ -1358,33 +1358,49 @@
               ></button>
 
               <header class="shell-topbar surface-workspace">
-                <div class="shell-topbar-row">
-                  <div class="shell-topbar-left">
-                    <button
-                      type="button"
-                      id="s4-nav-trigger"
-                      class="shell-icon-btn"
-                      command="toggle-popover"
-                      commandfor="s4-shell-nav"
-                      popovertarget="s4-shell-nav"
-                      aria-expanded="true"
-                    >
-                      <span aria-hidden="true">☰</span> Navigation
-                    </button>
-                    <a
-                      href="#shell-home"
-                      class="shell-brand"
-                      onclick="return false;"
-                      >ts-docs reader</a
-                    >
-                  </div>
-
-                  <div class="shell-topbar-right">
+                <axiomatic-layout id="s4-topbar-boundary">
+                  <div
+                    class="shell-topbar-row"
+                    data-axm="Switcher"
+                    data-axm-attachment="related"
+                  >
                     <div
-                      id="s4-header-switcher-wrap"
-                      class="shell-sections-wrap"
+                      class="shell-topbar-left"
+                      data-axm="Switcher"
+                      data-axm-attachment="tight"
                     >
-                      <axiomatic-layout>
+                      <button
+                        type="button"
+                        id="s4-nav-trigger"
+                        class="shell-icon-btn"
+                        data-axm-atom
+                        command="toggle-popover"
+                        commandfor="s4-shell-nav"
+                        popovertarget="s4-shell-nav"
+                        aria-expanded="true"
+                      >
+                        <span aria-hidden="true">☰</span> Navigation
+                      </button>
+                      <a
+                        href="#shell-home"
+                        class="shell-brand"
+                        data-axm-atom
+                        onclick="return false;"
+                        >ts-docs reader</a
+                      >
+                    </div>
+
+                    <div
+                      class="shell-topbar-right"
+                      data-axm="Switcher"
+                      data-axm-attachment="related"
+                    >
+                      <div
+                        id="s4-header-switcher-wrap"
+                        class="shell-sections-wrap"
+                        data-axm="Switcher"
+                        data-axm-attachment="related"
+                      >
                         <nav
                           class="shell-sections"
                           aria-label="Documentation sections (Switcher)"
@@ -1414,68 +1430,70 @@
                             >Files</a
                           >
                         </nav>
-                      </axiomatic-layout>
-                    </div>
+                      </div>
 
-                    <div
-                      id="s4-header-more-wrap"
-                      class="shell-sections-wrap"
-                      hidden
-                    >
-                      <nav
-                        id="s4-header-more-row"
-                        class="shell-sections-more"
-                        aria-label="Documentation sections (More)"
+                      <div
+                        id="s4-header-more-wrap"
+                        class="shell-sections-wrap"
+                        data-axm-atom="container"
+                        hidden
                       >
-                        <a
-                          href="#gs"
-                          class="shell-sections-link"
-                          aria-current="page"
-                          onclick="return false;"
-                          >Getting started</a
+                        <nav
+                          id="s4-header-more-row"
+                          class="shell-sections-more"
+                          aria-label="Documentation sections (More)"
                         >
-                        <a
-                          href="#api"
-                          class="shell-sections-link"
-                          onclick="return false;"
-                          >API reference</a
-                        >
-                        <a
-                          href="#files"
-                          class="shell-sections-link"
-                          onclick="return false;"
-                          >Files</a
-                        >
-                        <button
-                          type="button"
-                          id="s4-header-more-trigger"
-                          class="more-trigger"
-                          popovertarget="s4-header-more-panel"
-                          aria-label="More sections"
-                        >
-                          Sections ▾
-                        </button>
-                        <div
-                          id="s4-header-more-panel"
-                          class="more-panel"
-                          popover="auto"
-                        ></div>
-                      </nav>
-                    </div>
+                          <a
+                            href="#gs"
+                            class="shell-sections-link"
+                            aria-current="page"
+                            onclick="return false;"
+                            >Getting started</a
+                          >
+                          <a
+                            href="#api"
+                            class="shell-sections-link"
+                            onclick="return false;"
+                            >API reference</a
+                          >
+                          <a
+                            href="#files"
+                            class="shell-sections-link"
+                            onclick="return false;"
+                            >Files</a
+                          >
+                          <button
+                            type="button"
+                            id="s4-header-more-trigger"
+                            class="more-trigger"
+                            popovertarget="s4-header-more-panel"
+                            aria-label="More sections"
+                          >
+                            Sections ▾
+                          </button>
+                          <div
+                            id="s4-header-more-panel"
+                            class="more-panel"
+                            popover="auto"
+                          ></div>
+                        </nav>
+                      </div>
 
-                    <button
-                      type="button"
-                      id="s4-outline-trigger"
-                      class="shell-icon-btn"
-                      command="toggle-popover"
-                      commandfor="s4-shell-outline"
-                      popovertarget="s4-shell-outline"
-                      aria-expanded="false"
-                    >
-                      On this page
-                    </button>
+                      <button
+                        type="button"
+                        id="s4-outline-trigger"
+                        class="shell-icon-btn"
+                        data-axm-atom
+                        command="toggle-popover"
+                        commandfor="s4-shell-outline"
+                        popovertarget="s4-shell-outline"
+                        aria-expanded="false"
+                      >
+                        On this page
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </axiomatic-layout>
               </header>
 
               <div class="shell-viewport">
