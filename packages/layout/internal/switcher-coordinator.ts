@@ -64,6 +64,8 @@
  * its registrant, not this coordinator.
  */
 
+import { renderedInlineSize } from "./probes.ts";
+
 export type Arrangement = "row" | "column";
 
 /** Where the decision is published. CSS may still derive a row from the host
@@ -230,8 +232,7 @@ export class SwitcherCoordinator {
     const stop = this.measure(requirement, (entry) => {
       const size = entry.contentBoxSize[0];
       if (!size) return;
-      const rendered = size.inlineSize > 0 || size.blockSize > 0;
-      reported = rendered ? size.inlineSize : undefined;
+      reported = renderedInlineSize(size);
       this.#invalidate(deciding.state);
     });
     return () => {

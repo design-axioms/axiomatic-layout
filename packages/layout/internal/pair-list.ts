@@ -16,6 +16,13 @@
  */
 
 import {
+  createMechanical,
+  mechanicalAttribute,
+  padSlotTarget,
+  renderedInlineSize,
+  setStyleProperty,
+} from "./probes.ts";
+import {
   fitTolerance,
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
@@ -24,7 +31,6 @@ export const pairRowAttribute = "data-axm-pair-row";
 export const pairsLayoutAttribute = "data-axm-pairs-layout";
 export const keyWrapAttribute = "data-axm-key-wrap";
 
-const mechanicalAttribute = "data-axm-mechanical";
 const keyTrackProperty = "--axm-pair-key-track";
 const startMeasureProperty = "--axm-pair-start-measure";
 const keyCeilingProperty = "--axm-key-ceiling";
@@ -55,20 +61,6 @@ interface ObservedKey {
   /** Whether this live key has reported a border-box size since registration. */
   reported: boolean;
   stop: (() => void) | undefined;
-}
-
-function setStyleProperty(
-  element: Element,
-  name: string,
-  value: string | undefined,
-): void {
-  const style = (element as Partial<HTMLElement>).style;
-  if (!style) return;
-  if (value !== undefined) style.setProperty(name, value);
-  else {
-    style.removeProperty(name);
-    if (element.getAttribute("style") === "") element.removeAttribute("style");
-  }
 }
 
 function parseKeyCeiling(raw: string): number {
@@ -152,14 +144,6 @@ export function createPairList({
 
   let mo: MutationObserver | undefined;
 
-  function mechanical(role: "slot" | "ruler"): Element {
-    const el = document.createElement("div");
-    el.setAttribute(mechanicalAttribute, role);
-    el.setAttribute("aria-hidden", "true");
-    el.setAttribute("inert", "");
-    return el;
-  }
-
   function currentActiveKeyElements(): Set<Element> {
     const next = new Set<Element>();
     for (const child of Array.from(element.children)) {
@@ -179,8 +163,7 @@ export function createPairList({
       (entry) => {
         const size = entry.borderBoxSize[0] ?? entry.contentBoxSize[0];
         if (!size) return;
-        const rendered = size.inlineSize > 0 || size.blockSize > 0;
-        const next = rendered ? size.inlineSize : undefined;
+        const next = renderedInlineSize(size);
         // If this key was only observed briefly to collect an initial report
         // while `aligned` + `key-wrap="allow"` is active, unobserve it again
         // immediately so subsequent slot resizes cannot create a shallower-target
@@ -460,7 +443,7 @@ export function createPairList({
   const decision = coordinator.decide(conclude);
 
   // Build ruler with gap, value-min, and ceiling probes.
-  const rulerHolder = mechanical("ruler");
+  const rulerHolder = createMechanical(document, "ruler");
   const gapRow = document.createElement("div");
   gapRow.append(document.createElement("div"), document.createElement("div"));
   const valueMinProbe = document.createElement("div");
@@ -475,8 +458,7 @@ export function createPairList({
   const stopGap = coordinator.measure(gapRow, (entry) => {
     const size = entry.contentBoxSize[0];
     if (!size) return;
-    const rendered = size.inlineSize > 0 || size.blockSize > 0;
-    const next = rendered ? size.inlineSize : undefined;
+    const next = renderedInlineSize(size);
     if (next === gapPx) return;
     gapPx = next;
     onRequirementChange?.();
@@ -487,8 +469,7 @@ export function createPairList({
   const stopValueMin = coordinator.measure(valueMinProbe, (entry) => {
     const size = entry.contentBoxSize[0];
     if (!size) return;
-    const rendered = size.inlineSize > 0 || size.blockSize > 0;
-    const next = rendered ? size.inlineSize : undefined;
+    const next = renderedInlineSize(size);
     if (next === valueMinPx) return;
     valueMinPx = next;
     onRequirementChange?.();
@@ -499,8 +480,8 @@ export function createPairList({
   const stopCeiling = coordinator.measure(ceilingProbe, (entry) => {
     const size = entry.contentBoxSize[0];
     if (!size) return;
-    const rendered = size.inlineSize > 0 || size.blockSize > 0;
-    const next = rendered ? size.inlineSize / ceilingProbeScale : undefined;
+    const inline = renderedInlineSize(size);
+    const next = inline !== undefined ? inline / ceilingProbeScale : undefined;
     if (next === ceilingRatio) return;
     ceilingRatio = next;
     decision.invalidate();
@@ -543,13 +524,8 @@ export function createPairList({
     const kept = slot?.below === below;
     if (!kept) {
       removeSlot();
-      const holder = mechanical("slot");
-      let target: Element = holder;
-      for (let level = 1; level < below; level++) {
-        const next = document.createElement("div");
-        target.append(next);
-        target = next;
-      }
+      const holder = createMechanical(document, "slot");
+      const { target } = padSlotTarget(document, holder, below);
       const stop = coordinator.measure(target, (entry) => {
         const size = entry.contentBoxSize[0];
         if (!size) return;

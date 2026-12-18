@@ -101,3 +101,33 @@ export function release(claimant: Claimant, element: Element): void {
   if (!holders?.delete(claimant)) return;
   if (holders.size === 0) claims.delete(element);
 }
+
+const withinReliance: readonly Reliance[] = ["within"];
+
+/**
+ * Walks `element`'s ancestors and verifies none is sealed by another
+ * registration (except `ignoreOwner`), returning the ancestor list to claim
+ * with `"within"`.
+ */
+export function unsealedAncestors(
+  element: Element,
+  claimant: Claimant,
+  subject: string,
+  ignoreOwner?: Claimant,
+): Element[] {
+  const ancestors: Element[] = [];
+  for (
+    let each: Element | null = element.parentElement;
+    each;
+    each = each.parentElement
+  ) {
+    const found = conflict(claimant, each, withinReliance);
+    if (found && found.holder !== ignoreOwner) {
+      throw new Error(
+        `This ${subject} is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
+      );
+    }
+    ancestors.push(each);
+  }
+  return ancestors;
+}

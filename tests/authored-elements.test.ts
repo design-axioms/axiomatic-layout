@@ -1236,3 +1236,77 @@ test("Cluster cannot be nested directly inside a Switcher or Grid without a cont
   const reg = register(okSwitcher);
   reg.dispose();
 });
+
+test("refresh from Grid to PairList clears data-axm-columns", () => {
+  const { document, observer, group, atom, register } = setup();
+  const a = atom("div");
+  const b = atom("div");
+  const grid = group("Grid", a, b);
+  const reg = register(grid);
+
+  observer.deliver(gap(grid, 16), wide(a, 100), wide(b, 100), slot(grid, 400));
+  assert.equal(grid.getAttribute("data-axm-columns"), "2");
+
+  // Transition the same element in place from Grid to PairList.
+  grid.setAttribute("data-axm", "PairList");
+  a.remove();
+  b.remove();
+  const row = document.createElement("div");
+  row.setAttribute("data-axm-pair-row", "");
+  const dt = document.createElement("dt");
+  const dd = document.createElement("dd");
+  row.append(dt, dd);
+  grid.append(row);
+
+  reg.refresh();
+  assert.equal(grid.hasAttribute("data-axm-columns"), false);
+  assert.equal(grid.hasAttribute("data-axm-arrangement"), false);
+
+  reg.dispose();
+});
+
+test("authored composition refuses nesting inside a sealed atom in both orders while allowing container atoms", () => {
+  const { document, group, atom, register } = setup();
+
+  for (const outerFirst of [true, false]) {
+    const sealed = atom("div");
+    const inner = group("Stack", atom("span"));
+    sealed.append(inner);
+    const outer = group("Switcher", sealed);
+
+    if (outerFirst) {
+      const outerReg = register(outer);
+      assert.throws(
+        () => register(inner),
+        /group is inside an atom that belongs to another authored composition/,
+      );
+      assert.equal(inner.hasAttribute("data-axm-level"), false);
+      outerReg.dispose();
+      register(inner).dispose();
+    } else {
+      const innerReg = register(inner);
+      assert.throws(
+        () => register(outer),
+        /atom contains another authored composition/,
+      );
+      assert.equal(outer.hasAttribute("data-axm-level"), false);
+      innerReg.dispose();
+      register(outer).dispose();
+    }
+  }
+
+  for (const outerFirst of [true, false]) {
+    const container = document.createElement("div");
+    container.setAttribute("data-axm-atom", "container");
+    const inner = group("Stack", atom("span"));
+    container.append(inner);
+    const outer = group("Switcher", container);
+
+    const first = register(outerFirst ? outer : inner);
+    const second = register(outerFirst ? inner : outer);
+    first.refresh();
+    second.refresh();
+    second.dispose();
+    first.dispose();
+  }
+});
