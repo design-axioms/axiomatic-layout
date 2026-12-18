@@ -7,6 +7,7 @@ import {
   defineAxiomaticLayout as ssrDefineAxiomaticLayout,
 } from "../packages/layout/index.ts";
 import { registerShell } from "../packages/layout/internal/shell.ts";
+import { shellRegionsFor } from "../packages/layout/internal/shell-layout.ts";
 import {
   Deliveries,
   FakeDocument,
@@ -1281,4 +1282,73 @@ test("focusFirstVisibleIn skips inert and disabled-fieldset candidates and conti
   assertSameNode(h.doc.activeElement, goodBtn);
 
   reg.dispose();
+});
+
+test("shellRegionsFor decides 1 / 2 / 2-outline / 3 purely from slot and rail metrics", () => {
+  const base = {
+    proseMin: 384,
+    navWidth: 232,
+    outlineWidth: 184,
+    gap: 24,
+    hasPrimary: true,
+    hasSecondary: true,
+    userCollapsed: false,
+  };
+
+  // All 3 fit: 232 + 384 + 184 + 48 = 848
+  assert.deepEqual(shellRegionsFor({ ...base, slotWidth: 848 }), {
+    regions: "3",
+    primaryState: "docked",
+    secondaryState: "docked",
+    canDockPrimary: true,
+  });
+
+  // Below 3-region threshold, above 2-region threshold (232 + 384 + 24 = 640)
+  assert.deepEqual(shellRegionsFor({ ...base, slotWidth: 800 }), {
+    regions: "2",
+    primaryState: "docked",
+    secondaryState: "disclosed",
+    canDockPrimary: true,
+  });
+
+  // User-collapsed primary lets secondary dock as 2-outline (384 + 184 + 24 = 592)
+  assert.deepEqual(
+    shellRegionsFor({ ...base, slotWidth: 848, userCollapsed: true }),
+    {
+      regions: "2-outline",
+      primaryState: "disclosed",
+      secondaryState: "docked",
+      canDockPrimary: true,
+    },
+  );
+
+  // Narrower than 2-outline threshold collapses to 1 region
+  assert.deepEqual(
+    shellRegionsFor({ ...base, slotWidth: 580, userCollapsed: true }),
+    {
+      regions: "1",
+      primaryState: "disclosed",
+      secondaryState: "disclosed",
+      canDockPrimary: false,
+    },
+  );
+
+  // Without a primary rail, secondary docks directly into 2-outline when it fits
+  assert.deepEqual(
+    shellRegionsFor({ ...base, hasPrimary: false, slotWidth: 600 }),
+    {
+      regions: "2-outline",
+      primaryState: "disclosed",
+      secondaryState: "docked",
+      canDockPrimary: false,
+    },
+  );
+
+  // Exact fitTolerance boundary still docks
+  assert.deepEqual(shellRegionsFor({ ...base, slotWidth: 640 - 1 / 32 }), {
+    regions: "2",
+    primaryState: "docked",
+    secondaryState: "disclosed",
+    canDockPrimary: true,
+  });
 });

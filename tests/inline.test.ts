@@ -1020,3 +1020,61 @@ test("Codex round-2 regressions: monospace hidden/ignored breaks and overlapping
   assert.equal(dynamicGrp.getAttribute("data-axm-inline-state"), "flat");
   dstReg.dispose();
 });
+
+test("proportional measurement with ignored elements measures each leaf once", () => {
+  const doc = new InlineFakeDocument();
+  doc.pxPerChar = 10;
+
+  let rangeMeasures = 0;
+  const origCreateRange = doc.createRange.bind(doc);
+  doc.createRange = () => {
+    const r = origCreateRange();
+    const origRect = r.getBoundingClientRect.bind(r);
+    r.getBoundingClientRect = () => {
+      rangeMeasures += 1;
+      return origRect();
+    };
+    return r;
+  };
+
+  const badge = makeInlineEl(
+    doc,
+    "span",
+    { class: "ignored-badge" },
+    "IGNORED_BADGE",
+  );
+  const innerBr = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "break" },
+    " ",
+  );
+  const inner = makeInlineEl(
+    doc,
+    "span",
+    { "data-axm-inline": "group" },
+    "a",
+    innerBr,
+    "b",
+    badge,
+  );
+  const outer = makeInlineEl(
+    doc,
+    "div",
+    { "data-axm": "InlineSwitcher", "data-axm-inline": "group" },
+    "fn(",
+    inner,
+    ")",
+  );
+  outer.clientWidth = 200;
+  doc.body.append(outer);
+
+  const reg = installInline(outer as unknown as HTMLElement, {
+    ignoreElement: (el) => el.getAttribute("class") === "ignored-badge",
+  });
+  // 5 leaf/break measurements total ("fn(", "a", innerBr, "b", ")") — no double pass.
+  assert.equal(rangeMeasures, 5);
+  assert.equal(outer.getAttribute("data-axm-inline-state"), "flat");
+  assert.equal(inner.getAttribute("data-axm-inline-state"), "flat");
+  reg.dispose();
+});

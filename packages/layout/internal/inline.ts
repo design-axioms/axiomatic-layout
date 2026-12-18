@@ -18,9 +18,17 @@ import {
   claim,
   conflict,
   release as releaseClaim,
+  unsealedAncestors,
   type Claimant,
   type Reliance,
 } from "./claims.ts";
+import {
+  createMechanical,
+  mechanicalAttribute,
+  removeAttrIfPresent,
+  setAttrIfChanged,
+  setStyleProperty,
+} from "./probes.ts";
 import {
   switcherCoordinator,
   type Decision,
@@ -35,7 +43,6 @@ const measuringAttribute = "data-axm-measuring";
 const modeAttribute = "data-axm-inline-mode";
 const groupLabelAttribute = "data-axm-group-label";
 const indentProperty = "--axm-inline-indent";
-const mechanicalAttribute = "data-axm-mechanical";
 const uncopiedAttribute = "data-uncopied";
 
 const rulerColumns = 100;
@@ -46,37 +53,6 @@ const defaultIndentStepPx = 20;
 
 const containerChildren: readonly Reliance[] = ["children"];
 const beneath: readonly Reliance[] = ["within"];
-
-function setAttrIfChanged(el: Element, name: string, value: string): void {
-  if (el.getAttribute(name) !== value) {
-    el.setAttribute(name, value);
-  }
-}
-
-function removeAttrIfPresent(el: Element, name: string): void {
-  if (el.hasAttribute(name)) {
-    el.removeAttribute(name);
-  }
-}
-
-function setStyleProperty(
-  element: Element,
-  name: string,
-  value: string | undefined,
-): void {
-  const style = (element as Partial<HTMLElement>).style;
-  if (!style) return;
-  if (value !== undefined) {
-    if (style.getPropertyValue(name) !== value) {
-      style.setProperty(name, value);
-    }
-  } else if (style.getPropertyValue(name) !== "") {
-    style.removeProperty(name);
-    if (element.getAttribute("style") === "") {
-      element.removeAttribute("style");
-    }
-  }
-}
 
 function parseFiniteNumber(raw: string | null): number | undefined {
   if (raw === null || raw.trim() === "") return undefined;
@@ -341,23 +317,20 @@ function measurePropNodeWidth(node: Node, range: Range | undefined): number {
   return 0;
 }
 
-function measurePropAstFlat(
-  ast: PropGroupAst,
-  parentSuffixPx: number,
-  range: Range | undefined,
-): void {
-  const bounds = authoredBounds(ast.el);
-  ast.suffixBeforeBreak = parentSuffixPx;
-
+/** Bottom-up pass: measures each leaf, break, and group `flatWidth` once. */
+function measurePropWidths(ast: PropGroupAst, range: Range | undefined): void {
   for (const part of ast.parts) {
     if (part.kind === "leaf") {
       part.width = measurePropNodeWidth(part.node, range);
     } else if (part.kind === "break") {
       part.width = measurePropNodeWidth(part.el, range);
+    } else {
+      measurePropWidths(part.ast, range);
     }
   }
 
   if (!ast.hasIgnored) {
+    const bounds = authoredBounds(ast.el);
     if (!bounds) {
       ast.flatWidth = 0;
     } else if (range) {
@@ -367,35 +340,24 @@ function measurePropAstFlat(
     } else {
       ast.flatWidth = readBoxWidth(ast.el);
     }
-  } else {
-    const computeFlat = (g: PropGroupAst): number => {
-      for (const p of g.parts) {
-        if (p.kind === "leaf") p.width = measurePropNodeWidth(p.node, range);
-        else if (p.kind === "break")
-          p.width = measurePropNodeWidth(p.el, range);
-      }
-      if (!g.hasIgnored) {
-        const gBounds = authoredBounds(g.el);
-        if (!gBounds) g.flatWidth = 0;
-        else if (range) {
-          range.setStartBefore(gBounds.first);
-          range.setEndAfter(gBounds.last);
-          g.flatWidth = range.getBoundingClientRect().width;
-        } else {
-          g.flatWidth = readBoxWidth(g.el);
-        }
-        return g.flatWidth;
-      }
-      let total = 0;
-      for (const p of g.parts) {
-        if (p.kind === "group") total += computeFlat(p.ast);
-        else total += p.width;
-      }
-      g.flatWidth = total;
-      return total;
-    };
-    computeFlat(ast);
+    return;
   }
+
+  let total = 0;
+  for (const part of ast.parts) {
+    total += part.kind === "group" ? part.ast.flatWidth : part.width;
+  }
+  ast.flatWidth = total;
+}
+
+/** Top-down pass: computes Wadler-Lindig `suffixBeforeBreak` using cached widths. */
+function assignPropSuffixes(
+  ast: PropGroupAst,
+  parentSuffixPx: number,
+  range: Range | undefined,
+): void {
+  const bounds = ast.hasIgnored ? undefined : authoredBounds(ast.el);
+  ast.suffixBeforeBreak = parentSuffixPx;
 
   for (let i = 0; i < ast.parts.length; i++) {
     const part = ast.parts[i]!;
@@ -439,8 +401,13 @@ function measurePropAstFlat(
       childSuffix = parentSuffixPx;
     }
 
-    measurePropAstFlat(part.ast, childSuffix, range);
+    assignPropSuffixes(part.ast, childSuffix, range);
   }
+}
+
+function measurePropAstFlat(ast: PropGroupAst, range: Range | undefined): void {
+  measurePropWidths(ast, range);
+  assignPropSuffixes(ast, 0, range);
 }
 
 /* ============================================================================
@@ -627,20 +594,12 @@ function checkClaims(
       );
     }
   }
-  const ancestors: Element[] = [];
-  for (
-    let each: Element | null = root.parentElement;
-    each;
-    each = each.parentElement
-  ) {
-    const found = conflict(owner, each, beneath);
-    if (found && found.holder !== ignoreOwner) {
-      throw new Error(
-        `This element contains ${found.holder.name}. ${found.holder.remedy}`,
-      );
-    }
-    ancestors.push(each);
-  }
+  const ancestors = unsealedAncestors(
+    root,
+    owner,
+    "InlineSwitcher",
+    ignoreOwner,
+  );
   return { ancestors, managed };
 }
 
@@ -784,41 +743,26 @@ export function registerInline(
     }
   }
 
+  function mechanicalSpan(role: string): HTMLElement {
+    const el = createMechanical(doc, role, "span");
+    el.setAttribute(uncopiedAttribute, "");
+    return el;
+  }
+
   function ensureProbe(): HTMLElement {
     if (probe && probeHolder && probeHolder.parentElement === root) {
       return probe;
     }
     if (!probe || !probeHolder) {
+      const clip = mechanicalSpan("inline-ruler-clip");
       if (mode === "monospace") {
-        const clip = doc.createElement("span") as HTMLElement;
-        clip.setAttribute(mechanicalAttribute, "inline-ruler-clip");
-        clip.setAttribute("aria-hidden", "true");
-        clip.setAttribute("inert", "");
-        clip.setAttribute(uncopiedAttribute, "");
-        const ruler = doc.createElement("span") as HTMLElement;
-        ruler.setAttribute(mechanicalAttribute, "inline-ruler");
-        ruler.setAttribute("aria-hidden", "true");
-        ruler.setAttribute("inert", "");
-        ruler.setAttribute(uncopiedAttribute, "");
+        const ruler = mechanicalSpan("inline-ruler");
         clip.append(ruler);
         probeHolder = clip;
         probe = ruler;
       } else {
-        const clip = doc.createElement("span") as HTMLElement;
-        clip.setAttribute(mechanicalAttribute, "inline-ruler-clip");
-        clip.setAttribute("aria-hidden", "true");
-        clip.setAttribute("inert", "");
-        clip.setAttribute(uncopiedAttribute, "");
-        const indent = doc.createElement("span") as HTMLElement;
-        indent.setAttribute(mechanicalAttribute, "inline-indent");
-        indent.setAttribute("aria-hidden", "true");
-        indent.setAttribute("inert", "");
-        indent.setAttribute(uncopiedAttribute, "");
-        const typography = doc.createElement("span") as HTMLElement;
-        typography.setAttribute(mechanicalAttribute, "inline-font");
-        typography.setAttribute("aria-hidden", "true");
-        typography.setAttribute("inert", "");
-        typography.setAttribute(uncopiedAttribute, "");
+        const indent = mechanicalSpan("inline-indent");
+        const typography = mechanicalSpan("inline-font");
         clip.append(indent, typography);
         probeHolder = clip;
         probe = indent;
@@ -888,6 +832,157 @@ export function registerInline(
     propRootAst = undefined;
   }
 
+  interface WalkGroup<P> {
+    readonly el: HTMLElement;
+    readonly indentDelta: number;
+    readonly parts: readonly P[];
+    readonly flatWidth: number;
+  }
+
+  type WalkPart<G> =
+    | { readonly kind: "leaf"; readonly width: number }
+    | { readonly kind: "text"; readonly length: number }
+    | {
+        readonly kind: "break";
+        readonly el: HTMLElement;
+        readonly explicitIndent: number | undefined;
+      }
+    | { readonly kind: "group"; readonly ast: G };
+
+  interface InlineUnitAdapter<G extends WalkGroup<P>, P extends WalkPart<G>> {
+    readonly tolerance: number;
+    indentCursor(units: number): number;
+    formatIndent(units: number): string;
+    suffixFor(
+      group: G,
+      parts: readonly P[],
+      index: number,
+      enclosingSuffix: number,
+    ): number;
+  }
+
+  function createWalkPass<G extends WalkGroup<P>, P extends WalkPart<G>>(
+    adapter: InlineUnitAdapter<G, P>,
+  ) {
+    const groupReports: InlineGroupReport[] = [];
+    const nextGroups = new Set<Element>();
+    const nextBreaks = new Set<Element>();
+
+    const trackGroup = (el: Element): void => {
+      nextGroups.add(el);
+      if (el !== root) ownedGroups.add(el);
+    };
+
+    const markGroupFlat = (group: G): void => {
+      trackGroup(group.el);
+      setAttrIfChanged(group.el, inlineStateAttribute, "flat");
+      for (const part of group.parts) {
+        if (part.kind === "break") {
+          nextBreaks.add(part.el);
+          ownedBreaks.add(part.el);
+          clearOwnedBreak(part.el, styledBreaks);
+        } else if (part.kind === "group") {
+          markGroupFlat(part.ast);
+        }
+      }
+    };
+
+    const collectOwned = (parts: readonly P[]): void => {
+      for (const part of parts) {
+        if (part.kind === "break") {
+          nextBreaks.add(part.el);
+          ownedBreaks.add(part.el);
+        } else if (part.kind === "group") {
+          trackGroup(part.ast.el);
+          collectOwned(part.ast.parts);
+        }
+      }
+    };
+
+    const visitGroup = (
+      group: G,
+      cursor: number,
+      maxWidth: number,
+      suffix: number,
+      baseIndent: number,
+    ): number => {
+      trackGroup(group.el);
+      const fitsFlat =
+        cursor + group.flatWidth + suffix <= maxWidth + adapter.tolerance;
+      const label = group.el.getAttribute(groupLabelAttribute) || "group";
+      if (fitsFlat) {
+        markGroupFlat(group);
+        groupReports.push({
+          element: group.el,
+          label,
+          state: "flat",
+          flatWidth: group.flatWidth,
+          suffixBeforeBreak: suffix,
+          lineX: cursor,
+        });
+        return cursor + group.flatWidth;
+      }
+
+      setAttrIfChanged(group.el, inlineStateAttribute, "break");
+      const childIndent = baseIndent + group.indentDelta;
+      groupReports.push({
+        element: group.el,
+        label,
+        state: "break",
+        flatWidth: group.flatWidth,
+        suffixBeforeBreak: suffix,
+        lineX: cursor,
+      });
+      return visitParts(group.parts, cursor, maxWidth, suffix, childIndent);
+    };
+
+    const visitParts = (
+      parts: readonly P[],
+      startCursor: number,
+      maxWidth: number,
+      enclosingSuffix: number,
+      baseIndent: number,
+    ): number => {
+      let cursor = startCursor;
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i]!;
+        if (part.kind === "leaf") {
+          cursor += part.width;
+        } else if (part.kind === "text") {
+          cursor += part.length;
+        } else if (part.kind === "break") {
+          const units = part.explicitIndent ?? baseIndent;
+          nextBreaks.add(part.el);
+          setAttrIfChanged(part.el, inlineActiveAttribute, "");
+          ownedBreaks.add(part.el);
+          styledBreaks.add(part.el);
+          setStyleProperty(
+            part.el,
+            indentProperty,
+            adapter.formatIndent(units),
+          );
+          cursor = adapter.indentCursor(units);
+        } else {
+          const suffix = adapter.suffixFor(part.ast, parts, i, enclosingSuffix);
+          cursor = visitGroup(part.ast, cursor, maxWidth, suffix, baseIndent);
+        }
+      }
+      return cursor;
+    };
+
+    const finish = (report: Omit<InlineReport, "groups">): void => {
+      reconcileOwnership(nextGroups, nextBreaks);
+      const fullReport: InlineReport = { ...report, groups: groupReports };
+      if (options?.onUpdate) {
+        if (coordinator)
+          coordinator.publish(() => options.onUpdate!(fullReport));
+        else options.onUpdate(fullReport);
+      }
+    };
+
+    return { visitGroup, visitParts, collectOwned, finish };
+  }
+
   function layoutProportional(): void {
     const indentProbe = ensureProbe();
     if (dirty || !propRootAst) {
@@ -899,7 +994,7 @@ export function registerInline(
         const ast = buildPropGroup(root, options?.ignoreElement, !isGroup);
         const range =
           typeof doc.createRange === "function" ? doc.createRange() : undefined;
-        measurePropAstFlat(ast, 0, range);
+        measurePropAstFlat(ast, range);
         propRootAst = ast;
         dirty = false;
       } finally {
@@ -913,119 +1008,32 @@ export function registerInline(
         ? observedRootWidth
         : computeInitialInnerWidth(root);
 
-    const groupReports: InlineGroupReport[] = [];
-    const nextGroups = new Set<Element>();
-    const nextBreaks = new Set<Element>();
+    const pass = createWalkPass<PropGroupAst, PropPart>({
+      tolerance: proportionalFitTolerance,
+      indentCursor: (units) => units * indentStepPx,
+      formatIndent: (units) =>
+        `calc(${units} * var(--axm-inline-indent-step, 1.25em))`,
+      suffixFor: (group) => group.suffixBeforeBreak,
+    });
 
-    const markGroupFlat = (group: PropGroupAst): void => {
-      nextGroups.add(group.el);
-      ownedGroups.add(group.el);
-      setAttrIfChanged(group.el, inlineStateAttribute, "flat");
-      for (const part of group.parts) {
-        if (part.kind === "break") {
-          nextBreaks.add(part.el);
-          ownedBreaks.add(part.el);
-          clearOwnedBreak(part.el, styledBreaks);
-        } else if (part.kind === "group") {
-          markGroupFlat(part.ast);
-        }
-      }
-    };
+    if (propRootAst.isSyntheticRoot) {
+      removeAttrIfPresent(root, inlineStateAttribute);
+      pass.visitParts(propRootAst.parts, 0, availablePx, 0, 0);
+    } else {
+      pass.visitGroup(
+        propRootAst,
+        0,
+        availablePx,
+        propRootAst.suffixBeforeBreak,
+        0,
+      );
+    }
 
-    const visitGroup = (
-      group: PropGroupAst,
-      lineXPx: number,
-      baseIndentUnits: number,
-    ): number => {
-      if (group.isSyntheticRoot) {
-        let cursorX = lineXPx;
-        for (const part of group.parts) {
-          if (part.kind === "leaf") {
-            cursorX += part.width;
-          } else if (part.kind === "break") {
-            const units = part.explicitIndent ?? baseIndentUnits;
-            nextBreaks.add(part.el);
-            setAttrIfChanged(part.el, inlineActiveAttribute, "");
-            ownedBreaks.add(part.el);
-            styledBreaks.add(part.el);
-            setStyleProperty(
-              part.el,
-              indentProperty,
-              `calc(${units} * var(--axm-inline-indent-step, 1.25em))`,
-            );
-            cursorX = units * indentStepPx;
-          } else {
-            cursorX = visitGroup(part.ast, cursorX, baseIndentUnits);
-          }
-        }
-        return cursorX;
-      }
-
-      nextGroups.add(group.el);
-      ownedGroups.add(group.el);
-      const fitsFlat =
-        lineXPx + group.flatWidth + group.suffixBeforeBreak <=
-        availablePx + proportionalFitTolerance;
-      if (fitsFlat) {
-        markGroupFlat(group);
-        groupReports.push({
-          element: group.el,
-          label: group.el.getAttribute(groupLabelAttribute) || "group",
-          state: "flat",
-          flatWidth: group.flatWidth,
-          suffixBeforeBreak: group.suffixBeforeBreak,
-          lineX: lineXPx,
-        });
-        return lineXPx + group.flatWidth;
-      }
-
-      setAttrIfChanged(group.el, inlineStateAttribute, "break");
-      const childIndentUnits = baseIndentUnits + group.indentDelta;
-      groupReports.push({
-        element: group.el,
-        label: group.el.getAttribute(groupLabelAttribute) || "group",
-        state: "break",
-        flatWidth: group.flatWidth,
-        suffixBeforeBreak: group.suffixBeforeBreak,
-        lineX: lineXPx,
-      });
-
-      let cursorX = lineXPx;
-      for (const part of group.parts) {
-        if (part.kind === "leaf") {
-          cursorX += part.width;
-        } else if (part.kind === "break") {
-          const units = part.explicitIndent ?? childIndentUnits;
-          nextBreaks.add(part.el);
-          setAttrIfChanged(part.el, inlineActiveAttribute, "");
-          ownedBreaks.add(part.el);
-          styledBreaks.add(part.el);
-          setStyleProperty(
-            part.el,
-            indentProperty,
-            `calc(${units} * var(--axm-inline-indent-step, 1.25em))`,
-          );
-          cursorX = units * indentStepPx;
-        } else {
-          cursorX = visitGroup(part.ast, cursorX, childIndentUnits);
-        }
-      }
-      return cursorX;
-    };
-
-    visitGroup(propRootAst, 0, 0);
-    reconcileOwnership(nextGroups, nextBreaks);
-
-    const report: InlineReport = {
+    pass.finish({
       mode: "proportional",
       availableWidth: availablePx,
       rootFlatWidth: propRootAst.flatWidth,
-      groups: groupReports,
-    };
-    if (options?.onUpdate) {
-      if (coordinator) coordinator.publish(() => options.onUpdate!(report));
-      else options.onUpdate(report);
-    }
+    });
   }
 
   function layoutMonospace(): void {
@@ -1065,92 +1073,15 @@ export function registerInline(
       1,
       Math.floor((rootInnerWidth + monospaceAllowance) / ch),
     );
-    const groupReports: InlineGroupReport[] = [];
-    const nextGroups = new Set<Element>();
-    const nextBreaks = new Set<Element>();
     let maxRootFlat = 0;
 
-    const markMonoFlat = (group: MonoGroupAst): void => {
-      nextGroups.add(group.el);
-      ownedGroups.add(group.el);
-      setAttrIfChanged(group.el, inlineStateAttribute, "flat");
-      for (const part of group.parts) {
-        if (part.kind === "break") {
-          nextBreaks.add(part.el);
-          ownedBreaks.add(part.el);
-          clearOwnedBreak(part.el, styledBreaks);
-        } else if (part.kind === "group") {
-          markMonoFlat(part.ast);
-        }
-      }
-    };
-
-    const visitMonoParts = (
-      parts: readonly MonoPart[],
-      startCol: number,
-      maxCols: number,
-      enclosingSuffix: number,
-      baseIndent: number,
-    ): number => {
-      let col = startCol;
-      for (let i = 0; i < parts.length; i++) {
-        const part = parts[i]!;
-        if (part.kind === "text") {
-          col += part.length;
-        } else if (part.kind === "break") {
-          const indentCols = part.explicitIndent ?? baseIndent;
-          nextBreaks.add(part.el);
-          setAttrIfChanged(part.el, inlineActiveAttribute, "");
-          ownedBreaks.add(part.el);
-          styledBreaks.add(part.el);
-          setStyleProperty(part.el, indentProperty, `${indentCols}ch`);
-          col = indentCols;
-        } else {
-          const group = part.ast;
-          nextGroups.add(group.el);
-          ownedGroups.add(group.el);
-          const after = monoSuffixBeforeBreak(parts, i, enclosingSuffix);
-          if (col + group.flatWidth + after <= maxCols) {
-            markMonoFlat(group);
-            groupReports.push({
-              element: group.el,
-              label: group.el.getAttribute(groupLabelAttribute) || "group",
-              state: "flat",
-              flatWidth: group.flatWidth,
-              suffixBeforeBreak: after,
-              lineX: col,
-            });
-            col += group.flatWidth;
-          } else {
-            setAttrIfChanged(group.el, inlineStateAttribute, "break");
-            const childIndent = baseIndent + group.indentDelta;
-            groupReports.push({
-              element: group.el,
-              label: group.el.getAttribute(groupLabelAttribute) || "group",
-              state: "break",
-              flatWidth: group.flatWidth,
-              suffixBeforeBreak: after,
-              lineX: col,
-            });
-            col = visitMonoParts(group.parts, col, maxCols, after, childIndent);
-          }
-        }
-      }
-      return col;
-    };
-
-    const collectLineNodes = (parts: readonly MonoPart[]): void => {
-      for (const part of parts) {
-        if (part.kind === "break") {
-          nextBreaks.add(part.el);
-          ownedBreaks.add(part.el);
-        } else if (part.kind === "group") {
-          nextGroups.add(part.ast.el);
-          ownedGroups.add(part.ast.el);
-          collectLineNodes(part.ast.parts);
-        }
-      }
-    };
+    const pass = createWalkPass<MonoGroupAst, MonoPart>({
+      tolerance: 0,
+      indentCursor: (units) => units,
+      formatIndent: (units) => `${units}ch`,
+      suffixFor: (_group, parts, index, enclosingSuffix) =>
+        monoSuffixBeforeBreak(parts, index, enclosingSuffix),
+    });
 
     for (const line of monoLines) {
       if (line.flatWidth > maxRootFlat) maxRootFlat = line.flatWidth;
@@ -1159,28 +1090,22 @@ export function registerInline(
         : rootInnerWidth;
       if (resolvedPx === undefined || !(resolvedPx > 0)) {
         // Keep nodes inside a temporarily collapsed/skipped line owned until removed.
-        collectLineNodes(line.parts);
+        pass.collectOwned(line.parts);
         continue;
       }
       const lineCols = Math.max(
         1,
         Math.floor((resolvedPx + monospaceAllowance) / ch),
       );
-      visitMonoParts(line.parts, 0, lineCols, 0, 0);
+      pass.visitParts(line.parts, 0, lineCols, 0, 0);
     }
-    reconcileOwnership(nextGroups, nextBreaks);
 
-    const report: InlineReport = {
+    pass.finish({
       mode: "monospace",
       availableWidth: baseCols,
       rootFlatWidth: maxRootFlat,
-      groups: groupReports,
       columns: baseCols,
-    };
-    if (options?.onUpdate) {
-      if (coordinator) coordinator.publish(() => options.onUpdate!(report));
-      else options.onUpdate(report);
-    }
+    });
   }
 
   function runLayout(): void {
@@ -1261,7 +1186,7 @@ export function registerInline(
     owner,
     refresh(): void {
       if (disposed) return;
-      checkClaims(root, owner, owner);
+      checkClaims(root, owner);
       cancelScheduledLayout();
       invalidate();
       runLayout();
@@ -1289,17 +1214,11 @@ export function registerInline(
         }
         releaseClaim(owner, groupEl);
       }
-      for (const groupEl of collectByInlineAttr(root, "group")) {
-        removeAttrIfPresent(groupEl, inlineStateAttribute);
-      }
       for (const breakEl of ownedBreaks) {
         if (root.contains(breakEl)) {
           clearOwnedBreak(breakEl, styledBreaks);
         }
         releaseClaim(owner, breakEl);
-      }
-      for (const breakEl of collectByInlineAttr(root, "break")) {
-        clearOwnedBreak(breakEl, styledBreaks);
       }
       ownedGroups.clear();
       ownedBreaks.clear();

@@ -20,6 +20,7 @@ import {
   claim,
   conflict,
   release as releaseClaim,
+  unsealedAncestors,
   type Claimant,
   type Reliance,
 } from "./claims.ts";
@@ -29,7 +30,27 @@ import {
   updateContainerFloor,
 } from "./container-depth.ts";
 import {
-  fitTolerance,
+  bareTextPreview,
+  createMechanical,
+  mechanicalAttribute,
+  padSlotTarget,
+  removeAttrIfPresent,
+  renderedInlineSize,
+  setAttrIfChanged,
+  slotPaddingDepth,
+} from "./probes.ts";
+import {
+  focusElementIfValid,
+  focusFirstVisibleIn,
+  focusMoved,
+  getActiveElement,
+  isElementHidden,
+  isLocallyVisible,
+  setElementHidden,
+  walkElements,
+} from "./shell-focus.ts";
+import { shellRegionsFor } from "./shell-layout.ts";
+import {
   switcherCoordinator,
   type Decision,
   type SwitcherCoordinator,
@@ -43,7 +64,6 @@ const regionsAttribute = "data-axm-shell-regions";
 const regionStateAttribute = "data-axm-shell-state";
 const closeControlAttribute = "data-axm-shell-close";
 const collapsedAttribute = "data-axm-shell-collapsed";
-const mechanicalAttribute = "data-axm-mechanical";
 const shellProbeAttribute = "data-axm-shell-probe";
 
 type RegionRole = "primary" | "main" | "secondary";
@@ -83,22 +103,6 @@ function supportsCommandFor(): boolean {
   );
 }
 
-function setAttrIfChanged(el: Element, name: string, value: string): boolean {
-  if (el.getAttribute(name) !== value) {
-    el.setAttribute(name, value);
-    return true;
-  }
-  return false;
-}
-
-function removeAttrIfPresent(el: Element, name: string): boolean {
-  if (el.hasAttribute(name)) {
-    el.removeAttribute(name);
-    return true;
-  }
-  return false;
-}
-
 function restoreAttr(el: Element, name: string, original: string | null): void {
   if (original === null) removeAttrIfPresent(el, name);
   else setAttrIfChanged(el, name, original);
@@ -114,162 +118,6 @@ function restoreIfOwned(
   if (el.getAttribute(name) === applied) {
     restoreAttr(el, name, original);
   }
-}
-
-function isElementHidden(el: Element): boolean {
-  return (
-    el.hasAttribute("hidden") || (el as Partial<HTMLElement>).hidden === true
-  );
-}
-
-function setElementHidden(el: HTMLElement, hidden: boolean): void {
-  if (hidden) {
-    if (!el.hasAttribute("hidden")) el.setAttribute("hidden", "");
-    el.hidden = true;
-  } else {
-    if (el.hasAttribute("hidden")) el.removeAttribute("hidden");
-    el.hidden = false;
-  }
-}
-
-function getActiveElement(rootNode: Node, doc: Document): Element | null {
-  if ("activeElement" in rootNode && rootNode.activeElement instanceof Object) {
-    return (rootNode as Document | ShadowRoot).activeElement;
-  }
-  return doc.activeElement ?? null;
-}
-
-function isLocallyVisible(el: Element): boolean {
-  if (isElementHidden(el)) return false;
-  if (typeof globalThis.getComputedStyle === "function") {
-    const style = globalThis.getComputedStyle(el);
-    if (style.display === "none" || style.visibility === "hidden") {
-      return false;
-    }
-  }
-  return true;
-}
-
-function isInsideDisabledFieldset(el: Element): boolean {
-  let cur = el.parentElement;
-  while (cur) {
-    if (cur.localName === "fieldset" && cur.hasAttribute("disabled")) {
-      let firstLegend: Element | null = null;
-      for (const child of Array.from(cur.children ?? [])) {
-        if (child.localName === "legend") {
-          firstLegend = child;
-          break;
-        }
-      }
-      if (!firstLegend || !(el === firstLegend || firstLegend.contains(el))) {
-        return true;
-      }
-    }
-    cur = cur.parentElement;
-  }
-  return false;
-}
-
-function isInertElement(el: Element): boolean {
-  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
-    if (cur.hasAttribute("inert")) return true;
-  }
-  return false;
-}
-
-function isFocusableCandidate(el: HTMLElement): boolean {
-  if (!isLocallyVisible(el)) return false;
-  if (isInertElement(el)) return false;
-  if (
-    (el as Partial<HTMLButtonElement>).disabled ||
-    el.hasAttribute("disabled")
-  )
-    return false;
-  const tag = el.localName;
-  if (tag === "input" && (el as Partial<HTMLInputElement>).type === "hidden") {
-    return false;
-  }
-  if (
-    (tag === "button" ||
-      tag === "input" ||
-      tag === "select" ||
-      tag === "textarea") &&
-    isInsideDisabledFieldset(el)
-  ) {
-    return false;
-  }
-  const tabindexAttr = el.getAttribute("tabindex");
-  if (tabindexAttr !== null) {
-    const parsed = Number.parseInt(tabindexAttr, 10);
-    return Number.isFinite(parsed) && parsed >= 0;
-  }
-  if (tag === "a") return el.hasAttribute("href");
-  return (
-    tag === "button" ||
-    tag === "input" ||
-    tag === "select" ||
-    tag === "textarea" ||
-    tag === "summary"
-  );
-}
-
-function walkElements(root: Node, visit: (el: Element) => void): void {
-  const start =
-    "body" in root && (root as Document).body ? (root as Document).body : root;
-  const stack: Element[] = [];
-  for (const child of Array.from((start as Element).children ?? [])) {
-    stack.push(child);
-  }
-  while (stack.length > 0) {
-    const el = stack.shift()!;
-    visit(el);
-    const kids = Array.from(el.children ?? []);
-    if (kids.length > 0) stack.unshift(...kids);
-  }
-}
-
-function collectFocusableCandidates(container: HTMLElement): HTMLElement[] {
-  const candidates: HTMLElement[] = [];
-  const queue: Element[] = Array.from(container.children ?? []);
-  while (queue.length > 0) {
-    const el = queue.shift() as HTMLElement;
-    if (!isLocallyVisible(el) || el.hasAttribute("inert")) continue;
-    if (el.hasAttribute(closeControlAttribute)) {
-      continue;
-    }
-    if (isFocusableCandidate(el)) candidates.push(el);
-    const kids = Array.from(el.children ?? []);
-    if (kids.length > 0) queue.unshift(...kids);
-  }
-  return candidates;
-}
-
-function focusMoved(
-  intended: Element,
-  before: Element | null,
-  rootNode: Node,
-  doc: Document,
-): boolean {
-  const after = getActiveElement(rootNode, doc);
-  if (after === intended) return true;
-  return after !== null && after !== before && after !== doc.body;
-}
-
-function focusFirstVisibleIn(
-  container: HTMLElement,
-  rootNode: Node,
-  doc: Document,
-): boolean {
-  const before = getActiveElement(rootNode, doc);
-  for (const candidate of collectFocusableCandidates(container)) {
-    candidate.focus({ preventScroll: true });
-    if (focusMoved(candidate, before, rootNode, doc)) return true;
-  }
-  if (!container.hasAttribute("tabindex")) {
-    container.setAttribute("tabindex", "-1");
-  }
-  container.focus({ preventScroll: true });
-  return focusMoved(container, before, rootNode, doc);
 }
 
 function closestElement(
@@ -382,25 +230,17 @@ function readShell(
       `This Shell already belongs to ${rootConflict.holder.name}. ${rootConflict.holder.remedy}`,
     );
   }
-  const around: Element[] = [];
-  for (let each = root.parentElement; each; each = each.parentElement) {
-    const found = conflictUnless(owner, each, beneath, ignoreOwner);
-    if (found) {
-      throw new Error(
-        `This Shell is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
-      );
-    }
-    around.push(each);
-  }
+  const around = unsealedAncestors(root, owner, "Shell", ignoreOwner);
 
   let primary: HTMLElement | undefined;
   let main: HTMLElement | undefined;
   let secondary: HTMLElement | undefined;
 
   for (const node of Array.from(root.childNodes)) {
-    if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? "")) {
+    const bare = bareTextPreview(node);
+    if (bare !== undefined) {
       throw new Error(
-        `A member of an authored Shell is a region (${regionAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+        `A member of an authored Shell is a region (${regionAttribute}), not text of its own: "${bare}"`,
       );
     }
     if (node.nodeType !== 1) continue;
@@ -529,21 +369,11 @@ export function registerShell(
     return typeof root.getRootNode === "function" ? root.getRootNode() : doc;
   }
 
-  function createMechanical(role: string): HTMLElement {
-    const el = doc.createElement("div") as HTMLElement;
-    el.setAttribute(mechanicalAttribute, role);
-    el.setAttribute("aria-hidden", "true");
-    el.setAttribute("inert", "");
-    return el;
-  }
-
   function syncSlot(): void {
     if (disposed || !slotHolder) return;
     if (slotHolder.parentNode !== root) root.append(slotHolder);
-    const extFloor = ancestors.floor();
     const holderDepth = domDepth(slotHolder);
-    const neededBelow =
-      extFloor > 0 ? Math.max(1, extFloor - holderDepth + 2) : 1;
+    const neededBelow = slotPaddingDepth(holderDepth, ancestors.floor());
     const slotTargetDepth = holderDepth + neededBelow - 1;
     if (slotBelow === neededBelow && stopSlot) {
       updateContainerFloor(root, slotTargetDepth);
@@ -553,17 +383,13 @@ export function registerShell(
     stopSlot = undefined;
     slotPadding?.remove();
     slotPadding = undefined;
-    let target: Element = slotHolder;
-    for (let level = 1; level < neededBelow; level++) {
-      const next = doc.createElement("div") as HTMLElement;
-      if (level === 1) {
-        next.setAttribute("aria-hidden", "true");
-        next.setAttribute("inert", "");
-        slotPadding = next;
-      }
-      target.append(next);
-      target = next;
-    }
+    const { target, padding } = padSlotTarget(
+      doc,
+      slotHolder,
+      neededBelow,
+      true,
+    );
+    slotPadding = padding;
     slotBelow = neededBelow;
     stopSlot = coordinator.measure(target, (entry) => {
       const box = entry.contentBoxSize[0];
@@ -577,7 +403,7 @@ export function registerShell(
 
   function ensureInfrastructure(): void {
     if (!slotHolder) {
-      slotHolder = createMechanical("slot");
+      slotHolder = createMechanical(doc, "slot");
       root.append(slotHolder);
     } else if (slotHolder.parentNode !== root) {
       root.append(slotHolder);
@@ -585,7 +411,7 @@ export function registerShell(
     syncSlot();
 
     if (!metricsHolder) {
-      metricsHolder = createMechanical("shell-metrics");
+      metricsHolder = createMechanical(doc, "shell-metrics");
       const addProbe = (
         name: "prose-min" | "nav-rail" | "outline-rail" | "gap",
         onValue: (value: number | undefined) => void,
@@ -598,9 +424,7 @@ export function registerShell(
         metricsHolder!.append(probe);
         metricStops.push(
           coordinator.measure(probe, (entry) => {
-            const box = entry.contentBoxSize[0];
-            const rendered = box && (box.inlineSize > 0 || box.blockSize > 0);
-            onValue(rendered ? box.inlineSize : undefined);
+            onValue(renderedInlineSize(entry.contentBoxSize[0]));
           }),
         );
       };
@@ -630,7 +454,7 @@ export function registerShell(
     }
 
     if (!primaryPresentProbe) {
-      primaryPresentProbe = createMechanical("shell-primary-present");
+      primaryPresentProbe = createMechanical(doc, "shell-primary-present");
       metricStops.push(
         coordinator.measure(primaryPresentProbe, (entry) => {
           const box = entry.contentBoxSize[0];
@@ -650,7 +474,7 @@ export function registerShell(
     }
 
     if (!secondaryPresentProbe) {
-      secondaryPresentProbe = createMechanical("shell-secondary-present");
+      secondaryPresentProbe = createMechanical(doc, "shell-secondary-present");
       metricStops.push(
         coordinator.measure(secondaryPresentProbe, (entry) => {
           const box = entry.contentBoxSize[0];
@@ -962,26 +786,8 @@ export function registerShell(
     );
   }
 
-  function focusElementIfValid(
-    el: HTMLElement | undefined | null,
-    rootNode: Node,
-    excludeContainer?: Element,
-  ): boolean {
-    if (
-      !el ||
-      isElementHidden(el) ||
-      (el as Partial<HTMLButtonElement>).disabled ||
-      el.hasAttribute("disabled") ||
-      (excludeContainer && excludeContainer.contains(el))
-    ) {
-      return false;
-    }
-    const before = getActiveElement(rootNode, doc);
-    el.focus({ preventScroll: true });
-    if (!focusMoved(el, before, rootNode, doc)) return false;
-    const after = getActiveElement(rootNode, doc);
-    return !excludeContainer || !excludeContainer.contains(after);
-  }
+  const focusFirstIn = (container: HTMLElement, rootNode: Node): boolean =>
+    focusFirstVisibleIn(container, rootNode, doc, closeControlAttribute);
 
   function focusExternalTrigger(
     role: "primary" | "secondary",
@@ -989,13 +795,13 @@ export function registerShell(
     excludeContainer?: Element,
     preferredSource?: HTMLElement | null,
   ): boolean {
-    if (focusElementIfValid(preferredSource, rootNode, excludeContainer)) {
+    if (focusElementIfValid(preferredSource, rootNode, doc, excludeContainer)) {
       return true;
     }
     for (const record of triggers.values()) {
       if (
         record.region === role &&
-        focusElementIfValid(record.element, rootNode, excludeContainer)
+        focusElementIfValid(record.element, rootNode, doc, excludeContainer)
       ) {
         return true;
       }
@@ -1042,7 +848,7 @@ export function registerShell(
       }
       setAttrIfChanged(rail, regionStateAttribute, "disclosed");
       if (active && rail.contains(active) && regions) {
-        focusFirstVisibleIn(regions.main, rootNode, doc);
+        focusFirstIn(regions.main, rootNode);
       }
       return;
     }
@@ -1062,7 +868,7 @@ export function registerShell(
       if (userCollapsed) {
         const role = rail === regions?.primary ? "primary" : "secondary";
         if (!focusExternalTrigger(role, rootNode, rail, source) && regions) {
-          focusFirstVisibleIn(regions.main, rootNode, doc);
+          focusFirstIn(regions.main, rootNode);
         }
         if (interrupted()) return;
         setAttrIfChanged(rail, regionStateAttribute, nextState);
@@ -1091,7 +897,7 @@ export function registerShell(
     ) {
       const role = rail === regions?.primary ? "primary" : "secondary";
       if (!focusExternalTrigger(role, rootNode, rail, source) && regions) {
-        focusFirstVisibleIn(regions.main, rootNode, doc);
+        focusFirstIn(regions.main, rootNode);
       }
       if (interrupted()) return;
       setAttrIfChanged(rail, regionStateAttribute, nextState);
@@ -1118,7 +924,7 @@ export function registerShell(
           handled = focusMoved(focusedChild, before, rootNode, doc);
         }
         if (!handled) {
-          focusFirstVisibleIn(rail, rootNode, doc);
+          focusFirstIn(rail, rootNode);
         }
       }
     }
@@ -1144,37 +950,21 @@ export function registerShell(
     const userCollapsed =
       hasPrimary && collapsedAttr !== null && collapsedAttr !== "false";
 
-    const nav = navWidth ?? 0;
-    const outline = outlineWidth ?? 0;
-
-    const nextCanDockPrimary =
-      hasPrimary && slotWidth + fitTolerance >= nav + proseMin + gapPx;
-    const canDockBoth =
-      nextCanDockPrimary &&
-      hasSecondary &&
-      !userCollapsed &&
-      slotWidth + fitTolerance >= nav + proseMin + outline + gapPx * 2;
-    const dockPrimary = nextCanDockPrimary && !userCollapsed;
-    const canDockOutlineOnly =
-      hasSecondary &&
-      (!hasPrimary || userCollapsed) &&
-      slotWidth + fitTolerance >= proseMin + outline + gapPx;
-
-    let nextRegions: ShellRegionLayout = "1";
-    let nextPrimaryState: ShellRegionState = "disclosed";
-    let nextSecondaryState: ShellRegionState = "disclosed";
-
-    if (canDockBoth) {
-      nextRegions = "3";
-      nextPrimaryState = "docked";
-      nextSecondaryState = "docked";
-    } else if (dockPrimary) {
-      nextRegions = "2";
-      nextPrimaryState = "docked";
-    } else if (canDockOutlineOnly) {
-      nextRegions = "2-outline";
-      nextSecondaryState = "docked";
-    }
+    const {
+      regions: nextRegions,
+      primaryState: nextPrimaryState,
+      secondaryState: nextSecondaryState,
+      canDockPrimary: nextCanDockPrimary,
+    } = shellRegionsFor({
+      slotWidth,
+      proseMin,
+      navWidth: navWidth ?? 0,
+      outlineWidth: outlineWidth ?? 0,
+      gap: gapPx,
+      hasPrimary,
+      hasSecondary,
+      userCollapsed,
+    });
 
     const prevPrimaryState = primaryState;
     const prevSecondaryState = secondaryState;
@@ -1235,7 +1025,7 @@ export function registerShell(
           if (!hasPrimary) {
             if (!isElementHidden(record.element)) {
               if (active === record.element) {
-                focusFirstVisibleIn(main, rootNode, doc);
+                focusFirstIn(main, rootNode);
                 if (interrupted()) return;
               }
               record.shellHid = true;
@@ -1256,12 +1046,12 @@ export function registerShell(
                   nextSecondaryState === "docked" &&
                   secondary
                 ) {
-                  focusFirstVisibleIn(secondary, rootNode, doc);
+                  focusFirstIn(secondary, rootNode);
                 } else if (
                   !hasPrimary ||
                   !focusExternalTrigger("primary", rootNode)
                 ) {
-                  focusFirstVisibleIn(main, rootNode, doc);
+                  focusFirstIn(main, rootNode);
                 }
                 if (interrupted()) return;
               }

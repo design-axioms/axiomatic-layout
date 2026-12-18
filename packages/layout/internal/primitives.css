@@ -34,8 +34,9 @@
 }
 
 /* Groups. Authored markup starts with safe flex geometry and base spacing;
-   registration refines `--axm-gap` via zero-specificity `data-axm-level` and
-   axis-split `data-axm-eff-block` / `data-axm-eff-inline` (Spacing Algebra).
+   registration refines `--axm-gap` via zero-specificity `data-axm-level`, while
+   explicit `data-axm-attachment` and `data-axm-framing` attributes set pure-CSS
+   axis-split `--axm-gap-block` / `--axm-gap-inline` tiers (Spacing Algebra).
    Resetting inherited gap custom properties at zero specificity stops an
    ancestor's attachment or divider spacing from leaking into child groups. */
 :where(

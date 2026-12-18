@@ -4,6 +4,7 @@ import {
   registerAuthoredComposition as register,
   type AuthoredComposition,
 } from "./internal/authored-elements.ts";
+import { bareTextPreview } from "./internal/probes.ts";
 
 export type ShellRegionLayout = "1" | "2" | "2-outline" | "3";
 export type ShellRegionState = "docked" | "disclosed";
@@ -31,9 +32,10 @@ function resolveLayoutRoot(boundary: Element): HTMLElement | undefined {
   }
   const elements: Element[] = [];
   for (const node of Array.from(boundary.childNodes)) {
-    if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? "")) {
+    const bare = bareTextPreview(node);
+    if (bare !== undefined) {
       throw new Error(
-        `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Cluster", "PairList", "Shell" or "InlineSwitcher"), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+        `<${axiomaticLayoutTag}> takes a single root group (${groupAttribute}="Stack", "Shelf", "Switcher", "Grid", "Cluster", "PairList", "Shell" or "InlineSwitcher"), not text of its own: "${bare}"`,
       );
     }
     if (node.nodeType === 1) elements.push(node as Element);
@@ -72,7 +74,7 @@ export function registerAuthoredComposition(root: HTMLElement): {
  * that registration on `disconnectedCallback`.
  *
  * Accepts either zero element children (idle until populated and `refresh()`
- * is called) or a single root group (`data-axm="Stack" | "Shelf" | "Switcher" | "PairList" | "Shell" | "InlineSwitcher"`).
+ * is called) or a single root group (`data-axm="Stack" | "Shelf" | "Cluster" | "Switcher" | "Grid" | "PairList" | "Shell" | "InlineSwitcher"`).
  * Multiple element children, non-whitespace direct text, non-group single
  * children, or `data-axm` on `<axiomatic-layout>` itself throw before
  * mutating the DOM.

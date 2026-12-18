@@ -2,10 +2,12 @@
  * Arranges elements an application already owns.
  *
  * The application marks its own elements: a group with
- * `data-axm="Stack" | "Shelf" | "Switcher"` (optionally paired with
- * `data-axm-allocation="equal" | "grow"`, `data-axm-attachment`,
+ * `data-axm="Stack" | "Shelf" | "Cluster" | "Switcher" | "Grid" | "PairList"`
+ * (optionally paired with `data-axm-allocation="equal" | "grow"`,
+ * `data-axm-max-columns`, `data-axm-attachment`, `data-axm-framing`,
  * `data-axm-divider="row-only"`, and `data-axm-enclosure="card"`), and each
- * other member with `data-axm-atom` (`""` | `"wrap"` | `"container"`). This
+ * other member with `data-axm-atom` (`""` | `"wrap"` | `"container"`)—or
+ * `data-axm-pair-row` inside a `PairList`. This
  * module adds what `primitives.css` needs to lay those groups out and what the
  * shared coordinator needs to decide each Switcher. It never creates, replaces,
  * clones, moves or reorders an authored element, so focus, state, values and
@@ -53,8 +55,11 @@
  *
  * Those names, and every other attribute beginning `data-axm-`, are
  * reserved: the application sets only `data-axm`, `data-axm-allocation`,
- * `data-axm-attachment`, `data-axm-divider`, `data-axm-enclosure`,
- * `data-axm-readable-box`, and `data-axm-atom`.
+ * `data-axm-max-columns`, `data-axm-attachment`, `data-axm-framing`,
+ * `data-axm-divider`, `data-axm-enclosure`, `data-axm-readable-box`,
+ * `data-axm-atom`, `data-axm-pair-row`, `data-axm-key-wrap`,
+ * `data-axm-shell-region`, `data-axm-shell-collapsed`, `data-axm-inline`,
+ * `data-axm-inline-mode`, `data-axm-indent`, and `data-axm-group-label`.
  *
  * ## What the sums assume
  *
@@ -86,6 +91,7 @@ import {
   claim,
   conflict,
   release as releaseClaim,
+  unsealedAncestors,
   type Claimant,
   type Reliance,
 } from "./claims.ts";
@@ -107,6 +113,14 @@ import {
   parseMaxColumns,
 } from "./grid.ts";
 import {
+  bareTextPreview,
+  createMechanical,
+  mechanicalAttribute,
+  padSlotTarget,
+  renderedInlineSize,
+  setStyleProperty,
+} from "./probes.ts";
+import {
   arrangementAttribute,
   switcherCoordinator,
   type Decision,
@@ -125,24 +139,10 @@ export const allocationAttribute = "data-axm-allocation";
 /** Marks a member that is not a group and meets the atom contract. */
 export const atomAttribute = "data-axm-atom";
 /** Marks the boxes this module adds. Skip them when listing members. */
-export const mechanicalAttribute = "data-axm-mechanical";
+export { mechanicalAttribute };
 const levelAttribute = "data-axm-level";
 const resolvedMeasureProperty = "--axm-start-measure-resolved";
 const dividerInsetProperty = "--axm-divider-inset";
-
-function setStyleProperty(
-  element: Element,
-  name: string,
-  value: string | undefined,
-) {
-  const style = (element as Partial<HTMLElement>).style;
-  if (!style) return;
-  if (value !== undefined) style.setProperty(name, value);
-  else {
-    style.removeProperty(name);
-    if (element.getAttribute("style") === "") element.removeAttribute("style");
-  }
-}
 
 function setResolvedMeasure(element: Element, value: number | undefined) {
   setStyleProperty(
@@ -177,21 +177,37 @@ export function isRootKind(element: Element): boolean {
 }
 
 /** The marked structure as found, before anything is changed. */
+type GroupOutline =
+  | {
+      readonly kind: "PairList";
+      readonly element: Element;
+      readonly rows: readonly Element[];
+    }
+  | {
+      readonly kind: "Switcher";
+      readonly allocation: Allocation;
+      readonly element: Element;
+      readonly members: readonly Outline[];
+    }
+  | {
+      readonly kind: "Grid";
+      readonly maxColumns: number | undefined;
+      readonly element: Element;
+      readonly members: readonly Outline[];
+    }
+  | {
+      readonly kind: "Stack" | "Shelf" | "Cluster";
+      readonly element: Element;
+      readonly members: readonly Outline[];
+    };
+
 type Outline =
   | {
       readonly kind: "Atom";
       readonly atom: AtomKind;
       readonly element: Element;
     }
-  | {
-      readonly kind: Kind;
-      readonly allocation: Allocation;
-      readonly maxColumns: number | undefined;
-      readonly element: Element;
-      readonly members: readonly Outline[];
-      readonly rows: readonly Element[];
-    };
-type GroupOutline = Exclude<Outline, { readonly kind: "Atom" }>;
+  | GroupOutline;
 
 interface Atom {
   readonly element: Element;
@@ -295,6 +311,7 @@ const outermost: readonly Reliance[] = ["children"];
 const nested: readonly Reliance[] = ["children", "place"];
 const sealed: readonly Reliance[] = ["sealed"];
 const placed: readonly Reliance[] = ["place"];
+const beneath: readonly Reliance[] = ["within"];
 
 /**
  * Starts arranging the authored composition whose outermost group is `root`.
@@ -358,6 +375,7 @@ function validateGroupComposition(
   root: HTMLElement,
   ignoreOwner?: Claimant,
 ): void {
+  unsealedAncestors(root, validationGroupOwner, "group", ignoreOwner);
   readGroupOutline(root, validationGroupOwner, ignoreOwner);
 }
 
@@ -418,9 +436,10 @@ function readGroupOutline(
   if (kind === "PairList") {
     const rows: Element[] = [];
     for (const node of Array.from(element.childNodes)) {
-      if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
+      const bare = bareTextPreview(node);
+      if (bare !== undefined)
         throw new Error(
-          `A member of an authored PairList is a row (${pairRowAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+          `A member of an authored PairList is a row (${pairRowAttribute}), not text of its own: "${bare}"`,
         );
       if (node.nodeType !== 1) continue;
       const child = node as Element;
@@ -436,7 +455,7 @@ function readGroupOutline(
       refuse(child, "row", nested);
       rows.push(child);
     }
-    return { kind, allocation, maxColumns, element, members: [], rows };
+    return { kind, element, rows };
   }
   if (kind === "Cluster" && insideAdaptive) {
     throw new Error(
@@ -447,9 +466,10 @@ function readGroupOutline(
   for (const node of Array.from(element.childNodes)) {
     // Text in a flex container is a member of its own, unless it is only
     // the white space the browser leaves out.
-    if (node.nodeType === 3 && /[^ \t\n\r\f]/.test(node.nodeValue ?? ""))
+    const bare = bareTextPreview(node);
+    if (bare !== undefined)
       throw new Error(
-        `A member of an authored ${kind} is a group or an atom (${atomAttribute}), not text of its own: "${(node.nodeValue ?? "").trim().slice(0, 40)}"`,
+        `A member of an authored ${kind} is a group or an atom (${atomAttribute}), not text of its own: "${bare}"`,
       );
     if (node.nodeType !== 1) continue;
     const child = node as Element;
@@ -489,7 +509,9 @@ function readGroupOutline(
     refuse(child, "atom", atom === "container" ? placed : sealed);
     members.push({ kind: "Atom", atom, element: child });
   }
-  return { kind, allocation, maxColumns, element, members, rows: [] };
+  if (kind === "Switcher") return { kind, allocation, element, members };
+  if (kind === "Grid") return { kind, maxColumns, element, members };
+  return { kind, element, members };
 }
 
 function registerGroupComposition(
@@ -540,6 +562,7 @@ function registerGroupComposition(
     { readonly enclosing: number; readonly ancestors: readonly Group[] }
   >();
   let ownedPairRows = new Set<Element>();
+  const claimedAncestors = new Set<Element>();
   const ancestors = subscribeContainerAncestors(root, () => {
     if (disposed) return;
     syncSlots();
@@ -578,14 +601,6 @@ function registerGroupComposition(
       updateContainerFloor(containerEl, floor);
     }
     return kept;
-  }
-
-  function mechanical(role: "slot" | "ruler" | "enclosure") {
-    const element = document.createElement("div");
-    element.setAttribute(mechanicalAttribute, role);
-    element.setAttribute("aria-hidden", "true");
-    element.setAttribute("inert", "");
-    return element;
   }
 
   /** Any size below `group` changed: it and every group above need new sums. */
@@ -659,8 +674,7 @@ function registerGroupComposition(
       (entry) => {
         const size = entry.borderBoxSize[0];
         if (!size) return;
-        const rendered = size.inlineSize > 0 || size.blockSize > 0;
-        const inline = rendered ? size.inlineSize : undefined;
+        const inline = renderedInlineSize(size);
         if (inline === atom.inline) return;
         atom.inline = inline;
         invalidate(atom.parent);
@@ -675,14 +689,13 @@ function registerGroupComposition(
   function enclose(group: Group, hasEnclosure: boolean) {
     if (hasEnclosure) {
       if (!group.enclosureProbe) {
-        const holder = mechanical("enclosure");
+        const holder = createMechanical(document, "enclosure");
         const stop = coordinator.measure(
           holder,
           (entry) => {
             const size = entry.borderBoxSize[0];
             if (!size) return;
-            const rendered = size.inlineSize > 0 || size.blockSize > 0;
-            const enclosure = rendered ? size.inlineSize : 0;
+            const enclosure = renderedInlineSize(size) ?? 0;
             if (enclosure === group.enclosure) return;
             group.enclosure = enclosure;
             if (group.parent) invalidate(group.parent);
@@ -720,15 +733,14 @@ function registerGroupComposition(
       return;
     }
     if (!group.ruler) {
-      const holder = mechanical("ruler");
+      const holder = createMechanical(document, "ruler");
       const row = document.createElement("div");
       row.append(document.createElement("div"), document.createElement("div"));
       holder.append(row);
       const stop = coordinator.measure(row, (entry) => {
         const size = entry.contentBoxSize[0];
         if (!size) return;
-        const rendered = size.inlineSize > 0 || size.blockSize > 0;
-        const gap = rendered ? size.inlineSize : undefined;
+        const gap = renderedInlineSize(size);
         if (gap === group.gap) return;
         group.gap = gap;
         syncDividerInsets(group);
@@ -744,8 +756,7 @@ function registerGroupComposition(
         const stop = coordinator.measure(probe, (entry) => {
           const size = entry.contentBoxSize[0];
           if (!size) return;
-          const rendered = size.inlineSize > 0 || size.blockSize > 0;
-          const next = rendered ? size.inlineSize : undefined;
+          const next = renderedInlineSize(size);
           if (next === group.measure) return;
           group.measure = next;
           setResolvedMeasure(group.element, next);
@@ -800,13 +811,8 @@ function registerGroupComposition(
     const kept = group.slot?.below === below && group.slot.mode === mode;
     if (!kept) {
       removeSlot(group);
-      const holder = mechanical("slot");
-      let target: Element = holder;
-      for (let level = 1; level < below; level++) {
-        const next = document.createElement("div");
-        target.append(next);
-        target = next;
-      }
+      const holder = createMechanical(document, "slot");
+      const { target } = padSlotTarget(document, holder, below);
       if (mode === "grid") {
         let slotInline = 0;
         const decision: Decision = coordinator.decide(() => {
@@ -877,6 +883,7 @@ function registerGroupComposition(
 
   function refresh() {
     if (disposed) return;
+    const nextAncestors = unsealedAncestors(root, owner, "group");
     const outline = readGroupOutline(root, owner);
     ancestors.resubscribe();
     const current = new Set<Atom | Group>();
@@ -899,7 +906,11 @@ function registerGroupComposition(
       enclosing: number,
       ancestors: readonly Group[],
     ): { group: Group; level: number } {
-      const { element, kind, allocation, maxColumns } = outline;
+      const { element, kind } = outline;
+      const allocation =
+        outline.kind === "Switcher" ? outline.allocation : undefined;
+      const maxColumns =
+        outline.kind === "Grid" ? outline.maxColumns : undefined;
       let group = groups.get(element);
       if (!group) {
         group = {
@@ -932,45 +943,49 @@ function registerGroupComposition(
       const childAncestors = isAdaptive ? [...ancestors, placed] : ancestors;
       let inner = 0;
       let needsMeasure = false;
-      for (const rowEl of outline.rows) nextPairRows.add(rowEl);
-      placed.members = outline.members.map((member) => {
-        if (member.kind !== "Atom") {
-          const below = place(
-            member,
-            placed,
-            own + 1,
-            childEnclosing,
-            childAncestors,
-          );
-          inner = Math.max(inner, below.level);
-          return below.group;
-        }
-        if (member.atom === "container") {
-          needsMeasure = true;
-          nextContainers.set(member.element, {
-            enclosing: childEnclosing,
-            ancestors: childAncestors,
-          });
-        }
-        let atom = atoms.get(member.element);
-        if (!atom) {
-          atom = {
-            element: member.element,
-            kind: member.atom,
-            parent: placed,
-            inline: undefined,
-            stop: undefined,
-          };
-          atoms.set(member.element, atom);
-        }
-        current.add(atom);
-        atom.kind = member.atom;
-        atom.parent = placed;
-        measureAtom(atom, measured);
-        if (measured && atom.kind !== "container")
-          deepest = Math.max(deepest, own + 1);
-        return atom;
-      });
+      if (outline.kind === "PairList") {
+        for (const rowEl of outline.rows) nextPairRows.add(rowEl);
+        placed.members = [];
+      } else {
+        placed.members = outline.members.map((member) => {
+          if (member.kind !== "Atom") {
+            const below = place(
+              member,
+              placed,
+              own + 1,
+              childEnclosing,
+              childAncestors,
+            );
+            inner = Math.max(inner, below.level);
+            return below.group;
+          }
+          if (member.atom === "container") {
+            needsMeasure = true;
+            nextContainers.set(member.element, {
+              enclosing: childEnclosing,
+              ancestors: childAncestors,
+            });
+          }
+          let atom = atoms.get(member.element);
+          if (!atom) {
+            atom = {
+              element: member.element,
+              kind: member.atom,
+              parent: placed,
+              inline: undefined,
+              stop: undefined,
+            };
+            atoms.set(member.element, atom);
+          }
+          current.add(atom);
+          atom.kind = member.atom;
+          atom.parent = placed;
+          measureAtom(atom, measured);
+          if (measured && atom.kind !== "container")
+            deepest = Math.max(deepest, own + 1);
+          return atom;
+        });
+      }
       // The provisional teaching policy: one level above the most widely
       // spaced member, to a ceiling of three. `primitives.css` gives a level
       // its length. No boundary cue is drawn on authored elements.
@@ -982,6 +997,7 @@ function registerGroupComposition(
         if (placed.slot) {
           removeSlot(placed);
           element.removeAttribute(arrangementAttribute);
+          element.removeAttribute(gridColumnsAttribute);
         }
         if (placed.pairList) {
           existingPairLists.push(placed.pairList);
@@ -1049,6 +1065,17 @@ function registerGroupComposition(
             : outermost,
       );
     for (const rowEl of ownedPairRows) claim(owner, rowEl, nested);
+    const nextAncestorSet = new Set(nextAncestors);
+    for (const prev of Array.from(claimedAncestors)) {
+      if (!nextAncestorSet.has(prev)) {
+        releaseClaim(owner, prev);
+        claimedAncestors.delete(prev);
+      }
+    }
+    for (const ancestor of nextAncestors) {
+      claim(owner, ancestor, beneath);
+      claimedAncestors.add(ancestor);
+    }
 
     lastSlotGroups = slotGroups;
     lastDeepest = deepest;
@@ -1073,6 +1100,8 @@ function registerGroupComposition(
       for (const containerEl of ownedContainers.keys())
         updateContainerFloor(containerEl, 0);
       ownedContainers.clear();
+      for (const ancestor of claimedAncestors) releaseClaim(owner, ancestor);
+      claimedAncestors.clear();
       for (const rowEl of ownedPairRows) releaseClaim(owner, rowEl);
       ownedPairRows.clear();
       for (const atom of atoms.values()) {

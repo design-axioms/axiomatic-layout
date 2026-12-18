@@ -160,12 +160,19 @@ import {
   claim,
   conflict,
   release,
+  unsealedAncestors,
   type Claimant,
   type Reliance,
 } from "./claims.ts";
 import { domDepth, subscribeContainerAncestors } from "./container-depth.ts";
 import { admit, type Requirements, type Retained } from "./more-admission.ts";
 import { watchInteraction, type Interaction } from "./more-interaction.ts";
+import {
+  createMechanical,
+  padSlotTarget,
+  renderedInlineSize,
+  slotPaddingDepth,
+} from "./probes.ts";
 import {
   switcherCoordinator,
   type Decision,
@@ -183,12 +190,6 @@ export const partAttribute = "data-axm-more";
  * decision, and written only when it changes.
  */
 export const disclosingAttribute = "data-axm-more-disclosing";
-/**
- * Marks the boxes the package adds, as the authored adapter marks its own.
- * That adapter skips a child carrying it, so a signal inside a member that
- * is an authored group is not read as one of the group's members.
- */
-const mechanicalAttribute = "data-axm-mechanical";
 /** The role of a group's rendered signal among the mechanical boxes. */
 export const signalRole = "rendered";
 
@@ -395,16 +396,7 @@ function admissible(
   }
   // A sealed element around the row is one unit to its registration, which
   // never looks inside it. The row would change that unit's size unseen.
-  const around: Element[] = [];
-  for (let each = row.parentElement; each; each = each.parentElement) {
-    const found = conflict(owner, each, beneath);
-    if (found)
-      throw new Error(
-        `This row is inside an atom that belongs to ${found.holder.name}. ${found.holder.remedy}`,
-      );
-    around.push(each);
-  }
-  return around;
+  return unsealedAncestors(row, owner, "row");
 }
 
 /**
@@ -928,20 +920,17 @@ export function installMore(
 
     // Supply inert measurement boxes when the application omits `slot` or
     // `gapMeasure`, and remove only the internally created boxes on disposal.
-    const createMechanical = (part: "slot" | "gap"): HTMLElement => {
-      const element = page.createElement(mechanicalTagFor(row));
+    const createMechanicalPart = (part: "slot" | "gap"): HTMLElement => {
+      const element = createMechanical(page, part, mechanicalTagFor(row));
       element.setAttribute(partAttribute, part);
-      element.setAttribute(mechanicalAttribute, part);
-      element.setAttribute("aria-hidden", "true");
-      element.setAttribute("inert", "");
       row.append(element);
       releases.push(() => element.remove());
       return element;
     };
-    const slotHolder = parts.slot ?? createMechanical("slot");
+    const slotHolder = parts.slot ?? createMechanicalPart("slot");
     let gapMeasure = parts.gapMeasure;
     if (!gapMeasure) {
-      gapMeasure = createMechanical("gap");
+      gapMeasure = createMechanicalPart("gap");
       gapMeasure.append(page.createElement("div"), page.createElement("div"));
     }
 
@@ -967,26 +956,22 @@ export function installMore(
     };
     const syncSlot = () => {
       if (disposed) return;
-      const extFloor = ancestors.floor();
-      const holderDepth = domDepth(slotHolder);
-      const neededBelow =
-        extFloor > 0 ? Math.max(1, extFloor - holderDepth + 2) : 1;
+      const neededBelow = slotPaddingDepth(
+        domDepth(slotHolder),
+        ancestors.floor(),
+      );
       if (slotBelow === neededBelow) return;
       stopSlot?.();
       stopSlot = undefined;
       slotPadding?.remove();
       slotPadding = undefined;
-      let target: Element = slotHolder;
-      for (let level = 1; level < neededBelow; level++) {
-        const next = page.createElement("div");
-        if (level === 1) {
-          next.setAttribute("aria-hidden", "true");
-          next.setAttribute("inert", "");
-          slotPadding = next;
-        }
-        target.append(next);
-        target = next;
-      }
+      const { target, padding } = padSlotTarget(
+        page,
+        slotHolder,
+        neededBelow,
+        true,
+      );
+      slotPadding = padding;
       slotBelow = neededBelow;
       stopSlot = coordinator.measure(target, onSlot);
     };
@@ -997,12 +982,8 @@ export function installMore(
     syncSlot();
     /** A box that is not rendered is reported as 0×0. That does not mean
      * it needs no room. */
-    const rendered = (entry: ResizeObserverEntry): number | undefined => {
-      const box = entry.borderBoxSize[0];
-      return box && (box.inlineSize > 0 || box.blockSize > 0)
-        ? box.inlineSize
-        : undefined;
-    };
+    const rendered = (entry: ResizeObserverEntry): number | undefined =>
+      renderedInlineSize(entry.borderBoxSize[0]);
     releases.push(
       coordinator.measure(
         gapMeasure,
@@ -1106,10 +1087,11 @@ export function installMore(
     // 1px tall (`more.css`). Only that inner box is observed.
     for (const member of members) {
       if (isAction(member)) continue;
-      const holder = page.createElement(mechanicalTagFor(member));
-      holder.setAttribute(mechanicalAttribute, signalRole);
-      holder.setAttribute("aria-hidden", "true");
-      holder.setAttribute("inert", "");
+      const holder = createMechanical(
+        page,
+        signalRole,
+        mechanicalTagFor(member),
+      );
       const box = page.createElement("div");
       holder.append(box);
       member.append(holder);
