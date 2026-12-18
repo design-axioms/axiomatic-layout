@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "minor",
-      "oldVersion": "0.1.0-alpha.16",
-      "newVersion": "0.1.0-alpha.17",
+      "impact": "patch",
+      "oldVersion": "0.1.0-alpha.17",
+      "newVersion": "0.1.0-alpha.18",
       "tagName": "alpha",
       "constraints": [
         {
-          "impact": "minor",
-          "reason": "Appears in changelog section :rocket: Enhancement"
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-17)\n\n* @design-axioms/layout 0.1.0-alpha.17 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#64](https://github.com/design-axioms/axiomatic-layout/pull/64) Observe PairList keys directly with ResizeObserver and document the six core primitives ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-18)\n\n* @design-axioms/layout 0.1.0-alpha.18 (patch)\n\n#### :bug: Bug Fix\n* `@design-axioms/layout`\n  * [#66](https://github.com/design-axioms/axiomatic-layout/pull/66) Distill @design-axioms/layout internals and fix authored-elements edge cases ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }

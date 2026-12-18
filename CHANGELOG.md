@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-18)
+
+* @design-axioms/layout 0.1.0-alpha.18 (patch)
+
+#### :bug: Bug Fix
+* `@design-axioms/layout`
+  * [#66](https://github.com/design-axioms/axiomatic-layout/pull/66) Distill @design-axioms/layout internals and fix authored-elements edge cases ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-17)
 
 * @design-axioms/layout 0.1.0-alpha.17 (minor)
