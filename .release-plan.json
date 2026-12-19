@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "patch",
-      "oldVersion": "0.1.0-alpha.17",
-      "newVersion": "0.1.0-alpha.18",
+      "impact": "minor",
+      "oldVersion": "0.1.0-alpha.18",
+      "newVersion": "0.1.0-alpha.19",
       "tagName": "alpha",
       "constraints": [
         {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
+          "impact": "minor",
+          "reason": "Appears in changelog section :rocket: Enhancement"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-18)\n\n* @design-axioms/layout 0.1.0-alpha.18 (patch)\n\n#### :bug: Bug Fix\n* `@design-axioms/layout`\n  * [#66](https://github.com/design-axioms/axiomatic-layout/pull/66) Distill @design-axioms/layout internals and fix authored-elements edge cases ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-19)\n\n* @design-axioms/layout 0.1.0-alpha.19 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#68](https://github.com/design-axioms/axiomatic-layout/pull/68) Layer package CSS in @layer axm.layout, add data-axm-attachment='none', and auto-refresh <axiomatic-layout> ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
