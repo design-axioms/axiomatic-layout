@@ -13,6 +13,7 @@ declare global {
   interface Window {
     observed: Set<Element>[];
     mutationObserversCreated: number;
+    activeMutationObservers: number;
     boundaryQualification: {
       AxiomaticLayout: typeof HTMLElement;
       defineAxiomaticLayout(): boolean;
@@ -47,10 +48,30 @@ async function recordObservers(page: Page) {
 
     const NativeMutationObserver = window.MutationObserver;
     window.mutationObserversCreated = 0;
+    window.activeMutationObservers = 0;
     window.MutationObserver = class extends NativeMutationObserver {
+      active = false;
       constructor(callback: MutationCallback) {
         super(callback);
         window.mutationObserversCreated++;
+      }
+      override observe(target: Node, options?: MutationObserverInit) {
+        if (
+          !this.active &&
+          target instanceof Element &&
+          target.tagName === "AXIOMATIC-LAYOUT"
+        ) {
+          this.active = true;
+          window.activeMutationObservers++;
+        }
+        super.observe(target, options);
+      }
+      override disconnect() {
+        if (this.active) {
+          this.active = false;
+          window.activeMutationObservers--;
+        }
+        super.disconnect();
       }
     };
   });
@@ -188,15 +209,12 @@ test("<axiomatic-layout> registers on connect, adapts on resize, preserves state
   expect(await same()).toBe(true);
 });
 
-test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean disposal with zero MutationObserver", async ({
+test("<axiomatic-layout> handles live DOM swaps, moves, automatic structural refresh, and clean disposal", async ({
   page,
 }) => {
   await recordObservers(page);
   await page.goto("/qualification/boundary.html");
   await painted(page.locator("#swap-switcher"));
-  const mutationBaseline = await page.evaluate(
-    () => window.mutationObserversCreated,
-  );
 
   const baselineTargets = await observedCount(page);
   expect(baselineTargets).toBeGreaterThan(0);
@@ -249,13 +267,9 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
   await painted(page.locator("#swap-switcher-next"));
   expect(await arrangement(page.locator("#swap-switcher-next"))).toBe("row");
 
-  // 3. Replacing root child (reusing an atom) + refresh(), then emptying + refresh().
-  await page.evaluate(() => {
-    const boundary = document.querySelector(
-      "#swap-boundary-next",
-    )! as HTMLElement & {
-      refresh(): void;
-    };
+  // 3. Replacing root child (reusing an atom) without manual refresh() auto-refreshes in a microtask.
+  await page.evaluate(async () => {
+    const boundary = document.querySelector("#swap-boundary-next")!;
     const oldSwitcher = document.querySelector("#swap-switcher-next")!;
     const reusedAtom = oldSwitcher.querySelector("a")!;
     const nextGroup = document.createElement("div");
@@ -267,10 +281,46 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
     secondAtom.textContent = "Reused";
     nextGroup.append(reusedAtom, secondAtom);
     boundary.replaceChildren(nextGroup);
-    boundary.refresh();
+    await Promise.resolve();
   });
   await painted(page.locator("#swap-switcher-reused"));
   expect(await arrangement(page.locator("#swap-switcher-reused"))).toBe("row");
+
+  // 3b. Dynamic member append & [hidden] toggle inside the root group auto-refresh without calling refresh().
+  const afterDynamicMutation = await page.evaluate(async () => {
+    const group = document.querySelector("#swap-switcher-reused")!;
+    const nested = document.createElement("div");
+    nested.id = "dynamic-stack";
+    nested.setAttribute("data-axm", "Stack");
+    const leaf = document.createElement("span");
+    leaf.setAttribute("data-axm-atom", "");
+    leaf.textContent = "Dynamic child";
+    nested.append(leaf);
+    group.append(nested);
+    await new Promise((r) =>
+      queueMicrotask(() => queueMicrotask(() => r(undefined))),
+    );
+    const nestedLevelAfterAppend = nested.getAttribute("data-axm-level");
+    const parentLevelAfterAppend = group.getAttribute("data-axm-level");
+    nested.setAttribute("hidden", "");
+    await new Promise((r) =>
+      queueMicrotask(() => queueMicrotask(() => r(undefined))),
+    );
+    nested.remove();
+    await new Promise((r) =>
+      queueMicrotask(() => queueMicrotask(() => r(undefined))),
+    );
+    return {
+      nestedLevelAfterAppend,
+      parentLevelAfterAppend,
+      parentLevelAfterRemove: group.getAttribute("data-axm-level"),
+    };
+  });
+  expect(afterDynamicMutation).toEqual({
+    nestedLevelAfterAppend: "1",
+    parentLevelAfterAppend: "2",
+    parentLevelAfterRemove: "1",
+  });
 
   const targetsBeforeEmpty = await observedCount(page);
   await page.evaluate(() => {
@@ -333,6 +383,9 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
   });
 
   // Dispose every boundary on the page and confirm zero retained observer targets.
+  expect(
+    await page.evaluate(() => window.activeMutationObservers),
+  ).toBeGreaterThan(0);
   await page.evaluate(() => {
     document.querySelectorAll("axiomatic-layout").forEach((el) => el.remove());
     document
@@ -341,9 +394,7 @@ test("<axiomatic-layout> handles live DOM swaps, moves, refresh(), and clean dis
       .forEach((el) => el.remove());
   });
   expect(await observedCount(page)).toBe(0);
-  expect(await page.evaluate(() => window.mutationObserversCreated)).toBe(
-    mutationBaseline,
-  );
+  expect(await page.evaluate(() => window.activeMutationObservers)).toBe(0);
 });
 
 test("<axiomatic-layout> inside Shadow DOM connects, adapts, and disposes on host removal", async ({

@@ -6,74 +6,76 @@
    forced reflows) and publishes `data-axm-pairs-layout` ("aligned" | "stacked")
    and `--axm-pair-key-track`. */
 
-:where([data-axm="PairList" i]) {
-  --axm-pair-key-track: initial;
-  --axm-pair-start-measure: initial;
-}
+@layer axm.layout {
+  :where([data-axm="PairList" i]) {
+    --axm-pair-key-track: initial;
+    --axm-pair-start-measure: initial;
+  }
 
-[data-axm="PairList" i],
-[data-axm="PairList" i][data-axm-pairs-layout="stacked"] {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: var(
-    --axm-gap-inline,
-    max(1.25rem, calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)))
-  );
-  row-gap: var(
-    --axm-gap-block,
-    var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
-  );
-  inline-size: var(--axm-unbounded-pair-inline, auto);
-  min-inline-size: 0;
-  margin: 0;
-}
+  [data-axm="PairList" i],
+  [data-axm="PairList" i][data-axm-pairs-layout="stacked"] {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: var(
+      --axm-gap-inline,
+      max(1.25rem, calc(2 * var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+    );
+    row-gap: var(
+      --axm-gap-block,
+      var(--axm-gap, calc(var(--axm-space, 0.5rem) * var(--axm-density, 1)))
+    );
+    inline-size: var(--axm-unbounded-pair-inline, auto);
+    min-inline-size: 0;
+    margin: 0;
+  }
 
-[data-axm="PairList" i][data-axm-pairs-layout="aligned"] {
-  grid-template-columns: var(--axm-pair-key-track, max-content) minmax(0, 1fr);
-}
+  [data-axm="PairList" i][data-axm-pairs-layout="aligned"] {
+    grid-template-columns: var(--axm-pair-key-track, max-content) minmax(0, 1fr);
+  }
 
-/* Under `data-axm-key-wrap="allow"`, `fit-content()` caps the key track at
+  /* Under `data-axm-key-wrap="allow"`, `fit-content()` caps the key track at
    `--axm-pair-key-track` (the numeric px ceiling) while still letting CSS Grid
    unwrap keys smoothly as the slot widens—keeping `--axm-pair-key-track` a
    plain `<length>` token while preventing narrow-to-wide latching. */
-[data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"] {
-  grid-template-columns:
-    fit-content(var(--axm-pair-key-track, 40%))
-    minmax(0, 1fr);
-}
+  [data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"] {
+    grid-template-columns:
+      fit-content(var(--axm-pair-key-track, 40%))
+      minmax(0, 1fr);
+  }
 
-[data-axm="PairList" i][hidden] {
-  display: none;
-}
+  [data-axm="PairList" i][hidden] {
+    display: none;
+  }
 
-[data-axm="PairList" i] > [data-axm-pair-row] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: calc(
-    0.5 * var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px)))
-  );
-  min-inline-size: 0;
-}
+  [data-axm="PairList" i] > [data-axm-pair-row] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(
+      0.5 * var(--axm-gap-block, var(--axm-gap, var(--axm-space, 8px)))
+    );
+    min-inline-size: 0;
+  }
 
-[data-axm="PairList" i] > [data-axm-pair-row][hidden] {
-  display: none;
-}
+  [data-axm="PairList" i] > [data-axm-pair-row][hidden] {
+    display: none;
+  }
 
-[data-axm="PairList" i][data-axm-pairs-layout="aligned"] > [data-axm-pair-row] {
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  column-gap: inherit;
-  align-items: baseline;
-}
+  [data-axm="PairList" i][data-axm-pairs-layout="aligned"]
+    > [data-axm-pair-row] {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+    align-items: baseline;
+  }
 
-[data-axm="PairList" i] > [data-axm-pair-row] > * {
-  margin: 0;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
+  [data-axm="PairList" i] > [data-axm-pair-row] > * {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 
-/* Live-key natural-width contract (mode-independent ResizeObserver measurement):
+  /* Live-key natural-width contract (mode-independent ResizeObserver measurement):
    - Every key sizes to its natural one-line width (`inline-size: max-content;
      justify-self: start`) while staying bounded by its slot (`max-inline-size:
      100%`) when stacked or when `data-axm-key-wrap="allow"` is active.
@@ -85,43 +87,44 @@
    - In `aligned` mode without key-wrap, every key is guaranteed to fit below
      the ceiling (`maxKey <= ceiling * slot`), so `max-inline-size: none` and
      `white-space: nowrap` keep its border box invariant without overflowing. */
-[data-axm="PairList" i] > [data-axm-pair-row] > :first-child {
-  box-sizing: border-box;
-  inline-size: max-content;
-  max-inline-size: 100%;
-  justify-self: start;
-}
+  [data-axm="PairList" i] > [data-axm-pair-row] > :first-child {
+    box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    justify-self: start;
+  }
 
-[data-axm="PairList" i][data-axm-pairs-layout="aligned"]:not(
-    [data-axm-key-wrap="allow"]
-  )
-  > [data-axm-pair-row]
-  > :first-child {
-  white-space: nowrap;
-  max-inline-size: none;
-}
+  [data-axm="PairList" i][data-axm-pairs-layout="aligned"]:not(
+      [data-axm-key-wrap="allow"]
+    )
+    > [data-axm-pair-row]
+    > :first-child {
+    white-space: nowrap;
+    max-inline-size: none;
+  }
 
-[data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"]
-  > [data-axm-pair-row]
-  > :first-child {
-  inline-size: auto;
-  white-space: normal;
-  max-inline-size: 100%;
-}
+  [data-axm="PairList" i][data-axm-pairs-layout="aligned"][data-axm-key-wrap="allow"]
+    > [data-axm-pair-row]
+    > :first-child {
+    inline-size: auto;
+    white-space: normal;
+    max-inline-size: 100%;
+  }
 
-[data-axm="PairList" i] > [data-axm-pair-row] > :not(:first-child):empty {
-  display: none;
-}
+  [data-axm="PairList" i] > [data-axm-pair-row] > :not(:first-child):empty {
+    display: none;
+  }
 
-/* PairList probes inside `[data-axm-mechanical="ruler"]`. */
-[data-axm-mechanical="ruler"] > [data-axm-ruler="value-min"] {
-  display: block;
-  inline-size: var(--axm-value-min-measure, 26ch);
-  block-size: 1px;
-}
+  /* PairList probes inside `[data-axm-mechanical="ruler"]`. */
+  [data-axm-mechanical="ruler"] > [data-axm-ruler="value-min"] {
+    display: block;
+    inline-size: var(--axm-value-min-measure, 26ch);
+    block-size: 1px;
+  }
 
-[data-axm-mechanical="ruler"] > [data-axm-ruler="ceiling"] {
-  display: block;
-  inline-size: calc(var(--axm-key-ceiling, 0.4) * 1000px);
-  block-size: 1px;
+  [data-axm-mechanical="ruler"] > [data-axm-ruler="ceiling"] {
+    display: block;
+    inline-size: calc(var(--axm-key-ceiling, 0.4) * 1000px);
+    block-size: 1px;
+  }
 }

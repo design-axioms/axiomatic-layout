@@ -329,6 +329,134 @@ test("AxiomaticLayout registers on connect, disposes on disconnect, handles swap
       false,
     );
     assert.equal(observer.targets.size, 0);
+
+    // 10. Structural MutationObserver auto-refreshes (coalesced to one microtask),
+    // ignores mechanical/nested-boundary/atom-interior edits, and disconnects cleanly.
+    const prevMO = (globalThis as { MutationObserver?: unknown })
+      .MutationObserver;
+    const observers: Array<{
+      cb: (records: unknown[]) => void;
+      target: unknown;
+      options: MutationObserverInit | undefined;
+      disconnected: boolean;
+      pending: unknown[];
+    }> = [];
+    try {
+      (globalThis as { MutationObserver: unknown }).MutationObserver = class {
+        readonly state: (typeof observers)[number];
+        constructor(cb: (records: unknown[]) => void) {
+          this.state = {
+            cb,
+            target: null,
+            options: undefined,
+            disconnected: false,
+            pending: [],
+          };
+          observers.push(this.state);
+        }
+        observe(target: unknown, options?: MutationObserverInit) {
+          this.state.target = target;
+          this.state.options = options;
+        }
+        disconnect() {
+          this.state.disconnected = true;
+        }
+        takeRecords() {
+          const out = this.state.pending;
+          this.state.pending = [];
+          return out;
+        }
+      };
+
+      const autoBoundary = doc.createElement(
+        "axiomatic-layout",
+      ) as unknown as InstanceType<typeof mod.AxiomaticLayout> &
+        MockHTMLElement;
+      const autoStack = makeGroup("Stack", makeAtom("a"));
+      autoBoundary.append(autoStack);
+      doc.body.append(autoBoundary);
+
+      const mo = observers.at(-1)!;
+      assert.equal(mo.target, autoBoundary);
+      assert.equal(mo.disconnected, false);
+      assert.ok(mo.options?.attributeFilter?.includes("hidden"));
+      assert.ok(mo.options?.attributeFilter?.includes("data-axm"));
+      assert.equal(
+        mo.options?.attributeFilter?.includes("data-axm-level"),
+        false,
+        "runtime-published attributes must not be observed",
+      );
+
+      // Spy on refresh() to verify coalescing and ownership filtering.
+      let refreshCalls = 0;
+      const origRefresh = autoBoundary.refresh.bind(autoBoundary);
+      autoBoundary.refresh = () => {
+        refreshCalls++;
+        origRefresh();
+      };
+
+      // Ignore interior mutations inside an atom and mechanical elements.
+      const atomSpan = doc.createElement("span");
+      const firstAtom = autoStack.children[0]!;
+      firstAtom.append(atomSpan);
+      mo.cb([
+        {
+          type: "childList",
+          target: firstAtom,
+          addedNodes: [atomSpan],
+          removedNodes: [],
+        },
+        {
+          type: "childList",
+          target: autoStack,
+          addedNodes: [{ nodeType: 8, nodeValue: "comment" }],
+          removedNodes: [],
+        },
+      ]);
+      await Promise.resolve();
+      assert.equal(refreshCalls, 0);
+
+      // Multiple structural childList/attribute mutations coalesce to a single microtask refresh.
+      const addedGroup = makeGroup("Shelf", makeAtom("button"));
+      autoStack.append(addedGroup);
+      mo.cb([
+        {
+          type: "childList",
+          target: autoStack,
+          addedNodes: [addedGroup],
+          removedNodes: [],
+        },
+        {
+          type: "attributes",
+          target: addedGroup,
+          attributeName: "hidden",
+          addedNodes: [],
+          removedNodes: [],
+        },
+      ]);
+      assert.equal(
+        refreshCalls,
+        0,
+        "refresh should run asynchronously on microtask",
+      );
+      await Promise.resolve();
+      assert.equal(
+        refreshCalls,
+        1,
+        "burst mutations must coalesce to one refresh()",
+      );
+      assert.equal(addedGroup.getAttribute("data-axm-level"), "1");
+      assert.equal(autoStack.getAttribute("data-axm-level"), "2");
+
+      autoBoundary.remove();
+      assert.equal(mo.disconnected, true);
+    } finally {
+      if (prevMO === undefined) {
+        delete (globalThis as { MutationObserver?: unknown }).MutationObserver;
+      } else {
+        (globalThis as { MutationObserver: unknown }).MutationObserver = prevMO;
+      }
+    }
   } finally {
     if (prevHTMLElement === undefined) {
       delete (globalThis as { HTMLElement?: unknown }).HTMLElement;

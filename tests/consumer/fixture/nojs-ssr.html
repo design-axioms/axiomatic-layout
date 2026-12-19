@@ -26,10 +26,9 @@
         padding: 4px 10px;
         border: 1px solid;
       }
-      /* Deliberately give paragraph atoms default margins to verify CSS-first zeroing. */
-      p[data-axm-atom] {
-        margin-block: 16px;
-      }
+      /* `<p data-axm-atom>` carries browser UA `margin-block: 1em` (16px),
+         which `@layer axm.layout` zeros pre-JS while still letting unlayered
+         application overrides win without `!important`. */
     </style>
   </head>
   <body>

@@ -235,3 +235,51 @@ test("Enclosed card Grid gets isotropic 16px/16px gutters across 2 -> 1 columns,
   expect(narrow.columnGap).toBeCloseTo(16, 1);
   expect(narrow.leadOverflowX).toBe(false);
 });
+
+test("data-axm-attachment='none' gives 0px gap and unlayered application margins override :where() inside @layer axm.layout", async ({
+  page,
+}) => {
+  await page.goto("/qualification/spacing-algebra.html");
+  const result = await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = `
+      .dense-row + .dense-row.group-break {
+        margin-block-start: 12px;
+      }
+    `;
+    document.head.append(style);
+
+    const boundary = document.createElement("axiomatic-layout");
+    boundary.innerHTML = `
+      <div id="dense-none-stack" data-axm="Stack" data-axm-attachment="none">
+        <button type="button" class="dense-row" data-axm-atom>Row 1</button>
+        <button type="button" class="dense-row" data-axm-atom>Row 2</button>
+        <button type="button" class="dense-row group-break" data-axm-atom>Row 3</button>
+      </div>
+    `;
+    document.body.append(boundary);
+
+    const stack = boundary.querySelector("#dense-none-stack")!;
+    const rows = Array.from(stack.querySelectorAll<HTMLElement>(".dense-row"));
+    const stackStyle = getComputedStyle(stack);
+    const rowGap = parseFloat(stackStyle.rowGap);
+    const columnGap = parseFloat(stackStyle.columnGap);
+    const row2MarginTop = parseFloat(getComputedStyle(rows[1]!).marginTop);
+    const row3MarginTop = parseFloat(getComputedStyle(rows[2]!).marginTop);
+    boundary.remove();
+    style.remove();
+    return {
+      rowGap,
+      columnGap,
+      row2MarginTop,
+      row3MarginTop,
+    };
+  });
+
+  expect(result).toEqual({
+    rowGap: 0,
+    columnGap: 0,
+    row2MarginTop: 0,
+    row3MarginTop: 12,
+  });
+});
