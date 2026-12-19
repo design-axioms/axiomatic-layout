@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-19)
+
+* @design-axioms/layout 0.1.0-alpha.19 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#68](https://github.com/design-axioms/axiomatic-layout/pull/68) Layer package CSS in @layer axm.layout, add data-axm-attachment='none', and auto-refresh <axiomatic-layout> ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-18)
 
 * @design-axioms/layout 0.1.0-alpha.18 (patch)
