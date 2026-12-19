@@ -268,12 +268,21 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
       styleCss,
       /(?:^|[\\s}])axiomatic-layout\\s*\\{[^}]*--axm-start-measure-resolved/,
     );
+    assert.match(styleCss, /@layer\\s+axm\\.layout\\s*\\{/);
     assert.match(styleCss, /@property\\s+--axm-divider-inset/);
     assert.match(styleCss, /:where\\(\\[data-axm-level="?1"?\\]\\)/);
+    assert.match(styleCss, /\\[data-axm-attachment="?none"?\\]/);
     assert.match(styleCss, /\\[data-axm-attachment="?tight"?\\]/);
     assert.match(styleCss, /\\[data-axm-attachment="?related"?\\]/);
     assert.match(styleCss, /\\[data-axm-attachment="?distinct"?\\]/);
     assert.match(styleCss, /\\[data-axm-attachment="?section"?\\]/);
+    for (const cssEntry of [
+      "@design-axioms/layout/shell.css",
+      "@design-axioms/layout/more.css",
+      "@design-axioms/layout/inline.css",
+    ]) {
+      assert.match(read(cssEntry), /@layer\\s+axm\\.layout\\s*\\{/);
+    }
     assert.match(styleCss, /\\[data-axm-divider="?row-only"?\\]/);
     assert.match(styleCss, /\\[data-axm-enclosure="?card"?\\]/);
     assert.match(styleCss, /\\[data-axm-readable-box\\]/);
