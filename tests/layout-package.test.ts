@@ -26,6 +26,8 @@ test("the package is built only from its own sources", async () => {
       "index.ts",
       "more.ts",
       "inline.ts",
+      "scroll.ts",
+      "scroll.css",
       "style.css",
       "more.css",
       "shell.css",
@@ -172,6 +174,9 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     "dist/more.css",
     "dist/more.d.ts",
     "dist/more.js",
+    "dist/scroll.css",
+    "dist/scroll.d.ts",
+    "dist/scroll.js",
     "dist/shell.css",
     "dist/style.css",
     "package.json",
@@ -208,13 +213,20 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
   assert.deepEqual(Object.keys(manifest.exports), [
     ".",
     "./style.css",
+    "./scroll",
+    "./scroll.css",
     "./shell.css",
     "./more",
     "./more.css",
     "./inline",
     "./inline.css",
   ]);
-  for (const rel of ["dist/index.d.ts", "dist/more.d.ts", "dist/inline.d.ts"]) {
+  for (const rel of [
+    "dist/index.d.ts",
+    "dist/more.d.ts",
+    "dist/inline.d.ts",
+    "dist/scroll.d.ts",
+  ]) {
     const dts = fs.readFileSync(
       path.join(consumer, "node_modules/@design-axioms/layout", rel),
       "utf8",
@@ -227,11 +239,17 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
     import * as layout from "@design-axioms/layout";
     import * as more from "@design-axioms/layout/more";
     import * as inline from "@design-axioms/layout/inline";
+    import * as scroll from "@design-axioms/layout/scroll";
     assert.deepEqual(Object.keys(layout).sort(), [
       "AxiomaticLayout",
+      "AxiomaticScroll",
       "defineAxiomaticLayout",
+      "defineAxiomaticScroll",
       "registerAuthoredComposition",
+      "registerScrollable",
     ]);
+    assert.equal(scroll.defineAxiomaticScroll(), false);
+    for (const key of ["AxiomaticScroll", "defineAxiomaticScroll", "registerScrollable"]) assert.equal(layout[key], scroll[key]);
     assert.equal(layout.defineAxiomaticLayout(), false);
     assert.deepEqual(Object.keys(more).sort(), [
       "disclosingAttribute",
@@ -257,6 +275,12 @@ test("the archive holds the public entries, More subpaths, and shared chunks wit
       assert.doesNotMatch(read(entry), /data-axm-more/);
     assert.doesNotMatch(read("@design-axioms/layout/style.css"), /data-axm-inline/);
     const styleCss = read("@design-axioms/layout/style.css");
+    const scrollCss = read("@design-axioms/layout/scroll.css");
+    assert.doesNotMatch(scrollCss, /@import|container-type/);
+    for (const css of [styleCss, scrollCss]) {
+      assert.match(css, /axiomatic-scroll/);
+      assert.match(css, /forced-colors: active/);
+    }
     assert.match(styleCss, /axiomatic-layout\\s*\\{/);
     assert.match(styleCss, /container-type:\\s*inline-size/);
     assert.match(styleCss, /var\\(--axm-gap,\\s*var\\(--axm-space,\\s*8px\\)\\)/);
@@ -379,7 +403,11 @@ test("an independent application resolves the packed declarations and stylesheet
     import "@design-axioms/layout/style.css";
     import "@design-axioms/layout/more.css";
     import "@design-axioms/layout/inline.css";
+    import "@design-axioms/layout/scroll.css";
+    import { registerScrollable, type ScrollAxis } from "@design-axioms/layout/scroll";
     import {
+      AxiomaticScroll,
+      type ScrollableRegistration,
       AxiomaticLayout,
       defineAxiomaticLayout,
       registerAuthoredComposition,
@@ -399,6 +427,15 @@ test("an independent application resolves the packed declarations and stylesheet
       type InlineRegistration,
       type InlineReport,
     } from "@design-axioms/layout/inline";
+    const axis: ScrollAxis = "both";
+    const scroll = new AxiomaticScroll();
+    scroll.setAttribute("axis", axis);
+    scroll.refresh();
+    const port: ScrollableRegistration = registerScrollable(document.body);
+    port.refresh();
+    port.dispose();
+    // @ts-expect-error Scroll behavior comes from computed CSS, not options.
+    registerScrollable(document.body, { axis });
     const defined: boolean = defineAxiomaticLayout();
     void defined;
     const layoutBoundary: HTMLElement = new AxiomaticLayout();

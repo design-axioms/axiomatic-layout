@@ -204,6 +204,9 @@ export class SwitcherCoordinator {
   // Owners must stop what they start: native observation retains targets.
   // `size` exposes outstanding registrations for lifecycle qualification.
   readonly #receivers = new WeakMap<Element, Receive>();
+  readonly #watchers = new Map<Element, Set<() => void>>();
+  #delivering = false;
+  #paused = false;
   #size = 0;
   /**
    * What the active pass has still to conclude, in invalidation order. Native
@@ -309,21 +312,68 @@ export class SwitcherCoordinator {
   ): () => void {
     if (this.#receivers.has(target))
       throw new Error("This box is already observed");
+    // Promotion needs a fresh first report even for the same box option.
+    if (!this.#paused && this.#watchers.has(target))
+      this.#observer.unobserve(target);
     this.#receivers.set(target, receive);
     try {
       this.#observer.observe(target, options);
     } catch (error) {
       this.#receivers.delete(target);
-      this.#observer.unobserve(target);
+      this.#restorePassive(target);
       throw error;
     }
     let measuring = true;
     return () => {
       if (!measuring) return;
       measuring = false;
-      this.#observer.unobserve(target);
       this.#receivers.delete(target);
+      this.#restorePassive(target);
     };
+  }
+
+  #restorePassive(target: Element) {
+    this.#observer.unobserve(target);
+    if (!this.#paused && this.#watchers.has(target))
+      this.#observer.observe(target);
+  }
+
+  /** Invalidation only. The active receiver, if any, always chooses the box. */
+  watchSize(target: Element, invalidate: () => void): () => void {
+    let watchers = this.#watchers.get(target);
+    if (!watchers) {
+      if (!this.#paused && !this.#receivers.has(target))
+        this.#observer.observe(target);
+      this.#watchers.set(target, (watchers = new Set()));
+    }
+    const notify = () => invalidate();
+    watchers.add(notify);
+    return () => {
+      if (!watchers.delete(notify) || watchers.size) return;
+      this.#watchers.delete(target);
+      if (!this.#paused && !this.#receivers.has(target))
+        this.#observer.unobserve(target);
+    };
+  }
+
+  /** A flex member or its scrollport can resize at or above the delivery
+   * depth. Deferring the read alone would still leave a skipped observation.
+   * Resume from current ownership, not a stale snapshot of the targets. */
+  suspendPassive() {
+    if (!this.#delivering || this.#paused || !this.#watchers.size) return;
+    for (const [target, watchers] of this.#watchers) {
+      if (this.#receivers.has(target)) continue;
+      if (!this.#paused) {
+        this.#paused = true;
+        target.ownerDocument.defaultView!.requestAnimationFrame(() => {
+          this.#paused = false;
+          for (const box of this.#watchers.keys())
+            if (!this.#receivers.has(box)) this.#observer.observe(box);
+        });
+      }
+      this.#observer.unobserve(target);
+      for (const notify of watchers) notify();
+    }
   }
 
   #switcher(
@@ -394,6 +444,7 @@ export class SwitcherCoordinator {
    * and nothing would bound that.
    */
   publish(write: () => void): void {
+    this.suspendPassive();
     const due = this.#due;
     const concluded = this.#concluded;
     this.#due = this.#concluded = undefined;
@@ -420,13 +471,22 @@ export class SwitcherCoordinator {
     // Receive every delivered number before deciding, so the result cannot
     // depend on the order of entries within a delivery.
     const due = (this.#due = new Set());
+    this.#delivering = true;
     try {
-      for (const entry of entries) this.#receivers.get(entry.target)?.(entry);
-    } catch (error) {
+      let active = false;
+      for (const entry of entries) {
+        const receive = this.#receivers.get(entry.target);
+        if (receive) {
+          active = true;
+          receive(entry);
+        }
+        this.#watchers.get(entry.target)?.forEach((notify) => notify());
+      }
+      if (active || due.size) this.#conclude(due);
+    } finally {
+      this.#delivering = false;
       this.#due = undefined;
-      throw error;
     }
-    this.#conclude(due);
   }
 
   #conclude(due: Set<Participant>) {

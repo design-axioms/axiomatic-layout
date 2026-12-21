@@ -317,3 +317,11 @@ export function defineAxiomaticLayout(): boolean {
 }
 
 defineAxiomaticLayout();
+
+export {
+  AxiomaticScroll,
+  defineAxiomaticScroll,
+  registerScrollable,
+  type ScrollableRegistration,
+  type ScrollAxis,
+} from "./scroll.ts";

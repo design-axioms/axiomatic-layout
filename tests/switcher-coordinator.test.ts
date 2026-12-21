@@ -1188,3 +1188,62 @@ test("a throwing derived requirement preserves the last mode and recovers", () =
   assert.equal(coordinator.size, 0);
   assert.equal(observer.targets.size, 0);
 });
+
+test("passive subscriptions share a box across promotion and release without weakening exclusive measurement", () => {
+  const { coordinator, observer } = setup();
+  const box = {} as Element;
+  const reports: string[] = [];
+  const first = coordinator.watchSize(box, () => reports.push("first"));
+  observer.deliver([box, 10, 10]);
+  const measure = coordinator.measure(box, () => reports.push("measure"), {
+    box: "border-box",
+  });
+  const second = coordinator.watchSize(box, () => reports.push("second"));
+  assert.throws(() => coordinator.measure(box, () => {}), /already observed/);
+  observer.deliver([box, 12, 10]);
+  first();
+  first();
+  assert.ok(observer.targets.has(box));
+  measure();
+  assert.ok(observer.targets.has(box));
+  observer.deliver([box, 14, 10]);
+  second();
+  assert.deepEqual(reports, ["first", "measure", "first", "second", "second"]);
+  assert.equal(observer.targets.size, 0);
+  assert.equal(coordinator.size, 0);
+});
+
+test("publication pauses only passive-only boxes and resumes current subscriptions after the delivery", () => {
+  const { coordinator, observer } = setup();
+  const frames: (() => void)[] = [];
+  const ownerDocument = {
+    defaultView: { requestAnimationFrame: (fn: () => void) => frames.push(fn) },
+  };
+  const box = () => ({ ownerDocument }) as unknown as Element;
+  const active = box(),
+    passive = box(),
+    removed = box(),
+    promoted = box();
+  let invalidated = false;
+  coordinator.watchSize(passive, () => {
+    invalidated = true;
+  });
+  const stop = coordinator.watchSize(removed, () => {});
+  coordinator.watchSize(promoted, () => {});
+  const decision = coordinator.decide(() =>
+    coordinator.publish(() => {
+      assert.deepEqual([...observer.targets], [active]);
+      assert.ok(invalidated);
+      stop();
+      coordinator.measure(promoted, () => {}, { box: "border-box" });
+    }),
+  );
+  coordinator.measure(active, () => decision.invalidate());
+  coordinator.watchSize(active, () => {})();
+  coordinator.watchSize(active, () => {});
+  observer.deliver([active, 1, 1]);
+  assert.deepEqual([...observer.targets], [active, promoted]);
+  assert.equal(frames.length, 1);
+  frames[0]!();
+  assert.deepEqual([...observer.targets], [active, promoted, passive]);
+});

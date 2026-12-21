@@ -415,11 +415,16 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
   const scrolls = (box: Locator) =>
     box.evaluate((element) => element.scrollWidth - element.clientWidth);
 
-  // With every Switcher released, the registered Shelf is still arranged and
-  // nothing is observed for it. A Stack registered now is not observed
-  // either, and neither group has gained a child.
+  // Only the Shelf and its members are watched for keyboard reachability.
+  // Neither group gains a sizing probe.
   await page.evaluate(() => {
-    for (const name of ["nested", "shadowed", "mixed", "heading"] as const)
+    for (const name of [
+      "nested",
+      "shadowed",
+      "mixed",
+      "heading",
+      "wrapShelf",
+    ] as const)
       window.qualification[name].dispose();
     const later = document.createElement("div");
     later.id = "later";
@@ -434,7 +439,12 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
     window.later = window.qualification.register(later);
   });
   await painted(shelf);
-  expect(await observedCounts(page)).toEqual([0]);
+  expect(await observedCounts(page)).toEqual([4]);
+  expect(
+    await shelf.evaluate((el) =>
+      [el, ...el.children].every((box) => window.observed[0]!.has(box)),
+    ),
+  ).toBe(true);
   expect(await children(shelf)).toBe(3);
   expect(await children(stack)).toBe(2);
   expect(await arrangement(stack)).toBe("column");
@@ -451,6 +461,9 @@ test("a Stack or a Shelf with no Switcher is arranged by the packed stylesheet a
   expect(await widths()).toEqual(natural);
   expect(await scrolls(shelf)).toBeGreaterThan(0);
   expect(await scrolls(shelfHost)).toBe(0);
+  await expect(shelf).not.toHaveAttribute("tabindex"); // links already supply stops
+  await page.evaluate(() => window.qualification.shelf.dispose());
+  expect(await observedCounts(page)).toEqual([0]);
 
   // The stylesheet is complete: it leaves nothing for the browser to fetch.
   expect(
