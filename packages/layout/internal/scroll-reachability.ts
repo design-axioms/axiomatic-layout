@@ -37,7 +37,9 @@ function rendered(element: Element): boolean {
     !element.closest(excluded) &&
     element.getClientRects().length > 0 &&
     element.ownerDocument.defaultView!.getComputedStyle(element).visibility ===
-      "visible"
+      "visible" &&
+    (typeof element.checkVisibility !== "function" ||
+      element.checkVisibility({ visibilityProperty: true }))
   );
 }
 

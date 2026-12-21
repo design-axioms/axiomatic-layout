@@ -1,3 +1,12 @@
+// Baseline-holdout bridge for keyboard-focusable scrollers: Chromium
+// (KeyboardFocusableScrollers) and Firefox already include bare overflowing
+// scrollports in sequential keyboard focus, while WebKit still tracks this in
+// Bugzilla #190870 and #277290.
+// Sunset condition (Principle 6 / B4): once WebKit ships native focusable
+// scrollers and `@design-axioms/interaction`'s behavioral Tab probe passes
+// without this bridge, remove the JS stop manager; keep `<axiomatic-scroll>`
+// and `scroll.css` for CSS scrollport styling and make `registerScrollable` a
+// no-op.
 import { domDepth } from "./container-depth.ts";
 import { needsScrollStop } from "./scroll-reachability.ts";
 import { switcherCoordinator } from "./switcher-coordinator.ts";
@@ -49,9 +58,11 @@ function createBatch(document: Document) {
     for (const port of all) invalidate(port);
   }
   const fonts = document.fonts;
-  fonts.addEventListener("loadingdone", fontsChanged);
-  fonts.addEventListener("loadingerror", fontsChanged);
-  void fonts.ready.then(fontsChanged);
+  if (fonts) {
+    fonts.addEventListener("loadingdone", fontsChanged);
+    fonts.addEventListener("loadingerror", fontsChanged);
+    void fonts.ready?.then(fontsChanged);
+  }
   return {
     add(port: Port) {
       all.add(port);
@@ -66,8 +77,10 @@ function createBatch(document: Document) {
         frame = undefined;
       }
       if (all.size) return;
-      fonts.removeEventListener("loadingdone", fontsChanged);
-      fonts.removeEventListener("loadingerror", fontsChanged);
+      if (fonts) {
+        fonts.removeEventListener("loadingdone", fontsChanged);
+        fonts.removeEventListener("loadingerror", fontsChanged);
+      }
       batches.delete(document);
     },
   };
@@ -212,7 +225,8 @@ function install(element: HTMLElement): Port {
 export function registerScrollable(
   element: HTMLElement,
 ): ScrollableRegistration {
-  if (!element.ownerDocument.defaultView?.MutationObserver) {
+  const view = element.ownerDocument.defaultView;
+  if (!view?.MutationObserver || !view.ResizeObserver) {
     return { refresh() {}, dispose() {} };
   }
   let port = ports.get(element);

@@ -17,7 +17,7 @@
     scrollbar-gutter: stable;
   }
 
-  :where(axiomatic-scroll[hidden]) {
+  :where(axiomatic-scroll[hidden]:not([hidden="until-found" i])) {
     display: none;
   }
 

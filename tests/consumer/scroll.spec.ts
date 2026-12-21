@@ -48,6 +48,8 @@ test("standalone CSS works before upgrade; computed axes, not markup, govern the
   await expect(port).toHaveAttribute("tabindex", "0");
   await port.evaluate((el) => (el.style.overflow = "hidden"));
   await expect(port).not.toHaveAttribute("tabindex");
+  await port.evaluate((el) => el.setAttribute("hidden", "until-found"));
+  await expect(port).not.toHaveCSS("display", "none");
   await port.evaluate((el) => el.setAttribute("hidden", ""));
   await expect(port).toHaveCSS("display", "none");
 });
@@ -93,11 +95,21 @@ test("eligible rendered stops suppress the port, even in a disabled fieldset's f
     <fieldset disabled><legend></legend><legend><button>later</button></legend><input></fieldset>
     <div hidden><a href="#">hidden</a></div><div inert><input></div><div aria-hidden="true"><button>excluded</button></div>
     <div style="display:none"><input></div><input style="visibility:hidden"><span tabindex="0.5"></span>
+    <div style="content-visibility:hidden"><a href="#">cv-hidden</a></div>
+    <details id="closed-details"><a href="#">inside-closed-details</a></details>
     <span contenteditable="false"></span><div id="slot"></div>
   </div></axiomatic-scroll>`,
   );
   await load(page);
   const port = page.locator("axiomatic-scroll");
+  await expect(port).toHaveAttribute("tabindex", "0");
+  await page
+    .locator("#closed-details")
+    .evaluate((el) => el.setAttribute("open", ""));
+  await expect(port).not.toHaveAttribute("tabindex");
+  await page
+    .locator("#closed-details")
+    .evaluate((el) => el.removeAttribute("open"));
   await expect(port).toHaveAttribute("tabindex", "0");
   const legend = page.locator("legend").first();
   await legend.evaluate((el) => (el.innerHTML = "<button>enabled</button>"));
