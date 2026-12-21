@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-21)
+
+* @design-axioms/layout 0.1.0-alpha.20 (minor)
+
+#### :rocket: Enhancement
+* `@design-axioms/layout`
+  * [#70](https://github.com/design-axioms/axiomatic-layout/pull/70) Make overflowing Shelves and scrollports keyboard reachable ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-19)
 
 * @design-axioms/layout 0.1.0-alpha.19 (minor)

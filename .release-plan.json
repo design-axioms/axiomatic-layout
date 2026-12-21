@@ -2,8 +2,8 @@
   "solution": {
     "@design-axioms/layout": {
       "impact": "minor",
-      "oldVersion": "0.1.0-alpha.18",
-      "newVersion": "0.1.0-alpha.19",
+      "oldVersion": "0.1.0-alpha.19",
+      "newVersion": "0.1.0-alpha.20",
       "tagName": "alpha",
       "constraints": [
         {
@@ -14,5 +14,5 @@
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-19)\n\n* @design-axioms/layout 0.1.0-alpha.19 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#68](https://github.com/design-axioms/axiomatic-layout/pull/68) Layer package CSS in @layer axm.layout, add data-axm-attachment='none', and auto-refresh <axiomatic-layout> ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-21)\n\n* @design-axioms/layout 0.1.0-alpha.20 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#70](https://github.com/design-axioms/axiomatic-layout/pull/70) Make overflowing Shelves and scrollports keyboard reachable ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
