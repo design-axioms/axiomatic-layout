@@ -137,6 +137,31 @@ Call `dispose()` when unmounting or stopping management. It removes every attrib
 
 Load one copy of the package in a page. Registrations made through that copy share one `ResizeObserver` and one record of which registration owns each element.
 
+## Keyboard access to scrollports
+
+A plain `Stack` needs zero size observations. A registered `Shelf` uses the shared observer for keyboard accessibility only. Neither needs a sizing solver. For other scrolling content, use `<axiomatic-scroll>` or register the existing scrollport directly:
+
+```ts
+import "@design-axioms/layout/scroll.css";
+import { registerScrollable } from "@design-axioms/layout/scroll";
+
+const code = registerScrollable(document.querySelector("pre")!);
+// Call code.refresh() after an external stylesheet change that resizes no watched box.
+// Call code.dispose() on unmount.
+```
+
+```html
+<axiomatic-scroll axis="inline">
+  <table><!-- application-owned rows --></table>
+</axiomatic-scroll>
+```
+
+The main entry and `style.css` already include this behavior and CSS. Both JS entries export `AxiomaticScroll`, `defineAxiomaticScroll`, `registerScrollable`, `ScrollableRegistration` and `ScrollAxis`. Importing either defines the element when custom elements are available and is safe during SSR. The element registers on connection and releases on disconnection. Its default `inline` axis scrolls horizontally; `block` and `both` reserve a stable scrollbar gutter. Supply a block-size limit for vertical scrolling. There is no implicit containment: use `data-axm-atom="container"` when the scrollport is a Switcher container member. Imperative registration leaves all overflow styling to you.
+
+The bridge checks **computed** `auto`/`scroll` overflow and more than 2 CSS pixels of excess on that same axis. It adds `tabindex="0"` only when the region needs it and no rendered descendant already provides keyboard access. Nested ports are checked inside out. If the stop becomes unnecessary while focused, `tabindex="-1"` preserves focus until blur or renewed overflow. Authored `tabindex` (including `-1`), role and accessible name remain yours. A write to an owned `tabindex` takes it over, even if the value is unchanged. The bridge never moves focus or handles keys.
+
+Size, subtree, font, resource-load and disclosure changes schedule a frame-batched check. Call `refresh()` on the element or registration for outside changes the port cannot observe, such as an inherited gap change at fixed dimensions. Registrations on one element share a writer; release each handle with `dispose()`. Load the stylesheet in the same document or shadow root as the port. In a clipping frame you can override the focus ring's `outline-offset` (for example, `-2px`).
+
 ## What keeps the arrangement right
 
 A Switcher is decided from the natural widths of the atoms below it and the gaps between them. That holds within these boundaries. A composition outside them is unsupported, and the package reports nothing about it.

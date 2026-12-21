@@ -47,6 +47,7 @@
  *
  * - `data-axm-level` on each group, the structural spacing level;
  * - the coordinator's arrangement attribute on each Switcher;
+ * - a separate keyboard-reachability registration on each Shelf;
  * - appended children marked `data-axm-mechanical`, hidden from
  *   assistive technology and inert. A Switcher gets a `slot`. Every group at
  *   or below a Switcher gets a `ruler` (gap, plus resolved `--axm-start-measure`
@@ -128,6 +129,8 @@ import {
   type SwitcherCoordinator,
 } from "./switcher-coordinator.ts";
 import { registerInline, validateInline } from "./inline.ts";
+import type { ScrollableRegistration } from "../scroll.ts";
+import { registerScrollable } from "./scrollable.ts";
 import { registerShell, shellKind, validateShell } from "./shell.ts";
 
 /** Marks a group, with the name of its primitive. */
@@ -228,6 +231,7 @@ interface Group {
   maxColumns: number | undefined;
   parent: Group | undefined;
   members: readonly (Atom | Group)[];
+  scroll?: ScrollableRegistration;
   ruler:
     | {
         readonly holder: Element;
@@ -743,6 +747,7 @@ function registerGroupComposition(
         const gap = renderedInlineSize(size);
         if (gap === group.gap) return;
         group.gap = gap;
+        group.scroll?.refresh();
         syncDividerInsets(group);
         invalidate(group);
       });
@@ -759,6 +764,7 @@ function registerGroupComposition(
           const next = renderedInlineSize(size);
           if (next === group.measure) return;
           group.measure = next;
+          coordinator.suspendPassive();
           setResolvedMeasure(group.element, next);
           invalidate(group);
         });
@@ -871,6 +877,7 @@ function registerGroupComposition(
   }
 
   function release(group: Group) {
+    group.scroll?.dispose();
     group.pairList?.dispose();
     group.pairList = undefined;
     rule(group, false);
@@ -1084,7 +1091,16 @@ function registerGroupComposition(
     // Membership may have changed under any group. A Switcher that keeps its
     // slot is decided now from the sizes already held, because removing a
     // member produces no report. A new slot is decided when it first reports.
-    for (const group of groups.values()) group.requirement = stale;
+    for (const group of groups.values()) {
+      group.requirement = stale;
+      if (group.kind === "Shelf") {
+        group.scroll ??= registerScrollable(group.element as HTMLElement);
+        group.scroll.refresh();
+      } else if (group.scroll) {
+        group.scroll.dispose();
+        delete group.scroll;
+      }
+    }
     for (const group of kept) group.slot?.invalidate();
     for (const pairList of existingPairLists) pairList.refresh();
   }

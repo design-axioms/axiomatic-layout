@@ -1,3 +1,4 @@
+import { isScrollable } from "../../../packages/layout/internal/scroll-reachability.ts";
 import { inlineObservation } from "./inline-observation.ts";
 import {
   compositionMembers,
@@ -7,7 +8,6 @@ import {
 /**
  * What a rendered composition reports about itself in any host: which
  * Switchers are rows now, and whether a Shelf has more than it can show.
- * An overflowing Shelf also becomes reachable from the keyboard.
  *
  * Teaching chrome observes only the boxes whose sizes it displays. It never
  * determines the arrangement of a primitive.
@@ -77,23 +77,7 @@ export class CompositionReadouts {
   }
 
   refreshOverflow() {
-    this.scrollable = false;
-    for (const shelf of this.shelves) {
-      // Scroll extent is the input to keyboard accessibility, not a fit decision.
-      const overflow = shelf.scrollWidth > shelf.clientWidth + 1;
-      const tabIndex = overflow ? 0 : -1;
-      if (shelf.tabIndex !== tabIndex) shelf.tabIndex = tabIndex;
-      if (overflow) {
-        if (shelf.getAttribute("role") !== "group")
-          shelf.setAttribute("role", "group");
-        if (shelf.getAttribute("aria-label") !== "Scrollable row")
-          shelf.setAttribute("aria-label", "Scrollable row");
-        this.scrollable = true;
-      } else {
-        shelf.removeAttribute("role");
-        shelf.removeAttribute("aria-label");
-      }
-    }
+    this.scrollable = [...this.shelves].some(isScrollable);
     this.refreshModes();
   }
 

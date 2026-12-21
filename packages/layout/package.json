@@ -28,6 +28,14 @@
       "types": "./style.d.css.ts",
       "default": "./dist/style.css"
     },
+    "./scroll": {
+      "types": "./dist/scroll.d.ts",
+      "import": "./dist/scroll.js"
+    },
+    "./scroll.css": {
+      "types": "./style.d.css.ts",
+      "default": "./dist/scroll.css"
+    },
     "./shell.css": {
       "types": "./style.d.css.ts",
       "default": "./dist/shell.css"
@@ -53,6 +61,9 @@
     "dist/index.js",
     "dist/index.d.ts",
     "dist/style.css",
+    "dist/scroll.js",
+    "dist/scroll.d.ts",
+    "dist/scroll.css",
     "dist/shell.css",
     "dist/more.js",
     "dist/more.d.ts",
@@ -79,7 +90,7 @@
     "publishTag": "alpha"
   },
   "scripts": {
-    "build": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist', { recursive: true, force: true }))\" && tsc -p tsconfig.json && esbuild index.ts more.ts inline.ts style.css more.css shell.css inline.css --bundle --splitting --format=esm --target=es2024 --outdir=dist --chunk-names=chunks/[name]-[hash]",
+    "build": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist', { recursive: true, force: true }))\" && tsc -p tsconfig.json && esbuild index.ts more.ts inline.ts scroll.ts style.css more.css shell.css inline.css scroll.css --bundle --splitting --format=esm --target=es2024 --outdir=dist --chunk-names=chunks/[name]-[hash]",
     "prepack": "pnpm run build"
   },
   "devDependencies": {

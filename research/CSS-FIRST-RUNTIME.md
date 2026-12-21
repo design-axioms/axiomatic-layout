@@ -18,7 +18,17 @@ The structural spacing policy is still provisional. The renderer emits levels an
 - [`packages/layout/internal/more.ts`](../packages/layout/internal/more.ts), with its selection, interaction and stylesheet modules, is the optional More behavior. It changes which of two parents a member has. No primitive does that, and no primitive depends on it.
 - The example controller owns width interaction, linked widths, editing and persistence. Formatting follows composition, code-panel width and font metrics. Inspection decorates the real boxes with CSS fills, outlines and anchors.
 
-Plain Stack and Shelf compositions register no Switchers and create no requirement specimens. Their geometry remains native layout.
+A plain Stack has **zero size observations**. A plain Shelf has **accessibility observations only**. Neither creates a requirement specimen or runs a sizing solver. Their geometry remains native layout.
+
+## Scroll reachability is not a fit decision
+
+CSS owns scrolling, but cannot add a sequential focus stop conditional on actual overflow and the availability of another stop. Plain Tab can skip bare overflowing regions in WebKit. The [standalone scroll entry](../packages/layout/scroll.ts) and main entry expose the same bridge. It serves `<axiomatic-scroll>`, existing elements registered with `registerScrollable(element)`, authored Shelves and real controlled Shelves, never the guide's requirement copies. The [stylesheet](../packages/layout/scroll.css) supplies axis defaults and the focus ring without imposing containment.
+
+[Reachability](../packages/layout/internal/scroll-reachability.ts) pairs computed `overflow-x` or `overflow-y` (`auto` or `scroll`) with `scrollWidth - clientWidth` or `scrollHeight - clientHeight` **greater than 2 CSS px on that axis**, matching Interaction. This is an audit tolerance, not a claim about exact browser Tab order. The bridge checks rendered, enabled sequential descendants in the same tree, including links, controls, explicit nonnegative tabindex, media controls, editing hosts, frames, summaries and nested scrollports. It reads dirty regions innermost first, using planned inner stops before writing any attributes. A needed stop is `tabindex="0"`. Removing it while the port has focus can drop focus, so the bridge leases `-1` until blur or a return to `0`. It supplies no role, name, key handler or focus movement. An explicit tabindex wins, including a same-value takeover. Registrations share one writer until the final disposal.
+
+[The adapter](../packages/layout/internal/scrollable.ts) watches the port, direct content and intrinsic media/table boxes passively on the document's existing ResizeObserver. Active `measure()` remains exclusive and controls its box option. A flex Shelf can resize at or above the current delivery depth when an arrangement is published. Deferring the read alone still produces skipped observations. During delivery, the coordinator suspends passive-only observations before publication (also before the receiver writes a resolved measure), invalidates them and resumes current subscriptions next frame. Active sizing inputs never pause for this purpose. No new sizing decision or observer depth dependency is introduced.
+
+A fixed-width `pre` can gain scroll extent without any observed box resizing. Scoped subtree mutations, captured `load` and `toggle`, focus departure, shared document font readiness/completion/error and explicit refresh all feed the same per-document animation-frame read/write batch. Use `refresh()` for outside changes such as inherited spacing or stylesheet edits that cause no local mutation or measured size change. There is no polling or cross-shadow traversal. [Packed browser cases](../tests/consumer/scroll.spec.ts) exercise keyboard scrolling, focus retention, fixed boxes, mutations, nested and shadow-root ports and adaptive flex members; the [guide fixture](../tests/browser/guide-scroll.spec.ts) checks measurement isolation and cleanup.
 
 ## What the package owns
 
@@ -200,7 +210,7 @@ This arithmetic is an adapter’s exceptional fit input, not a layout solver. Th
 
 Every Switcher slot target sits deeper than every measured atom/ruler in its composition and deeper than each enclosing Switcher’s slot. Changing membership can change those dependencies; refresh rebuilds mechanical chains when needed while leaving authored elements intact. This is the native ResizeObserver delivery contract, not a promise that document-order writes alone solve dependencies.
 
-Text, fonts, padding, density and visibility changes invalidate through native box reports. The application calls `refresh()` after structural changes in an ordinary task or animation frame, and `dispose()` when registration ends. Structural mutation inside a ResizeObserver callback is outside this qualification: the newly observed boxes may not be delivered before that frame ends. Pure Stack/Shelf trees acquire no geometry observations. The authored and controlled adapters share the same coordinator and observer.
+Text, fonts, padding, density and visibility changes invalidate through native box reports. The application calls `refresh()` after structural changes in an ordinary task or animation frame, and `dispose()` when registration ends. Structural mutation inside a ResizeObserver callback is outside this qualification: the newly observed boxes may not be delivered before that frame ends. Pure Stack/Shelf trees acquire no sizing observations; Shelf reachability is separate. The authored and controlled adapters share the same coordinator and observer.
 
 The supported boundary is deliberately specific:
 
@@ -222,7 +232,7 @@ Remaining geometry/style reads have specific consumers:
 | Read | Consumer and invalidation |
 | --- | --- |
 | One viewport rectangle and direction | Pointer-down establishes the drag origin and logical direction. Pointer moves write width through one coalesced frame. |
-| Shelf scroll extent and client width | Keyboard scroll accessibility, when its width or anchored member extent changes. |
+| Shelf scroll extent, client size and computed overflow | The guide's explanatory note, when its width or anchored member extent changes. Keyboard access is independent of this readout. |
 | Effective Switcher direction | Accessible source names and notes, after composition or published-mode changes. |
 | Selected group's computed gap | Numeric caption, after selection, gap or mode changes. |
 | Source font and a canvas glyph metric | Source formatting, on font readiness/loading; code width has its own observation. |

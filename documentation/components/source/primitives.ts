@@ -15,6 +15,7 @@
  * measurement. It is hidden from assistive technology and holds no authored
  * content of its own.
  */
+import { registerScrollable } from "../../../packages/layout/internal/scrollable.ts";
 import type { Composition } from "./composition.ts";
 import {
   switcherCoordinator,
@@ -58,6 +59,8 @@ export interface RenderedComposition {
    * classic scrollbars needs `scrollbar-gutter: stable` to preserve that slot.
    */
   readonly element: HTMLElement;
+  /** Real scrollports only, never their hidden requirement copies. */
+  readonly shelves: readonly HTMLElement[];
   /** One registration per Switcher, outermost first. */
   readonly switchers: readonly SwitcherRegistration[];
 }
@@ -77,6 +80,7 @@ export function renderComposition(
   document: Document = globalThis.document,
 ): RenderedComposition {
   const switchers: SwitcherRegistration[] = [];
+  const shelves: HTMLElement[] = [];
 
   function box(value: Composition, levels: SpacingLevels): HTMLElement {
     const branch = "children" in value;
@@ -113,6 +117,7 @@ export function renderComposition(
       return { real, copy: mirrored ? box(value, levels) : undefined };
     }
     real.setAttribute("class", "node");
+    if (value.kind === "Shelf") shelves.push(real);
     const decides = value.kind === "Switcher";
     const copy = mirrored || decides ? box(value, levels) : undefined;
     // The slot target sits one level below its mechanical parent on purpose:
@@ -140,7 +145,7 @@ export function renderComposition(
   }
 
   const { real } = render(value, spacingLevels(value), "0", false);
-  return { element: real, switchers };
+  return { element: real, switchers, shelves };
 }
 
 export interface MountedComposition {
@@ -150,7 +155,7 @@ export interface MountedComposition {
   readonly switchers: readonly SwitcherRegistration[];
   /** Renders a changed composition in the same place. */
   update(value: Composition): void;
-  /** Unregisters every Switcher and removes the boxes. */
+  /** Releases Switcher and Shelf registrations and removes the boxes. */
   dispose(): void;
 }
 
@@ -170,9 +175,10 @@ export function mountComposition(
   function show(value: Composition, place: (next: HTMLElement) => void) {
     const rendered = renderComposition(value, host.ownerDocument);
     for (const stop of unregister) stop();
-    unregister = rendered.switchers.map((switcher) =>
-      coordinator.register(switcher),
-    );
+    unregister = [
+      ...rendered.switchers.map((switcher) => coordinator.register(switcher)),
+      ...rendered.shelves.map((shelf) => registerScrollable(shelf).dispose),
+    ];
     place(rendered.element);
     current = rendered;
   }

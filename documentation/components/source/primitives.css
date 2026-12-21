@@ -16,6 +16,7 @@
      --axm-cue-color      boundary cue line
    Font family, weight, letter spacing and the like inherit as usual. */
 @import "../../../packages/layout/internal/primitives.css";
+@import "../../../packages/layout/scroll.css";
 
 /* The package's row context ("Under a row, a row") also hides the cue: this
    selector is the one that sets `--axm-unbounded-direction` there. */
