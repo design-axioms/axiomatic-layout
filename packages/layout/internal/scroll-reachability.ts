@@ -54,18 +54,13 @@ function sequential(
   const raw = element.getAttribute("tabindex")?.trim();
   if (raw && /^[+-]?\d+$/.test(raw) && Number.isFinite(Number(raw)))
     return Number(raw) >= 0;
-  if (
-    element.matches(
-      'button, input, select, textarea, a[href], iframe, [contenteditable]:not([contenteditable="false" i]), audio[controls], video[controls], details > summary:first-of-type',
-    )
-  )
-    return true;
-  // Include bare nested scrollports, but avoid computing style on every
-  // inline token of a highlighted code listing.
-  return (
-    (element.scrollWidth > element.clientWidth ||
-      element.scrollHeight > element.clientHeight) &&
-    isScrollable(element)
+  // Do not treat an unregistered bare nested scrollport as a sequential stop:
+  // WebKit (#190870 / #277290) skips it, so suppressing the outer registered
+  // port would leave neither region keyboard reachable. A nested port
+  // suppresses its ancestor only via a planned/published bridge stop or an
+  // authored tabindex >= 0 (both checked above).
+  return element.matches(
+    'button, input, select, textarea, a[href], iframe, [contenteditable]:not([contenteditable="false" i]), audio[controls], video[controls], details > summary:first-of-type',
   );
 }
 

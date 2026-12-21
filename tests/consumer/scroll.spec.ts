@@ -161,6 +161,32 @@ test("nested stops reconcile inside out, without publishing a transient outer st
   await expect(inner).toHaveAttribute("tabindex", "0");
 });
 
+test("an unregistered bare nested scrollport does not suppress the outer registered stop", async ({
+  page,
+}) => {
+  await fixture(
+    page,
+    `<input id="before"><axiomatic-scroll id="outer" style="width:120px"><div style="width:300px"><pre id="inner" style="width:100px;overflow:auto;margin:0">very long unwrapped nested code line</pre></div></axiomatic-scroll>`,
+  );
+  await load(page);
+  const outer = page.locator("#outer");
+  const inner = page.locator("#inner");
+  await expect(outer).toHaveAttribute("tabindex", "0");
+  await expect(inner).not.toHaveAttribute("tabindex");
+  await page.locator("#before").focus();
+  await page.keyboard.press("Tab");
+  await expect(outer).toBeFocused();
+  await inner.evaluate((el) => el.setAttribute("tabindex", "-1"));
+  await painted(outer);
+  await expect(outer).toHaveAttribute("tabindex", "0");
+  await inner.evaluate((el) => el.setAttribute("tabindex", "0"));
+  await expect(outer).toHaveAttribute("tabindex", "-1");
+  await expect(outer).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(inner).toBeFocused();
+  await expect(outer).not.toHaveAttribute("tabindex");
+});
+
 test("imperative registrations share ownership, honor opt-outs and drain external writes before disposal", async ({
   page,
 }) => {
