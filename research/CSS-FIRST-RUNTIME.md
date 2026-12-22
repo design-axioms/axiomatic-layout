@@ -6,7 +6,7 @@ Updated for `@design-axioms/layout/more` graduation. The guide uses separable pr
 
 A composition states membership, arrangement, and semantic relationship. Six core `Kind`s cover the orthogonal layout basis: `Stack` keeps a sequence vertical; `Shelf` keeps a row and permits scrolling; `Switcher` chooses an atomic row or column from content and available space; `PairList` aligns key-value rows; `Grid` balances orphan-free columns; and `Cluster` wraps inline tokens. Nesting keeps the same members and reading order through those changes. The guide demonstrates `Switcher` inside `Switcher`: the outer group becomes a column first, giving its inner group room to remain a row.
 
-Structural spacing is computed in pure CSS via semantic attributes and custom properties—`data-axm-attachment` (`tight | normal | loose | section`), `data-axm-enclosure`, `data-axm-framing`, and `--axm-density`—so inner separation stays tighter than outer separation across nesting without JavaScript measurement. (The teaching renderer's historical level cues remain local to the guide specimen.)
+Structural spacing is computed in pure CSS via semantic attributes and custom properties—`data-axm-attachment` (`none | fused | tight | related | distinct | section`), `data-axm-enclosure`, `data-axm-framing` (`unframed | framed`), and `--axm-density`—so inner separation stays tighter than outer separation across nesting without JavaScript measurement. (The teaching renderer's historical level cues remain local to the guide specimen.)
 
 ## Who owns each operation
 
