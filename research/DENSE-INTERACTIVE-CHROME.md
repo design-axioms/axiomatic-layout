@@ -1,6 +1,6 @@
 # Dense Interactive Chrome: Prior Art, Visual Semiotics, and Architectural Distillation
 
-> **Status:** Research synthesis & architectural distillation baseline (15 December 2026).  
+> **Status:** Historical research synthesis & architectural distillation record (15 December 2026). **Distillation outcome shipped:** `@design-axioms/layout` retired `Lead` and `RowList` and consolidated onto six core `Kind`s (`Stack`, `Shelf`, `Switcher`, `PairList`, `Grid`, `Cluster`).  
 > **Inciting evidence:** Real-app dogfooding across `locald-dashboard` (`Rack.svelte`), `workbench` (`.work-row` Inbox/Projects), and `daily` (`ActiveDelegatesBand`, `PrFlowRail`, `CommitmentsColumn`).  
 > **Sources:** Seat 1 Prior-Art & Visual Semiotics Study (Astra, grounded in VS Code, Zed, macOS Finder, Xcode, Linear, and Stripe) and Seat 2 Formal Algebra & Distillation Audit.
 

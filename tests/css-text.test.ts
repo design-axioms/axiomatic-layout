@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -8,11 +8,17 @@ import { context, type BuildResult } from "esbuild";
 import { cssText } from "../scripts/css-text.ts";
 
 async function watching(initialChild: string) {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "axiomatic-css-watch-"),
-  );
-  const write = (name: string, content: string) =>
-    writeFile(path.join(directory, name), content);
+  const root = await mkdtemp(path.join(os.tmpdir(), "axiomatic-css-watch-"));
+  const directory = await mkdtemp(path.join(root, "work-"));
+  const staging = await mkdtemp(path.join(root, "stage-"));
+  let writes = 0;
+  // Write via an out-of-tree temp file + atomic rename so esbuild's watcher
+  // never observes a truncated 0-byte file mid-write.
+  const write = async (name: string, content: string) => {
+    const temp = path.join(staging, `${++writes}-${name}`);
+    await writeFile(temp, content);
+    await rename(temp, path.join(directory, name));
+  };
   await write(
     "entry.ts",
     'import css from "./parent.css"; export default css;',
@@ -58,7 +64,7 @@ async function watching(initialChild: string) {
     },
     async close() {
       await build.dispose();
-      await rm(directory, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true });
     },
   };
 }
