@@ -1,5 +1,19 @@
 # Changelog
 
+## Release (2026-12-24)
+
+* @design-axioms/layout 0.1.0-alpha.21 (patch)
+
+#### :bug: Bug Fix
+* `@design-axioms/layout`
+  * [#73](https://github.com/design-axioms/axiomatic-layout/pull/73) Preserve focus return when Shell auto-discloses a focused docked rail ([@wycats](https://github.com/wycats))
+
+#### :memo: Documentation
+* [#72](https://github.com/design-axioms/axiomatic-layout/pull/72) Sync devDependencies to current alphas and update runtime research essays to data-axm ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-21)
 
 * @design-axioms/layout 0.1.0-alpha.20 (minor)
