@@ -300,6 +300,7 @@ test("supports both commandfor and popovertarget triggers, native Escape dismiss
     await painted(shell);
     expect((await readShellState(shell)).secondaryPopoverOpen).toBe(false);
     await expect(outlineTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(outlineTrigger).not.toBeFocused();
 
     // Wide (900px): symmetric collapse / re-dock works for both commandfor and popovertarget triggers
     await offerSlotWidth(host, shell, 900);
@@ -363,12 +364,19 @@ test("Pillar 3 focus continuity (I6): preserves focus across docking, trigger hi
   await expect(outlineTrigger).toBeHidden();
   await expect(outlineLink1).toBeFocused();
 
-  // 3. Focus inside docked secondary rail, narrow to 2-col -> opens popover and keeps focus on outlineLink1
+  // 3. Focus inside docked secondary rail, narrow to 2-col -> opens popover and keeps focus on outlineLink1;
+  //    dismissing that auto-disclosed popover with Escape returns focus to the unhidden outlineTrigger (not body).
   await offerSlotWidth(host, shell, 700);
   state = await readShellState(shell);
   expect(state.regions).toBe("2");
   expect(state.secondaryPopoverOpen).toBe(true);
+  await expect(outlineTrigger).toBeVisible();
   await expect(outlineLink1).toBeFocused();
+  await page.keyboard.press("Escape");
+  await painted(shell);
+  state = await readShellState(shell);
+  expect(state.secondaryPopoverOpen).toBe(false);
+  await expect(outlineTrigger).toBeFocused();
 
   // 4. Programmatically focused tabindex="-1" node inside disclosed rail survives docking,
   //    and nested popover close controls remain visible while docked rail's own close button hides.

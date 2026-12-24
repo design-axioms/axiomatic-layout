@@ -355,6 +355,7 @@ export function registerShell(
   const claimedRegions = new Set<HTMLElement>();
   const claimedAncestors = new Set<Element>();
   const regionListeners = new Map<HTMLElement, AbortController>();
+  const autoDisclosedRails = new Set<HTMLElement>();
   const triggers = new Map<HTMLElement, TriggerRecord>();
   const closeControls = new Set<Element>();
 
@@ -550,9 +551,28 @@ export function registerShell(
       regionListeners.set(el, ctrl);
       el.addEventListener(
         "toggle",
-        () => {
+        (event) => {
           if (disposed) return;
           syncTriggerAria();
+          const toggleEvent = event as Partial<ToggleEvent>;
+          if (toggleEvent.newState === "closed" && regions) {
+            const wasAutoDisclosed = autoDisclosedRails.delete(el);
+            if (!wasAutoDisclosed) return;
+            const rootNode = rootNodeOf();
+            const current = getActiveElement(rootNode, doc);
+            const droppedToRoot =
+              !current ||
+              current === doc.body ||
+              current === doc.documentElement ||
+              el.contains(current);
+            if (droppedToRoot) {
+              const role = el === regions.primary ? "primary" : "secondary";
+              const state = role === "primary" ? primaryState : secondaryState;
+              if (state === "disclosed") {
+                focusExternalTrigger(role, rootNode, el);
+              }
+            }
+          }
         },
         { signal: ctrl.signal },
       );
@@ -842,6 +862,7 @@ export function registerShell(
   ): void {
     if (!rail || interrupted()) return;
     if (!hasRegion) {
+      autoDisclosedRails.delete(rail);
       if (rail.matches(":popover-open")) {
         rail.hidePopover();
         if (interrupted()) return;
@@ -883,6 +904,9 @@ export function registerShell(
         trigger && !isElementHidden(trigger) ? { source: trigger } : undefined,
       );
       if (interrupted()) return;
+      if (rail.matches(":popover-open")) {
+        autoDisclosedRails.add(rail);
+      }
       if (getActiveElement(rootNode, doc) !== focusedChild) {
         focusedChild.focus({ preventScroll: true });
       }
@@ -909,6 +933,7 @@ export function registerShell(
     setAttrIfChanged(rail, regionStateAttribute, nextState);
     if (interrupted()) return;
     if (nextState === "docked" && rail.matches(":popover-open")) {
+      autoDisclosedRails.delete(rail);
       rail.hidePopover();
       if (interrupted()) return;
       if (focusedChild && getActiveElement(rootNode, doc) !== focusedChild) {
@@ -976,8 +1001,6 @@ export function registerShell(
       if (interrupted()) return;
       const rootNode = rootNodeOf();
       const active = getActiveElement(rootNode, doc);
-      const primaryTrigger = firstVisibleTrigger("primary");
-      const secondaryTrigger = firstVisibleTrigger("secondary");
       const source = pendingSource;
       pendingSource = null;
 
@@ -987,6 +1010,26 @@ export function registerShell(
       secondaryState = nextSecondaryState;
       canDockPrimary = nextCanDockPrimary;
       prevUserCollapsed = userCollapsed;
+
+      // Unhide triggers that belong to now-disclosed regions BEFORE calling
+      // `showPopover({ source })` so the browser binds the popover's return
+      // focus target to the newly visible trigger (and pressing Escape returns
+      // focus to the trigger instead of dropping it to `document.body`).
+      for (const record of Array.from(triggers.values())) {
+        if (interrupted()) return;
+        const shouldUnhide =
+          record.region === "primary"
+            ? hasPrimary
+            : hasSecondary && nextSecondaryState !== "docked";
+        if (shouldUnhide && record.shellHid) {
+          record.shellHid = false;
+          setElementHidden(record.element, record.origHidden);
+          if (interrupted()) return;
+        }
+      }
+
+      const primaryTrigger = firstVisibleTrigger("primary");
+      const secondaryTrigger = firstVisibleTrigger("secondary");
 
       syncRegionState(
         primary,
@@ -1022,48 +1065,33 @@ export function registerShell(
       for (const record of Array.from(triggers.values())) {
         if (interrupted()) return;
         if (record.region === "primary") {
-          if (!hasPrimary) {
-            if (!isElementHidden(record.element)) {
-              if (active === record.element) {
-                focusFirstIn(main, rootNode);
-                if (interrupted()) return;
-              }
-              record.shellHid = true;
-              setElementHidden(record.element, true);
+          if (!hasPrimary && !isElementHidden(record.element)) {
+            if (active === record.element) {
+              focusFirstIn(main, rootNode);
               if (interrupted()) return;
             }
-          } else if (record.shellHid) {
-            record.shellHid = false;
-            setElementHidden(record.element, record.origHidden);
+            record.shellHid = true;
+            setElementHidden(record.element, true);
             if (interrupted()) return;
           }
-        } else {
-          if (!hasSecondary || nextSecondaryState === "docked") {
-            if (!isElementHidden(record.element)) {
-              if (active === record.element) {
-                if (
-                  hasSecondary &&
-                  nextSecondaryState === "docked" &&
-                  secondary
-                ) {
-                  focusFirstIn(secondary, rootNode);
-                } else if (
-                  !hasPrimary ||
-                  !focusExternalTrigger("primary", rootNode)
-                ) {
-                  focusFirstIn(main, rootNode);
-                }
-                if (interrupted()) return;
-              }
-              record.shellHid = true;
-              setElementHidden(record.element, true);
-              if (interrupted()) return;
+        } else if (
+          (!hasSecondary || nextSecondaryState === "docked") &&
+          !isElementHidden(record.element)
+        ) {
+          if (active === record.element) {
+            if (hasSecondary && nextSecondaryState === "docked" && secondary) {
+              focusFirstIn(secondary, rootNode);
+            } else if (
+              !hasPrimary ||
+              !focusExternalTrigger("primary", rootNode)
+            ) {
+              focusFirstIn(main, rootNode);
             }
-          } else if (record.shellHid) {
-            record.shellHid = false;
-            setElementHidden(record.element, record.origHidden);
             if (interrupted()) return;
           }
+          record.shellHid = true;
+          setElementHidden(record.element, true);
+          if (interrupted()) return;
         }
       }
 
@@ -1125,7 +1153,10 @@ export function registerShell(
           (el === regions?.primary || el === regions?.secondary) &&
           el.matches(":popover-open"),
       ) as HTMLElement | undefined;
-      popover?.hidePopover();
+      if (popover) {
+        autoDisclosedRails.delete(popover);
+        popover.hidePopover();
+      }
     },
     { signal: shellAbort.signal },
   );
