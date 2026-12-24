@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "minor",
-      "oldVersion": "0.1.0-alpha.19",
-      "newVersion": "0.1.0-alpha.20",
+      "impact": "patch",
+      "oldVersion": "0.1.0-alpha.20",
+      "newVersion": "0.1.0-alpha.21",
       "tagName": "alpha",
       "constraints": [
         {
-          "impact": "minor",
-          "reason": "Appears in changelog section :rocket: Enhancement"
+          "impact": "patch",
+          "reason": "Appears in changelog section :bug: Bug Fix"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-21)\n\n* @design-axioms/layout 0.1.0-alpha.20 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#70](https://github.com/design-axioms/axiomatic-layout/pull/70) Make overflowing Shelves and scrollports keyboard reachable ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-24)\n\n* @design-axioms/layout 0.1.0-alpha.21 (patch)\n\n#### :bug: Bug Fix\n* `@design-axioms/layout`\n  * [#73](https://github.com/design-axioms/axiomatic-layout/pull/73) Preserve focus return when Shell auto-discloses a focused docked rail ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#72](https://github.com/design-axioms/axiomatic-layout/pull/72) Sync devDependencies to current alphas and update runtime research essays to data-axm ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
