@@ -355,6 +355,7 @@ export function registerShell(
   const claimedRegions = new Set<HTMLElement>();
   const claimedAncestors = new Set<Element>();
   const regionListeners = new Map<HTMLElement, AbortController>();
+  const autoDisclosedRails = new Set<HTMLElement>();
   const triggers = new Map<HTMLElement, TriggerRecord>();
   const closeControls = new Set<Element>();
 
@@ -555,6 +556,8 @@ export function registerShell(
           syncTriggerAria();
           const toggleEvent = event as Partial<ToggleEvent>;
           if (toggleEvent.newState === "closed" && regions) {
+            const wasAutoDisclosed = autoDisclosedRails.delete(el);
+            if (!wasAutoDisclosed) return;
             const rootNode = rootNodeOf();
             const current = getActiveElement(rootNode, doc);
             const droppedToRoot =
@@ -859,6 +862,7 @@ export function registerShell(
   ): void {
     if (!rail || interrupted()) return;
     if (!hasRegion) {
+      autoDisclosedRails.delete(rail);
       if (rail.matches(":popover-open")) {
         rail.hidePopover();
         if (interrupted()) return;
@@ -900,6 +904,9 @@ export function registerShell(
         trigger && !isElementHidden(trigger) ? { source: trigger } : undefined,
       );
       if (interrupted()) return;
+      if (rail.matches(":popover-open")) {
+        autoDisclosedRails.add(rail);
+      }
       if (getActiveElement(rootNode, doc) !== focusedChild) {
         focusedChild.focus({ preventScroll: true });
       }
@@ -926,6 +933,7 @@ export function registerShell(
     setAttrIfChanged(rail, regionStateAttribute, nextState);
     if (interrupted()) return;
     if (nextState === "docked" && rail.matches(":popover-open")) {
+      autoDisclosedRails.delete(rail);
       rail.hidePopover();
       if (interrupted()) return;
       if (focusedChild && getActiveElement(rootNode, doc) !== focusedChild) {
@@ -1145,7 +1153,10 @@ export function registerShell(
           (el === regions?.primary || el === regions?.secondary) &&
           el.matches(":popover-open"),
       ) as HTMLElement | undefined;
-      popover?.hidePopover();
+      if (popover) {
+        autoDisclosedRails.delete(popover);
+        popover.hidePopover();
+      }
     },
     { signal: shellAbort.signal },
   );

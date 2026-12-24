@@ -300,6 +300,7 @@ test("supports both commandfor and popovertarget triggers, native Escape dismiss
     await painted(shell);
     expect((await readShellState(shell)).secondaryPopoverOpen).toBe(false);
     await expect(outlineTrigger).toHaveAttribute("aria-expanded", "false");
+    await expect(outlineTrigger).not.toBeFocused();
 
     // Wide (900px): symmetric collapse / re-dock works for both commandfor and popovertarget triggers
     await offerSlotWidth(host, shell, 900);
