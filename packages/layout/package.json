@@ -86,8 +86,8 @@
       "minor": "prerelease",
       "patch": "prerelease"
     },
-    "semverIncrementTag": "alpha",
-    "publishTag": "alpha"
+    "semverIncrementTag": "beta",
+    "publishTag": "beta"
   },
   "scripts": {
     "build": "node -e \"import('node:fs').then((fs) => fs.rmSync('dist', { recursive: true, force: true }))\" && tsc -p tsconfig.json && esbuild index.ts more.ts inline.ts scroll.ts style.css more.css shell.css inline.css scroll.css --bundle --splitting --format=esm --target=es2024 --outdir=dist --chunk-names=chunks/[name]-[hash]",
