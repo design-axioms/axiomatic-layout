@@ -72,17 +72,40 @@ export interface Manifest {
 }
 
 /** What a manifest publishes, and the dist-tag it publishes under. */
+export type PrereleaseTag = "alpha" | "beta";
+
 export interface Publication {
   readonly name: string;
   readonly version: string;
-  readonly tag: "alpha";
+  readonly tag: PrereleaseTag;
 }
 
-const alpha = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-alpha\.(0|[1-9]\d*)$/;
+const prerelease =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-(alpha|beta)\.(0|[1-9]\d*)$/;
+
+function parsePrerelease(version: string | undefined): {
+  readonly tuple: readonly [number, number, number, number, number];
+  readonly tag: PrereleaseTag;
+} | null {
+  const match = prerelease.exec(version ?? "");
+  if (!match) return null;
+  const tag = match[4] as PrereleaseTag;
+  const channelRank = tag === "alpha" ? 0 : 1;
+  return {
+    tag,
+    tuple: [
+      Number(match[1]),
+      Number(match[2]),
+      Number(match[3]),
+      channelRank,
+      Number(match[5]),
+    ],
+  };
+}
 
 /**
- * This release path accepts only this package's public alpha prereleases,
- * from this repository, with an explicit `alpha` dist-tag.
+ * This release path accepts only this package's public alpha/beta prereleases,
+ * from this repository, with an explicit matching dist-tag.
  */
 export function publication(manifest: Manifest): Publication {
   const { name, version, publishConfig } = manifest;
@@ -91,9 +114,12 @@ export function publication(manifest: Manifest): Publication {
   };
   if (name !== layout) refuse(`this releases ${layout}`);
   if (manifest.private) refuse("it is private");
-  if (!alpha.test(version ?? ""))
-    refuse("this release path requires an alpha version like 0.1.0-alpha.0");
-  const tag = "alpha";
+  const parsed = parsePrerelease(version);
+  if (!parsed)
+    return refuse(
+      "this release path requires an alpha or beta version like 0.1.0-beta.0",
+    );
+  const tag = parsed.tag;
   if (publishConfig?.tag !== tag)
     refuse(
       `its version belongs to the dist-tag ${tag}, and publishConfig.tag is ${publishConfig?.tag}`,
@@ -169,19 +195,20 @@ export function planned(plan: Plan, manifest: Manifest): Release | undefined {
     refuse(`its impact is ${impact}`);
   if (pkgJSONPath !== `./${manifestFile}`)
     refuse(`it would publish ${pkgJSONPath}, not ./${manifestFile}`);
-  // An alpha version's four numbers, which order it as semver does.
-  const numbers = (version: string | undefined) =>
-    alpha
-      .exec(version ?? "")
-      ?.slice(1)
-      .map(Number);
-  const [from, to] = [numbers(oldVersion), numbers(newVersion)];
-  if (!to) refuse(`${newVersion} is not an alpha version like 0.1.0-alpha.1`);
-  const first = from?.findIndex((number, at) => number !== to![at]) ?? -1;
-  if (first === -1 || from![first]! > to![first]!)
-    refuse(`${newVersion} does not follow the alpha version ${oldVersion}`);
-  if (tagName !== "alpha")
-    refuse(`it would publish under the dist-tag ${tagName}, not alpha`);
+  // A prerelease version's five ordering components: major, minor, patch, channel, counter.
+  const [from, to] = [parsePrerelease(oldVersion), parsePrerelease(newVersion)];
+  if (!to)
+    return refuse(
+      `${newVersion} is not an alpha or beta version like 0.1.0-beta.0`,
+    );
+  const first =
+    from?.tuple.findIndex((number, at) => number !== to.tuple[at]) ?? -1;
+  if (first === -1 || from!.tuple[first]! > to.tuple[first]!)
+    refuse(
+      `${newVersion} does not follow the prerelease version ${oldVersion}`,
+    );
+  if (tagName !== to.tag)
+    refuse(`it would publish under the dist-tag ${tagName}, not ${to.tag}`);
   const declared = publication(manifest);
   if (declared.version !== newVersion)
     refuse(
@@ -285,7 +312,22 @@ export function prepare(root: string, changes?: string): Release | NoRelease {
     throw new Error(
       `release-plan prepare failed:\n${prepared.stdout}${prepared.stderr}`,
     );
-  const found = planned(read(root, planFile), read(root, manifestFile));
+  const rawPlan = read<Plan>(root, planFile);
+  const plannedEntry = rawPlan.solution?.[layout];
+  const nextParsed = parsePrerelease(plannedEntry?.newVersion);
+  if (
+    plannedEntry?.impact !== undefined &&
+    nextParsed &&
+    plannedEntry.tagName === nextParsed.tag &&
+    declared.tag !== nextParsed.tag
+  ) {
+    const manifestPath = path.join(root, manifestFile);
+    const updated = fs
+      .readFileSync(manifestPath, "utf8")
+      .replace(`"tag": "${declared.tag}"`, `"tag": "${nextParsed.tag}"`);
+    fs.writeFileSync(manifestPath, updated);
+  }
+  const found = planned(rawPlan, read(root, manifestFile));
   if (!found)
     return {
       reason: `No labeled change since ${last} is a change to ${layout}: there is nothing to release.`,

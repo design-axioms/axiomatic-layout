@@ -27,13 +27,25 @@ import {
 const repository = path.resolve(import.meta.dirname, "..");
 const manifestFile = "packages/layout/package.json";
 const exampleFile = "examples/native-actions/package.json";
-const manifest: Manifest = JSON.parse(
-  fs.readFileSync(path.join(repository, manifestFile), "utf8"),
-);
+const manifest: Manifest & {
+  readonly "release-plan"?: {
+    readonly semverIncrementTag?: string;
+    readonly publishTag?: string;
+  };
+} = JSON.parse(fs.readFileSync(path.join(repository, manifestFile), "utf8"));
 const version = manifest.version!;
-/** The alpha after `version`: what every release decision leads to. */
-const following = (version: string) =>
-  version.replace(/\d+$/, (number) => String(Number(number) + 1));
+const currentTag = manifest.publishConfig!.tag as "alpha" | "beta";
+const nextTag = (manifest["release-plan"]?.publishTag ?? currentTag) as
+  "alpha" | "beta";
+/** The next prerelease after `version` on `targetTag`. */
+const following = (v: string, targetTag: "alpha" | "beta" = nextTag) => {
+  const match = /^(\d+\.\d+\.\d+)-(alpha|beta)\.(\d+)$/.exec(v);
+  assert.ok(match, `unexpected version ${v}`);
+  const [, base, channel, count] = match;
+  return channel === targetTag
+    ? `${base}-${targetTag}.${Number(count) + 1}`
+    : `${base}-${targetTag}.0`;
+};
 
 // Git reads these before it looks at a directory. Under a Git hook they name
 // this repository, and a fixture's commits and tags are the fixture's own.
@@ -115,7 +127,7 @@ const enhancement = changes(":rocket: Enhancement");
 
 // ---- Preparing a release, with the real release-plan ----------------------
 
-test("whatever a change's label decides, release-plan prepares the next alpha and the example follows it", (t) => {
+test("whatever a change's label decides, release-plan prepares the next prerelease and the example follows it", (t) => {
   const next = following(version);
   for (const [heading, impact] of [
     [":boom: Breaking Change", "major"],
@@ -131,7 +143,7 @@ test("whatever a change's label decides, release-plan prepares the next alpha an
       {
         name: "@design-axioms/layout",
         version: next,
-        tag: "alpha",
+        tag: nextTag,
         previous: version,
         description: undefined,
       },
@@ -148,14 +160,14 @@ test("whatever a change's label decides, release-plan prepares the next alpha an
     assert.partialDeepStrictEqual(plan.solution["@design-axioms/layout"], {
       impact,
       newVersion: next,
-      tagName: "alpha",
+      tagName: nextTag,
       pkgJSONPath: `./${manifestFile}`,
     });
-    // Only the version moved, in the layout the formatter keeps.
-    assert.equal(
-      text(root, manifestFile),
-      before(manifestFile).replace(`"${version}"`, `"${next}"`),
-    );
+    // Only the version (and publishConfig.tag when crossing channels) moved, in the layout the formatter keeps.
+    const expectedManifest = before(manifestFile)
+      .replace(`"${version}"`, `"${next}"`)
+      .replace(`"tag": "${currentTag}"`, `"tag": "${nextTag}"`);
+    assert.equal(text(root, manifestFile), expectedManifest);
     assert.equal(
       text(root, exampleFile),
       before(exampleFile).replace(
@@ -242,20 +254,20 @@ test("a checkout that would release anything else is refused once release-plan h
       /it plans @design-axioms\/layout, other, and this releases only @design-axioms\/layout/,
       changes(":bug: Bug Fix", "`@design-axioms/layout`, `other`"),
     ],
-    // Without the alpha policy, release-plan plans a stable 0.1.0 for latest.
+    // Without the prerelease policy, release-plan plans a stable 0.1.0 for latest.
     [
       (root: string) =>
         edit(root, manifestFile, (json) => delete json["release-plan"]),
-      /is not an alpha version/,
+      /is not an alpha or beta version/,
     ],
     [
       (root: string) =>
         edit(
           root,
           manifestFile,
-          (json) => (json["release-plan"].semverIncrementTag = "beta"),
+          (json) => (json["release-plan"].semverIncrementTag = "rc"),
         ),
-      /is not an alpha version/,
+      /is not an alpha or beta version/,
     ],
     [
       (root: string) =>
@@ -264,7 +276,7 @@ test("a checkout that would release anything else is refused once release-plan h
           manifestFile,
           (json) => (json["release-plan"].publishTag = "latest"),
         ),
-      /would publish under the dist-tag latest, not alpha/,
+      new RegExp(`would publish under the dist-tag latest, not ${nextTag}`),
     ],
     // The manifest's own channel still has to agree with the plan's.
     [
@@ -292,16 +304,20 @@ test("a checkout that would release anything else is refused once release-plan h
 
 // ---- The plan, wherever it came from ---------------------------------------
 
-test("a plan is published only when it is this package's next alpha, from its own manifest, under alpha", () => {
+test("a plan is published only when it is this package's next prerelease, from its own manifest, under its matching dist-tag", () => {
   const next = following(version);
   const entry = {
     impact: "minor",
     oldVersion: version,
     newVersion: next,
-    tagName: "alpha",
+    tagName: nextTag,
     pkgJSONPath: `./${manifestFile}`,
   };
-  const prepared = { ...manifest, version: next };
+  const prepared = {
+    ...manifest,
+    version: next,
+    publishConfig: { ...manifest.publishConfig, tag: nextTag },
+  };
   const plan = (change: object, others: object = {}): Plan => ({
     solution: { "@design-axioms/layout": { ...entry, ...change }, ...others },
     description: "The changes.",
@@ -309,7 +325,7 @@ test("a plan is published only when it is this package's next alpha, from its ow
   assert.deepEqual(planned(plan({}), prepared), {
     name: "@design-axioms/layout",
     version: next,
-    tag: "alpha",
+    tag: nextTag,
     previous: version,
     description: "The changes.",
   });
@@ -330,21 +346,30 @@ test("a plan is published only when it is this package's next alpha, from its ow
       plan({ pkgJSONPath: manifestFile }),
       /not \.\/packages\/layout\/package\.json/,
     ],
-    [plan({ newVersion: "0.1.0" }), /0\.1\.0 is not an alpha version/],
-    [plan({ newVersion: "0.2.0-beta.0" }), /is not an alpha version/],
-    [plan({ newVersion: undefined }), /undefined is not an alpha version/],
+    [plan({ newVersion: "0.1.0" }), /0\.1\.0 is not an alpha or beta version/],
+    [plan({ newVersion: "0.2.0-rc.0" }), /is not an alpha or beta version/],
+    [
+      plan({ newVersion: undefined }),
+      /undefined is not an alpha or beta version/,
+    ],
     // A version is published once, and the next one is later.
-    [plan({ newVersion: version }), /does not follow the alpha version/],
+    [plan({ newVersion: version }), /does not follow the prerelease version/],
     [
       plan({ oldVersion: following(next) }),
-      /does not follow the alpha version/,
+      /does not follow the prerelease version/,
     ],
     [
       plan({ oldVersion: "0.1.0" }),
-      /does not follow the alpha version 0\.1\.0/,
+      /does not follow the prerelease version 0\.1\.0/,
     ],
-    [plan({ tagName: "latest" }), /under the dist-tag latest, not alpha/],
-    [plan({ tagName: undefined }), /under the dist-tag undefined, not alpha/],
+    [
+      plan({ tagName: "latest" }),
+      new RegExp(`under the dist-tag latest, not ${nextTag}`),
+    ],
+    [
+      plan({ tagName: undefined }),
+      new RegExp(`under the dist-tag undefined, not ${nextTag}`),
+    ],
     // The manifest the plan would publish says something else.
     [
       plan({}),
@@ -371,13 +396,13 @@ test("the plan this checkout carries, once it has one, is the release its manife
   assert.equal(release(repository).version, version);
 });
 
-test("this checkout's package is an alpha with an explicit alpha tag", () => {
+test("this checkout's package is a prerelease with an explicit matching tag", () => {
   const { name, version, tag } = publication(manifest);
   assert.equal(name, "@design-axioms/layout");
   assert.equal(version, manifest.version);
   assert.equal(tag, manifest.publishConfig?.tag);
 
-  assert.equal(tag, "alpha");
+  assert.ok(tag === "alpha" || tag === "beta");
 });
 
 test("a manifest that would publish wrongly is refused, and the refusal says why", () => {
@@ -389,30 +414,40 @@ test("a manifest that would publish wrongly is refused, and the refusal says why
     // A prerelease that a bare install would take.
     [
       { ...manifest, publishConfig: { ...publishConfig, tag: "latest" } },
-      /belongs to the dist-tag alpha, and publishConfig\.tag is latest/,
+      new RegExp(
+        `belongs to the dist-tag ${currentTag}, and publishConfig\\.tag is latest`,
+      ),
     ],
     // This release route cannot select a stable or another prerelease channel.
-    [{ ...manifest, version: "1.0.0" }, /requires an alpha version/],
+    [{ ...manifest, version: "1.0.0" }, /requires an alpha or beta version/],
     [
       {
         ...manifest,
         version: "1.0.0",
         publishConfig: { access: "public", tag: "latest" },
       },
-      /requires an alpha version/,
+      /requires an alpha or beta version/,
+    ],
+    [
+      {
+        ...manifest,
+        version: "0.1.0-rc.0",
+        publishConfig: { access: "public", tag: "rc" },
+      },
+      /requires an alpha or beta version/,
     ],
     [
       {
         ...manifest,
         version: "0.1.0-beta.0",
-        publishConfig: { access: "public", tag: "beta" },
+        publishConfig: { access: "public", tag: "alpha" },
       },
-      /requires an alpha version/,
+      /belongs to the dist-tag beta, and publishConfig\.tag is alpha/,
     ],
     [unconfigured, /publishConfig\.tag is undefined/],
     // A scoped package is restricted unless it says otherwise.
     [
-      { ...manifest, publishConfig: { tag: "alpha" } },
+      { ...manifest, publishConfig: { tag: currentTag } },
       /publishConfig\.access is undefined, not public/,
     ],
     [
@@ -431,13 +466,19 @@ test("a manifest that would publish wrongly is refused, and the refusal says why
       /its repository is not/,
     ],
     [{ ...manifest, repository: undefined }, /its repository is not/],
-    [{ ...manifest, version: "0.1.0-alpha" }, /requires an alpha version/],
+    [
+      { ...manifest, version: "0.1.0-alpha" },
+      /requires an alpha or beta version/,
+    ],
     [
       { ...manifest, version: "0.1.0-alpha.0+build" },
-      /requires an alpha version/,
+      /requires an alpha or beta version/,
     ],
-    [{ ...manifest, version: "0.1.0-alpha.01" }, /requires an alpha version/],
-    [unversioned, /requires an alpha version/],
+    [
+      { ...manifest, version: "0.1.0-alpha.01" },
+      /requires an alpha or beta version/,
+    ],
+    [unversioned, /requires an alpha or beta version/],
   ] as const)
     assert.throws(
       () => publication(unpublishable),
