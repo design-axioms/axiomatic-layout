@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "patch",
-      "oldVersion": "0.1.0-alpha.20",
-      "newVersion": "0.1.0-alpha.21",
-      "tagName": "alpha",
+      "impact": "minor",
+      "oldVersion": "0.1.0-alpha.21",
+      "newVersion": "0.1.0-beta.0",
+      "tagName": "beta",
       "constraints": [
         {
-          "impact": "patch",
-          "reason": "Appears in changelog section :bug: Bug Fix"
+          "impact": "minor",
+          "reason": "Appears in changelog section :rocket: Enhancement"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-24)\n\n* @design-axioms/layout 0.1.0-alpha.21 (patch)\n\n#### :bug: Bug Fix\n* `@design-axioms/layout`\n  * [#73](https://github.com/design-axioms/axiomatic-layout/pull/73) Preserve focus return when Shell auto-discloses a focused docked rail ([@wycats](https://github.com/wycats))\n\n#### :memo: Documentation\n* [#72](https://github.com/design-axioms/axiomatic-layout/pull/72) Sync devDependencies to current alphas and update runtime research essays to data-axm ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-25)\n\n* @design-axioms/layout 0.1.0-beta.0 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#75](https://github.com/design-axioms/axiomatic-layout/pull/75) chore: switch release channel to beta (0.1.0-beta.0) ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
