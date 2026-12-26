@@ -1,18 +1,18 @@
 {
   "solution": {
     "@design-axioms/layout": {
-      "impact": "minor",
-      "oldVersion": "0.1.0-alpha.21",
-      "newVersion": "0.1.0-beta.0",
+      "impact": "patch",
+      "oldVersion": "0.1.0-beta.0",
+      "newVersion": "0.1.0-beta.1",
       "tagName": "beta",
       "constraints": [
         {
-          "impact": "minor",
-          "reason": "Appears in changelog section :rocket: Enhancement"
+          "impact": "patch",
+          "reason": "Appears in changelog section :memo: Documentation"
         }
       ],
       "pkgJSONPath": "./packages/layout/package.json"
     }
   },
-  "description": "## Release (2026-12-25)\n\n* @design-axioms/layout 0.1.0-beta.0 (minor)\n\n#### :rocket: Enhancement\n* `@design-axioms/layout`\n  * [#75](https://github.com/design-axioms/axiomatic-layout/pull/75) chore: switch release channel to beta (0.1.0-beta.0) ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
+  "description": "## Release (2026-12-26)\n\n* @design-axioms/layout 0.1.0-beta.1 (patch)\n\n#### :memo: Documentation\n* `@design-axioms/layout`\n  * [#77](https://github.com/design-axioms/axiomatic-layout/pull/77) docs(layout): update install instructions to @beta and remove Experimental prefix ([@wycats](https://github.com/wycats))\n\n#### Committers: 1\n- Yehuda Katz ([@wycats](https://github.com/wycats))\n"
 }
