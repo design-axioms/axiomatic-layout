@@ -5,7 +5,7 @@ Suppose your app already renders a small group of native controls—for example,
 `@design-axioms/layout` arranges the elements your application already owns. It never clones, replaces, or reorders your DOM nodes, so your semantics, reading order, event listeners, keyboard focus, and control state survive every arrangement change.
 
 > [!NOTE]
-> `@design-axioms/layout` is published on npm under the `alpha` dist-tag (`pnpm add @design-axioms/layout@alpha`). To test an unreleased checkout from a local archive, see [Developing the guide](../README.md#testing-an-unreleased-checkout-from-a-local-archive).
+> `@design-axioms/layout` is published on npm under the `beta` dist-tag (`pnpm add @design-axioms/layout@beta`). To test an unreleased checkout from a local archive, see [Developing the guide](../README.md#testing-an-unreleased-checkout-from-a-local-archive).
 
 ## 1. Start from the controls your app already owns
 
@@ -31,26 +31,26 @@ Your application keeps direct ownership of both behavior and appearance:
 
 ## 2. Install `@design-axioms/layout`
 
-Install the alpha package in your application:
+Install the beta package in your application:
 
 <div class="package-commands">
 <div data-package-manager-variant="pnpm">
 
 ```sh
-pnpm add @design-axioms/layout@alpha
+pnpm add @design-axioms/layout@beta
 ```
 
 </div>
 <div data-package-manager-variant="npm">
 
 ```sh
-npm install @design-axioms/layout@alpha
+npm install @design-axioms/layout@beta
 ```
 
 </div>
 </div>
 
-With Yarn, run `yarn add @design-axioms/layout@alpha`. `@design-axioms/layout` is dual-licensed under MIT or Apache-2.0 (`MIT OR Apache-2.0`).
+With Yarn, run `yarn add @design-axioms/layout@beta`. `@design-axioms/layout` is dual-licensed under MIT or Apache-2.0 (`MIT OR Apache-2.0`).
 
 ## 3. Mark the group, load the stylesheet, and attach
 

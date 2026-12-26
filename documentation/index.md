@@ -14,11 +14,11 @@ Build intuition through live compositions you can group, arrange, and resize dir
 2. [Keep relationships through change](onboarding/changing-space.md) — nest groups so each level responds independently to its own space.
 3. [Try a real composition](onboarding/investigation.md) — compose an investigation card, edit your own, and see how the teaching notation maps directly to HTML.
 
-### Use in your app (`@design-axioms/layout@alpha`)
+### Use in your app (`@design-axioms/layout@beta`)
 
 Add intrinsic responsive layout to native HTML elements your application already owns:
 
-1. [Action bars with Switcher](onboarding/native-actions.md) — install `@design-axioms/layout@alpha` and wire up a single-row / single-column action bar in five minutes.
+1. [Action bars with Switcher](onboarding/native-actions.md) — install `@design-axioms/layout@beta` and wire up a single-row / single-column action bar in five minutes.
 2. [Nested groups, allocation, and PairList](onboarding/nested-groups.md) — nest groups, control row allocation (`equal` and `grow`), configure wrapping or container atoms, and align key-value lists.
 3. [Shells, overflow, and inline breaking](onboarding/shells-and-overflow.md) — build 1/2/3-region page shells, overflow bars with `@design-axioms/layout/more`, and adaptive inline breaking with `@design-axioms/layout/inline`.
 
@@ -29,4 +29,4 @@ Add intrinsic responsive layout to native HTML elements your application already
 - [Sizing & Composition study](/studies/sizing/) — controlled `ch`-unit comparisons of equal widths, growth limits, readable title bounds, and collapsible action groups.
 
 > [!NOTE]
-> `@design-axioms/layout` is published on npm under the `alpha` dist-tag (`pnpm add @design-axioms/layout@alpha`). The API reference below documents the published `@design-axioms/layout`, `@design-axioms/layout/more`, and `@design-axioms/layout/inline` entry points. Prose ceilings, general spacing algebra, and final public API names remain under active design.
+> `@design-axioms/layout` is published on npm under the `beta` dist-tag (`pnpm add @design-axioms/layout@beta`). The API reference below documents the published `@design-axioms/layout`, `@design-axioms/layout/scroll`, `@design-axioms/layout/more`, and `@design-axioms/layout/inline` entry points.
