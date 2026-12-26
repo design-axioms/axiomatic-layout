@@ -1,5 +1,16 @@
 # Changelog
 
+## Release (2026-12-26)
+
+* @design-axioms/layout 0.1.0-beta.1 (patch)
+
+#### :memo: Documentation
+* `@design-axioms/layout`
+  * [#77](https://github.com/design-axioms/axiomatic-layout/pull/77) docs(layout): update install instructions to @beta and remove Experimental prefix ([@wycats](https://github.com/wycats))
+
+#### Committers: 1
+- Yehuda Katz ([@wycats](https://github.com/wycats))
+
 ## Release (2026-12-25)
 
 * @design-axioms/layout 0.1.0-beta.0 (minor)
