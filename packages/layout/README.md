@@ -3,7 +3,7 @@
 `@design-axioms/layout` arranges application-owned groups of native actions—such as links and buttons—along with wrappable labels, isolated container subtrees, greedy inline clusters (`Cluster`), balanced orphan-free grids (`Grid`), aligned key-value pair lists (`PairList`), adaptive 1/2/3-region page shells (`Shell`), overflow rows (`More`), and Wadler-Lindig inline switchers (`InlineSwitcher`) without cloning, replacing, or reordering your DOM nodes. Your application keeps the same elements, event listeners, keyboard focus, and control state as each group changes arrangement. CSS owns the geometry; a shared per-document `ResizeObserver` handles fit decisions across `Switcher`, `Grid`, `PairList`, `Shell`, `More`, and `InlineSwitcher`. The package adds layout attributes and a few inert measurement boxes, and removes them on disposal.
 
 > [!NOTE]
-> `@design-axioms/layout` is an experimental alpha release, published under the npm `alpha` tag. `data-axm*` attributes, `--axm-*` custom properties, `<axiomatic-layout>` (`AxiomaticLayout`, `defineAxiomaticLayout`), `registerAuthoredComposition`, `@design-axioms/layout/more` (`installMore`), and `@design-axioms/layout/inline` (`installInline`) are current experimental integration names, and the spacing policy is provisional. Final public API names remain open. The optional `More` overflow behavior and `InlineSwitcher` inline breaking are exposed via the `@design-axioms/layout/more` and `@design-axioms/layout/inline` subpaths and are not part of the main entry's exports.
+> `@design-axioms/layout` is a public beta pre-release, published under the npm `beta` tag. The optional `More` overflow behavior, `InlineSwitcher` inline breaking, and `<axiomatic-scroll>` scrollport wrapper are exposed via the `@design-axioms/layout/more`, `@design-axioms/layout/inline`, and `@design-axioms/layout/scroll` subpaths.
 
 Dual-licensed under [MIT](https://opensource.org/license/mit) or [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), at your option (`MIT OR Apache-2.0`). Both complete license texts are included in the package as `LICENSE-MIT` and `LICENSE-APACHE`.
 
@@ -12,10 +12,10 @@ In the Axiomatic repository, [Use native actions in your app](../../documentatio
 ## Install
 
 ```sh
-pnpm add @design-axioms/layout@alpha
+pnpm add @design-axioms/layout@beta
 ```
 
-Use the `@alpha` tag (`npm install @design-axioms/layout@alpha` or `yarn add @design-axioms/layout@alpha` with npm or Yarn).
+Use the `@beta` tag (`npm install @design-axioms/layout@beta` or `yarn add @design-axioms/layout@beta` with npm or Yarn).
 
 Wrap an existing action group in `<axiomatic-layout>` (or attach `registerAuthoredComposition` directly) inside a bounded host container:
 

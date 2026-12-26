@@ -1,7 +1,7 @@
 {
   "name": "@design-axioms/layout",
   "version": "0.1.0-beta.0",
-  "description": "Experimental: CSS-first, content-driven layout primitives (Stack, Shelf, Cluster, Switcher, Grid, PairList, Shell, More, InlineSwitcher) for application-owned DOM.",
+  "description": "CSS-first, content-driven layout primitives (Stack, Shelf, Cluster, Switcher, Grid, PairList, Shell, More, InlineSwitcher) for application-owned DOM.",
   "keywords": [
     "axiomatic",
     "css",
