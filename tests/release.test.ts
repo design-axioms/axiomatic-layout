@@ -670,7 +670,7 @@ test("the workflows run pinned actions and hold no npm token, and only Publish m
     for (const [, action] of used)
       assert.match(
         action!,
-        /^(\.\/\.github\/workflows\/ci\.yml|[\w-]+\/[\w-]+@[0-9a-f]{40})$/,
+        /^(\.\/\.github\/workflows\/ci\.yml|[\w-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40})$/,
         `${name} uses ${action}`,
       );
     // setup-node's `registry-url` writes an .npmrc that expects a token.
